@@ -12,7 +12,7 @@
     "check-alerts": "node scripts/check-alerts.mjs"
   },
   "dependencies": {
-    "@hono/zod-openapi": "1.6.3",
+    "@hono/zod-openapi": "1.6.4",
     "@notification-service/db": "workspace:*",
     "asn1js": "4.1.0",
     "cborg": "7.0.0",
