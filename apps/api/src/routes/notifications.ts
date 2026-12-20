@@ -23,7 +23,9 @@ import {
   NotificationRouteID,
   notificationPayload,
   PREVIEW_EVENT_TYPES,
+  PreviewDisplayName,
   PreviewHandle,
+  PreviewImage,
   SealedDmPreview,
 } from "../notifications/payload";
 import type { PushGateway, PushOutcome } from "../notifications/push";
@@ -78,6 +80,14 @@ const EventSchema = z
     }),
     follower_username: PreviewHandle.optional().openapi({
       description: "follow 専用。フォロー元の @ を除いたユーザー名。公開・非公開の両方が対象",
+    }),
+    follower_name: PreviewDisplayName.optional().openapi({
+      description:
+        "follow 専用。follower_username と同じアカウントの表示名。follower_username が必須",
+    }),
+    follower_image: PreviewImage.optional().openapi({
+      description:
+        "follow 専用。follower_username と同じアカウントのプロフィール画像の URL (https://pbs.twimg.com/profile_images/ で始まり、クエリとフラグメントなし)。follower_username が必須",
     }),
     dm_preview: SealedDmPreview.optional().openapi({
       description: "DM 専用の暗号文。アカウントルートとイベント ID に結び付け、端末で復号する",
@@ -150,6 +160,15 @@ export function registerNotifications(
       throw new ProblemError(422, "Unprocessable Content", "The preview does not match the type.");
     if (body.follower_username !== undefined && body.type !== "follow")
       throw new ProblemError(422, "Unprocessable Content", "The follower does not match the type.");
+    if (
+      body.follower_username === undefined &&
+      (body.follower_name !== undefined || body.follower_image !== undefined)
+    )
+      throw new ProblemError(
+        422,
+        "Unprocessable Content",
+        "A follower profile requires a username.",
+      );
     if (body.type === "dm" && body.route_id === undefined)
       throw new ProblemError(422, "Unprocessable Content", "A DM requires an account route.");
     if (
@@ -252,7 +271,14 @@ export function registerNotifications(
           postId: body.post_id,
           routeId: body.route_id,
           preview: body.preview,
-          followerUsername: body.follower_username,
+          follower:
+            body.follower_username === undefined
+              ? undefined
+              : {
+                  username: body.follower_username,
+                  name: body.follower_name,
+                  image: body.follower_image,
+                },
           sealedDmPreview: body.dm_preview,
         }),
       };

@@ -179,7 +179,7 @@ describe("APNs の遅延再送", () => {
       "題の @ユーザー名と actor が合わない",
       { aps: { alert: { title: "@other", body: "検証" }, sound: "default", "mutable-content": 1 } },
     ],
-    ["フォローに actor がある", { event_type: "follow", post_id: undefined }],
+    ["フォローに投稿のプレビューがある", { event_type: "follow", post_id: undefined }],
     ["テストの通知に actor がある", { event_type: "test", post_id: undefined }],
     ["actor も暗号文もないのに mutable-content がある", { actor: undefined }],
   ])("%s 仕事は再送しない", async (_name, change) => {
@@ -200,14 +200,23 @@ describe("APNs の遅延再送", () => {
     expect(test.send).toHaveBeenCalledTimes(1);
   });
 
-  it("フォローした人のユーザー名を Queue から再送する", async () => {
+  it.each([
+    { username: "ExampleUser" },
+    { username: "ExampleUser", name: "表示名" },
+    { username: "ExampleUser", image: "https://pbs.twimg.com/profile_images/1/example.jpg" },
+    {
+      username: "ExampleUser",
+      name: "表示名",
+      image: "https://pbs.twimg.com/profile_images/1/example.jpg",
+    },
+  ])("フォローした人の情報を Queue から再送する (%o)", async (follower) => {
     const account = await accountWithDevice();
     const test = await setup(429);
     const outgoing = notification();
     outgoing.payload = notificationPayload({
       eventId: "follow",
       type: "follow",
-      followerUsername: "ExampleUser",
+      follower,
     });
     expect(
       await test.gateway.push(account.target, outgoing, { signal: new AbortController().signal }),
@@ -216,6 +225,38 @@ describe("APNs の遅延再送", () => {
     expect(test.send).toHaveBeenCalledTimes(2);
     const [, retried] = test.send.mock.calls[1] ?? [];
     expect(JSON.parse(String(retried?.body))).toEqual(outgoing.payload);
+  });
+
+  it.each([
+    ["ユーザー名がない", { follower_username: undefined }],
+    ["ユーザー名の大文字と小文字が違う", { follower_username: "exampleuser" }],
+    ["actor がユーザー名だけ", { actor: { username: "ExampleUser" } }],
+    ["表示名に制御文字がある", { actor: { username: "ExampleUser", name: "A\u202eB" } }],
+    ["画像の配信元が違う", { actor: { username: "ExampleUser", image: "https://example.com/a" } }],
+    ["投稿 ID がある", { post_id: "123" }],
+    [
+      "DM の暗号文がある",
+      { dm_preview: { event_id: `x2_${"A".repeat(43)}`, sealed: "A".repeat(40) } },
+    ],
+    [
+      "通知拡張が動かない",
+      { aps: { alert: { "loc-key": "You have a new notification." }, sound: "default" } },
+    ],
+  ])("%sフォロー通知は Queue から再送しない", async (_name, change) => {
+    const account = await accountWithDevice();
+    const test = await setup(429);
+    const outgoing = notification();
+    outgoing.payload = notificationPayload({
+      eventId: "follow",
+      type: "follow",
+      follower: { username: "ExampleUser", name: "表示名" },
+    });
+    await test.gateway.push(account.target, outgoing, { signal: new AbortController().signal });
+    const job = JSON.parse(JSON.stringify(test.jobs[0]));
+    job.payload = JSON.parse(JSON.stringify({ ...job.payload, ...change }));
+    const { id, result } = await consume(test.gateway, job);
+    expect(result.explicitAcks).toEqual([id]);
+    expect(test.send).toHaveBeenCalledTimes(1);
   });
 
   it("DM の暗号文と定型文を Queue から再送する", async () => {

@@ -35,6 +35,10 @@ mainの対象SHAのpush CI成功を待ち、購読解除・送信停止・Queue�
 
 失敗runのRe-run jobsは拒否する。実際の稼働版・設定・Queueを確認し、新しい手動runと承認で行う。失敗しても未配置とは限らない。自動rollbackはしない。
 
+### フォロー通知のプロフィールに対応する順序
+
+各環境で、[表示名とプロフィール画像に対応した中継 API](../docs/adr/0009-relay-notifications.md) と再送用の consumer を先に更新し、稼働版を確認してから利用者の Worker を更新する。従来の中継 API が 422 を返すと、新しい Worker は同じイベント ID のまま `follower_name` と `follower_image` を省いて送り直す。さらに 422 が返れば、送信回数の上限内でユーザー名も省く。旧版の中継では表示名と画像は届かない。旧版の Worker から届くユーザー名だけの通知は引き続き受け付ける。接続テストは従来と同じ定型文を返すため、プロフィール表示の確認には使えない。
+
 ## D1 migration
 
 SQL・対象D1・旧コード互換性をレビューし、アプリ・中継・Cron・consumerを含む書き込み停止と復旧地点を確認する。DB内容やbackupをCIログへ出さない。別runでoperation=migrate、`migrate:完全SHA`、保守とbackupの確認を指定し、本人が `sandbox-migrations` を承認する。
