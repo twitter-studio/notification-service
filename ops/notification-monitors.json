@@ -1,6 +1,6 @@
 [
   {
-    "name": "Tweetbot sandbox critical",
+    "name": "Tweetbox sandbox critical",
     "description": "QA-001 notification-service only; numeric aggregate without notification contents",
     "alert_type": "custom_analytics",
     "enabled": false,
@@ -25,7 +25,7 @@
     }
   },
   {
-    "name": "Tweetbot sandbox http-rate",
+    "name": "Tweetbox sandbox http-rate",
     "description": "QA-001 notification-service only; numeric aggregate without notification contents",
     "alert_type": "custom_analytics",
     "enabled": false,
@@ -50,7 +50,7 @@
     }
   },
   {
-    "name": "Tweetbot sandbox apns-rate",
+    "name": "Tweetbox sandbox apns-rate",
     "description": "QA-001 notification-service only; numeric aggregate without notification contents",
     "alert_type": "custom_analytics",
     "enabled": false,
@@ -75,7 +75,7 @@
     }
   },
   {
-    "name": "Tweetbot sandbox queue-heartbeat-missing",
+    "name": "Tweetbox sandbox queue-heartbeat-missing",
     "description": "QA-001 notification-service only; numeric aggregate without notification contents",
     "alert_type": "custom_analytics",
     "enabled": false,

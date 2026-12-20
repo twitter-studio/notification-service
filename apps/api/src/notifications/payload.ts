@@ -140,11 +140,11 @@ const NotificationMessage = z.enum([
   "You have a new direct message.",
 ]);
 export const DmPreviewFallbackAlert = z.strictObject({
-  title: z.literal("Tweetbot"),
+  title: z.literal("Tweetbox"),
   "loc-key": z.literal("You have a new direct message."),
 });
 export const FollowFallbackAlert = z.strictObject({
-  title: z.literal("Tweetbot"),
+  title: z.literal("Tweetbox"),
   "loc-key": z.literal("You have a new notification."),
 });
 export const NotificationAlert = z.union([
@@ -171,7 +171,7 @@ export function notificationPayload(event: RelayEvent): NotificationPayload {
   if (event.type === "follow" && !PairingTestEventID.safeParse(event.eventId).success) {
     return {
       aps: {
-        alert: { title: "Tweetbot", "loc-key": "You have a new notification." },
+        alert: { title: "Tweetbox", "loc-key": "You have a new notification." },
         sound: "default",
         "mutable-content": 1,
       },
@@ -192,7 +192,7 @@ export function notificationPayload(event: RelayEvent): NotificationPayload {
     aps: {
       alert:
         dmPreview !== undefined
-          ? { title: "Tweetbot", "loc-key": "You have a new direct message." }
+          ? { title: "Tweetbox", "loc-key": "You have a new direct message." }
           : preview === undefined
             ? {
                 "loc-key":

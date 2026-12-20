@@ -12,6 +12,9 @@ import {
 } from "./deployment-gate.mjs";
 
 const KIND = "service";
+const tweetbotTopic = "com.twitter-studio.Tweetbot";
+const tweetboxTopic = "com.twitter-studio.Tweetbox";
+const tweetboxAppId = `PU5HXZ4FZ2.${tweetboxTopic}`;
 const publicWorker = "notification-service-production";
 const publicQueue = "notification-apns-production";
 const publicBootstrap = "PUBLIC_PRODUCTION_BOOTSTRAP";
@@ -105,7 +108,7 @@ export function deploymentConfig(env, { publicProduction = false } = {}) {
       config.vars.APP_ATTEST_POLICY = JSON.stringify({
         mode: "required",
         environment: "production",
-        appId: "PU5HXZ4FZ2.com.twitter-studio.Tweetbot",
+        appId: tweetboxAppId,
       });
       const enabled = String(publicDeploymentMode(env) === "open");
       for (const key of publicSwitches) config.vars[key] = enabled;
@@ -116,8 +119,9 @@ export function deploymentConfig(env, { publicProduction = false } = {}) {
     config.d1_databases[0].migrations_dir = resolve(directory, "../../packages/db/migrations");
     const policy = JSON.parse(config.vars.APP_ATTEST_POLICY);
     if (
-      !publicProduction &&
-      (policy.mode !== "invite_only" || policy.environment !== "development")
+      config.vars.APNS_TOPICS !== tweetboxTopic ||
+      policy.appId !== tweetboxAppId ||
+      (!publicProduction && (policy.mode !== "invite_only" || policy.environment !== "development"))
     )
       throw new DeploymentFailure();
   }
@@ -126,6 +130,15 @@ export function deploymentConfig(env, { publicProduction = false } = {}) {
     input,
     origin: `https://${input.WORKER_NAME}.${input.CF_WORKER_SUBDOMAIN}.workers.dev`,
   };
+}
+function tweetbotSourceConfig(config) {
+  const vars = { ...config.vars };
+  vars.APNS_TOPICS = tweetbotTopic;
+  vars.APP_ATTEST_POLICY = JSON.stringify({
+    ...JSON.parse(vars.APP_ATTEST_POLICY),
+    appId: `PU5HXZ4FZ2.${vars.APNS_TOPICS}`,
+  });
+  return { ...config, vars };
 }
 const ExpectedSecrets =
   KIND === "worker"
@@ -179,6 +192,8 @@ export function checkSnapshot(
       }),
     )
     .parse(snapshot.bindings);
+  if (new Set(bindings.map(({ name }) => name)).size !== bindings.length)
+    throw new DeploymentFailure();
   if (
     publicProduction &&
     bindings.some(
@@ -372,41 +387,45 @@ export async function executeDeployment(
       if (workerRecord?.name !== config.name || workerRecord.subdomain?.url !== origin)
         throw new DeploymentFailure();
     }
-    const settings =
-      publicProduction && (migration || publicMode === "open")
-        ? await versionSettings(singleActiveVersion(await stateApi(`${worker}/deployments`)))
-        : await stateApi(`${worker}/settings`);
+    const active = singleActiveVersion(await stateApi(`${worker}/deployments`));
+    const version = await versionSettings(active);
+    const snapshots = migration ? [version] : [version, await stateApi(`${worker}/settings`)];
     const bootstrap =
       publicProduction &&
-      settings.bindings?.some(
-        (binding) =>
-          binding.name === publicBootstrap &&
-          binding.type === "plain_text" &&
-          binding.text === "true",
+      snapshots.every((snapshot) =>
+        snapshot.bindings?.some(
+          (binding) =>
+            binding.name === publicBootstrap &&
+            binding.type === "plain_text" &&
+            binding.text === "true",
+        ),
       );
     if (bootstrap) {
-      if (config.vars.PUBLIC_TRIAL || publicMode !== "closed") throw new DeploymentFailure();
-      if (settings.bindings.length !== expectedSecrets(publicProduction).length + 1)
+      if (request.tweetboxCutover || config.vars.PUBLIC_TRIAL || publicMode !== "closed")
         throw new DeploymentFailure();
-      checkSecrets(settings.bindings, publicProduction);
+      for (const { bindings } of snapshots) {
+        if (bindings.length !== expectedSecrets(publicProduction).length + 1)
+          throw new DeploymentFailure();
+        checkSecrets(bindings, publicProduction);
+      }
     } else {
-      if (
-        migration &&
-        (settings.bindings.some((binding) => binding.name === "PUBLIC_TRIAL") ||
-          !publicSwitches.every((key) =>
-            settings.bindings.some(
-              (binding) =>
-                binding.name === key && binding.type === "plain_text" && binding.text === "false",
-            ),
-          ))
-      )
-        throw new DeploymentFailure();
-      checkSnapshot(settings, config, {
-        before: !publicProduction,
-        publicProduction,
-        publicPreflight: publicProduction,
-        attestPreflight: true,
-      });
+      const stopTweetbot =
+        publicMode === "stop" &&
+        version.bindings.some(({ name, text }) => name === "APNS_TOPICS" && text === tweetbotTopic);
+      const expected =
+        request.tweetboxCutover || stopTweetbot ? tweetbotSourceConfig(config) : config;
+      const requireClosed = publicProduction && (migration || request.tweetboxCutover);
+      for (const snapshot of snapshots) {
+        if (requireClosed && snapshot.bindings.some(({ name }) => name === "PUBLIC_TRIAL"))
+          throw new DeploymentFailure();
+        checkSnapshot(snapshot, expected, {
+          before: !publicProduction,
+          publicProduction,
+          publicPreflight: publicProduction && !requireClosed,
+          attestPreflight: true,
+        });
+      }
+      if (stopTweetbot) config.vars = expected.vars;
     }
     const details = await stateApi(queue);
     if (publicProduction) checkPublicQueue(details, config, input.CF_QUEUE_ID, bootstrap);
@@ -426,11 +445,18 @@ export async function executeDeployment(
               JOIN devices d ON d.installation_id = i.id
               WHERE a.state = 'active' AND i.revoked_at IS NULL AND t.environment = 'production'
                 AND d.state = 'active' AND d.apns_environment = 'production'
-                ${trial.relayId ? "AND d.verified_at IS NOT NULL AND EXISTS(SELECT 1 FROM relay_credentials r WHERE r.account_id = a.id AND r.id = ?1 AND r.revoked_at IS NULL AND (r.expires_at IS NULL OR r.expires_at >= ?2))" : ""}) AS trial_device`
+                AND t.app_id = ?1 AND d.topic = ?2
+                ${trial.relayId ? "AND d.verified_at IS NOT NULL AND EXISTS(SELECT 1 FROM relay_credentials r WHERE r.account_id = a.id AND r.id = ?3 AND r.revoked_at IS NULL AND (r.expires_at IS NULL OR r.expires_at >= ?4))" : ""}) AS trial_device`
         : "SELECT EXISTS(SELECT 1 FROM notification_accounts) AS has_accounts";
       const result = await api(`d1/database/${input.D1_DATABASE_ID}/query`, {
         sql,
-        params: trial.relayId ? [trial.relayId, String(trial.until)] : undefined,
+        params: resume
+          ? [
+              tweetboxAppId,
+              tweetboxTopic,
+              ...(trial.relayId ? [trial.relayId, String(trial.until)] : []),
+            ]
+          : undefined,
       });
       const row = resume
         ? z.object({ accounts: z.literal(1), trial_device: z.literal(1) })
@@ -482,8 +508,7 @@ export async function executeDeployment(
     checkSnapshot(await api(`${worker}/settings`), config, { publicProduction });
     const deployments = await api(`${worker}/deployments`);
     if (singleActiveVersion(deployments) !== version) throw new DeploymentFailure();
-    if (publicProduction)
-      checkSnapshot(await versionSettings(version), config, { publicProduction });
+    checkSnapshot(await versionSettings(version), config, { publicProduction });
     if (publicProduction) checkPublicQueue(await api(queue), config, input.CF_QUEUE_ID, false);
     if (publicMode !== "stop" && publicMode !== "open") {
       const metrics = await api(`${queue}/metrics`);

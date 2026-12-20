@@ -2,7 +2,7 @@
 
 - 状態: 採用
 - 日付: 2026-11-04
-- 関連: notification-service#24、tweetbot#366、ADR-0006〜0011
+- 関連: notification-service#24、tweetbox#366、ADR-0006〜0011
 
 ## 背景
 

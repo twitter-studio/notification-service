@@ -33,7 +33,7 @@ export function testDb(): Db {
 
 export type Owner = { accountId: string; installationId: string };
 
-export const TOPIC = "com.twitter-studio.Tweetbot";
+export const TOPIC = "com.twitter-studio.Tweetbox";
 
 /** 署名に使ったものとして記録するチャレンジ (DB のテストでは、署名は確かめない)。 */
 export function consumedChallenge() {

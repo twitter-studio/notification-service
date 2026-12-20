@@ -167,7 +167,7 @@ export function createProbe(send: typeof fetch = fetch) {
           signal: AbortSignal.timeout(10_000),
           headers: {
             authorization: `bearer ${c.get("configuration").APNS_PROVIDER_TOKEN}`,
-            "apns-topic": "com.twitter-studio.Tweetbot",
+            "apns-topic": "com.twitter-studio.Tweetbox",
             "apns-push-type": "alert",
             "apns-priority": "10",
             "apns-expiration": "0",
@@ -176,7 +176,7 @@ export function createProbe(send: typeof fetch = fetch) {
           },
           body: JSON.stringify({
             aps: {
-              alert: { title: "Tweetbot", body: "APNs sandbox delivery check." },
+              alert: { title: "Tweetbox", body: "APNs sandbox delivery check." },
               sound: "default",
             },
           }),

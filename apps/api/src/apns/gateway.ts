@@ -3,9 +3,9 @@ import {
   findActiveInstallation,
   invalidateDevice,
   isRelayCredentialActive,
-  listActiveDevices,
 } from "@notification-service/db";
 import { z } from "zod";
+import { listDeliveryDevices, type TopicEnv } from "../devices/delivery";
 import { DEVICE_VERIFICATION_TTL_MS, type DeviceVerificationSender } from "../devices/verification";
 import {
   DmPreviewFallbackAlert,
@@ -102,7 +102,8 @@ type GatewayEnv = Pick<
   | "DEVICE_TOKEN_KEYS"
   | "DEVICE_TOKEN_FINGERPRINT_KEY"
   | "DEVICE_TOKEN_KEY_CHECKS"
->;
+> &
+  TopicEnv;
 
 export class ApnsPushGateway {
   readonly push: PushGateway;
@@ -236,7 +237,7 @@ export class ApnsPushGateway {
           message.ack();
           continue;
         }
-        const device = (await listActiveDevices(db, job.accountId)).find(
+        const device = (await listDeliveryDevices(db, job.accountId, this.env)).find(
           (d) =>
             d.id === job.deviceId &&
             (authority.kind === "relay" || d.installationId === authority.installationId) &&

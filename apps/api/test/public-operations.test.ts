@@ -102,7 +102,7 @@ it("公開実機試験は招待とApp Attestを要求し、期限後は登録と
     const { challenge } = await issueChallenge(key, "device");
     const registration = {
       apnsEnvironment: "production" as const,
-      topic: "com.twitter-studio.Tweetbot",
+      topic: "com.twitter-studio.Tweetbox",
       apnsToken,
       enabled: undefined,
     };
@@ -264,7 +264,7 @@ it("公開登録とAPNs送信を個別に停止しても、既存のセッショ
         {
           apns_token: "a".repeat(64),
           apns_environment: "production",
-          topic: "com.twitter-studio.Tweetbot",
+          topic: "com.twitter-studio.Tweetbox",
           challenge: "",
           signature: "",
         },
@@ -340,7 +340,7 @@ it("公開再試験中はQueueの中継再送を破棄する", async () => {
         deviceId: crypto.randomUUID(),
         fingerprint: `f1.${"a".repeat(43)}`,
         environment: "production",
-        topic: "com.twitter-studio.Tweetbot",
+        topic: "com.twitter-studio.Tweetbox",
         eventKey: "b".repeat(43),
         apnsId: crypto.randomUUID(),
         expiresAt: Date.now() + 60_000,

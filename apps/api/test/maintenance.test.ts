@@ -222,7 +222,7 @@ it("APNs が無効と返してから期間を過ぎた端末を、定期の掃�
     apnsTokenCiphertext: `v1.test.${crypto.randomUUID()}` as DeviceTokenCiphertext,
     tokenFingerprint: fingerprint as DeviceTokenFingerprint,
     apnsEnvironment: "sandbox",
-    topic: "com.twitter-studio.Tweetbot",
+    topic: "com.twitter-studio.Tweetbox",
     challenge: { nonce: `nonce-${crypto.randomUUID()}`, expiresAt: new Date(Date.now() + 60_000) },
   });
   if (registered.kind !== "registered") throw new Error("device was not registered");

@@ -9,7 +9,7 @@ function request(): ApnsRequest {
     target: {
       apnsToken: "ab".repeat(32),
       apnsEnvironment: "sandbox",
-      topic: "com.twitter-studio.Tweetbot",
+      topic: "com.twitter-studio.Tweetbox",
     },
     payload: { aps: { alert: "test" } },
     pushType: "alert",

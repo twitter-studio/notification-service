@@ -35,8 +35,13 @@ export function publicDeploymentMode(env) {
 
 export function deploymentRequest(env, allowMigration = false, publicProduction = false) {
   const publicMode = publicProduction ? publicDeploymentMode(env) : "closed";
-  if (publicProduction) publicTrial(env);
+  const trial = publicProduction && publicTrial(env);
   const operation = env.DEPLOY_OPERATION;
+  const tweetboxCutover =
+    operation === "deploy" &&
+    publicMode === "closed" &&
+    !trial &&
+    env.DEPLOY_CONFIRMATION === `deploy-tweetbox:${env.GITHUB_SHA}`;
   const enabled = publicProduction
     ? env.PUBLIC_PRODUCTION_DEPLOY_ENABLED
     : env.SANDBOX_DEPLOY_ENABLED;
@@ -54,13 +59,14 @@ export function deploymentRequest(env, allowMigration = false, publicProduction 
     !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(env.GITHUB_REPOSITORY ?? "") ||
     !/^[A-Za-z0-9-]{1,39}$/.test(env.DEPLOY_REVIEWER ?? "") ||
     !["deploy", ...(allowMigration ? ["migrate"] : [])].includes(operation) ||
-    env.DEPLOY_CONFIRMATION !== `${confirmation}:${env.GITHUB_SHA}` ||
+    (!tweetboxCutover && env.DEPLOY_CONFIRMATION !== `${confirmation}:${env.GITHUB_SHA}`) ||
     env.MAINTENANCE_CONFIRMED !== "true" ||
     (operation === "migrate" ? env.BACKUP_CONFIRMED !== "true" : env.SCHEMA_CONFIRMED !== "true")
   )
     throw new DeploymentFailure();
   return {
     operation,
+    tweetboxCutover,
     environment: operation === "migrate" ? `${target}-migrations` : target,
     sha: env.GITHUB_SHA,
     repository: env.GITHUB_REPOSITORY,

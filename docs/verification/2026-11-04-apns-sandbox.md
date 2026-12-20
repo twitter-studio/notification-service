@@ -7,14 +7,14 @@
 ## 実行したもの
 
 - service commit: `914120058dd0a1c6850b5c22e78ea1bd34406a00` ([PR #25](https://github.com/twitter-studio/notification-service/pull/25))。
-- iOS commit: `8ba784fd6afff9aaef5e04505e6251096748049e` ([Tweetbot PR #391](https://github.com/twitter-studio/tweetbot/pull/391))。iPhone 16、自動署名の Debug ビルド、sandbox のトークン。通知許可済み。
+- iOS commit: `8ba784fd6afff9aaef5e04505e6251096748049e` ([Tweetbot PR #391](https://github.com/twitter-studio/tweetbox/pull/391))。iPhone 16、自動署名の Debug ビルド、sandbox のトークン。通知許可済み。
 - Worker: `notification-apns-probe`。Wrangler 4.156.0、Node.js と pnpm は mise の固定版。
 - 配置時の version: `f108e898-de1c-4eef-bebe-ec551468d105`。このあと3つの短命の secret を設定して送った。
 - APNs の送り先: `api.sandbox.push.apple.com`、topic: `com.twitter-studio.Tweetbot`。
 - APNs の鍵は Sandbox・Topic Specific・Tweetbot のみに限定したもの。`.p8` は Mac に残し、ローカルで署名した provider token だけを Worker に設定した。
 - 検証窓は10分。自動再試行なし。D1・Cron・X 接続・有料リソースの追加なし。要求・subrequest のログと trace は無効。
 
-再現手順は [検証 Worker の README](../../apps/apns-probe/README.md) と [iOS の回収手順](https://github.com/twitter-studio/tweetbot/blob/main/docs/push-registration.md) にある。今回の CLI 配置の承認を、通常の運営 API の配置や将来の再実行の承認には使わない。
+再現手順は [検証 Worker の README](../../apps/apns-probe/README.md) と [iOS の回収手順](https://github.com/twitter-studio/tweetbox/blob/main/docs/push-registration.md) にある。今回の CLI 配置の承認を、通常の運営 API の配置や将来の再実行の承認には使わない。
 
 ## 観測結果
 

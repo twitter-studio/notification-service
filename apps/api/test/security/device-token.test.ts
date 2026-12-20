@@ -29,7 +29,7 @@ const KNOWN_CIPHERTEXT =
 const binding: DeviceTokenBinding = {
   installationId: "installation-1",
   apnsEnvironment: "sandbox",
-  topic: "com.twitter-studio.Tweetbot",
+  topic: "com.twitter-studio.Tweetbox",
 };
 
 function keyEnv(keyring: object, checks: object, fingerprintKey = FINGERPRINT_KEY) {
@@ -57,14 +57,17 @@ describe("デバイストークンの暗号化", () => {
     const keys = await loadDeviceTokenKeys(env);
 
     expect(await fingerprintDeviceToken(keys, TOKEN)).toBe(KNOWN_FINGERPRINT);
-    expect(
-      await openDeviceToken(keys, {
-        ...binding,
-        installationId: "installation-kat",
-        ciphertext: KNOWN_CIPHERTEXT,
-        fingerprint: KNOWN_FINGERPRINT,
-      }),
-    ).toBe(TOKEN);
+    const stored = {
+      ...binding,
+      installationId: "installation-kat",
+      ciphertext: KNOWN_CIPHERTEXT,
+      fingerprint: KNOWN_FINGERPRINT,
+    };
+    // この固定ベクトルの追加認証データには旧 topic を含む。新 topic に付け替えても読めない。
+    expect(await openDeviceToken(keys, { ...stored, topic: "com.twitter-studio.Tweetbot" })).toBe(
+      TOKEN,
+    );
+    await expect(openDeviceToken(keys, stored)).rejects.toThrow(DeviceTokenCiphertextError);
   });
 
   it("ほかの行 (インストール、環境、topic) に写した暗号文と、指紋の合わない暗号文は読まない", async () => {

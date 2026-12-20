@@ -1,12 +1,12 @@
 # notification-service — エージェントの規則
 
-この前半は、組織の共通の規則 (`twitter-studio/.github/AGENTS.md`、commit 47af325) の写し。後半の「このリポジトリ」が、このリポジトリ固有の規則。
+この前半は、組織の共通の規則 (`twitter-studio/.github/AGENTS.md`、commit fde767c) の写し。後半の「このリポジトリ」が、このリポジトリ固有の規則。
 
 この規則の正本は `twitter-studio/.github/AGENTS.md`。各リポジトリの `AGENTS.md` には、この規則の写しと、そのリポジトリ固有の規則と検証のコマンドを置く (下の「各リポジトリに写すもの」)。リンクだけで引き継いだとみなさない。リポジトリ固有の規則がこの規則と違うときは、リポジトリ固有の規則に、違う理由と一緒に書く。
 
 ## 目的と構成
 
-- `tweetbot`: iOS のアプリ。裏の WKWebView で x.com を動かし、取ったデータを SwiftUI で出す (公式の X の API は使わない)。アプリ固有の規則は `tweetbot/AGENTS.md`。
+- `tweetbox`: iOS と macOS のアプリ。裏の WKWebView で x.com を動かし、取ったデータを UIKit と AppKit で出す (公式の X の API は使わない)。アプリ固有の規則は `tweetbox/AGENTS.md`。
 - `notification-service`: 運営の通知の中継 API (Hono / Cloudflare Workers / D1 / APNs)。
 - `notification-worker`: 利用者が自分の Cloudflare に置く Worker のひな形。X のイベントを中継の API へ送る。
 - `notification-docs`: ADR、設計書、セットアップと運用の手順書。
@@ -38,7 +38,7 @@ OS、ライブラリ、外部のサービスの不具合や制約をワークア
 
 - 秘密を、コード、設定のファイル (`wrangler.jsonc`、`.dev.vars` など)、ドキュメント、URL、GitHub Pages、ログ、Issue、PR、テストのフィクスチャ、スクリーンショットに残さない。値を出力しない。秘密には、APNs の `.p8` の鍵、X の資格情報と Webhook の署名の秘密、中継の資格情報、セッションのトークン、デバイストークン、D1 のデータを暗号化する鍵、Cloudflare の API トークンなどがある (この一覧に限らない)。
 - 運営の DB に、X の OAuth のトークン、X の API の鍵、DM の本文、ツイートの本文、要らない X の識別子を置かない。
-- 次のことは、オーナーの明示の承認を得てから行う: 課金の発生するリソースを作る、本番やプレビューへデプロイする、本番の DB に migration を当てる、権限を広げる (GitHub、Cloudflare、Apple の権限やトークンの範囲)、X の API のクレジットを買う、X の API を実際のアカウントで使う。実際の X のアカウントで X に残る操作は、各リポジトリの `AGENTS.md` が許した範囲だけで行う (tweetbot ではテスト用の @tacos_sin だけ)。
+- 次のことは、オーナーの明示の承認を得てから行う: 課金の発生するリソースを作る、本番やプレビューへデプロイする、本番の DB に migration を当てる、権限を広げる (GitHub、Cloudflare、Apple の権限やトークンの範囲)、X の API のクレジットを買う、X の API を実際のアカウントで使う。実際の X のアカウントで X に残る操作は、各リポジトリの `AGENTS.md` が許した範囲だけで行う (tweetbox ではテスト用の @tacos_sin だけ)。
 - デプロイは、保護した GitHub の Environments と、範囲を絞った Cloudflare の資格情報で行う。CodeQL と secret scanning は、使えるリポジトリで有効にする (非公開のリポジトリでは、Free プランでは使えない)。
 
 ## GitHub Actions
@@ -56,7 +56,7 @@ OS、ライブラリ、外部のサービスの不具合や制約をワークア
 - 文書、Issue、PR、コミットは日本語で書く。
 - 設計書から作る Issue は、タイトルの頭に設計書の ID を付ける (`[API-001] …`)。どの Issue にも、受け入れ条件と依存関係 (GitHub の issue dependencies) を書く。
 - Issue は、`zunda-pixel` の個人の GitHub Project (Project 8) で管理する。組織の Project は作らない。Project の番号や URL は推測せず、実際の Project を確かめてから触る。
-- 共通のラベル: `type:feature`、`type:security`、`type:docs`、`type:chore`、`bug`、`status:blocked`、`needs:owner` (オーナーの判断や作業が要る。自動では進めない)、`priority:p0`、`priority:p1`。リポジトリ固有のラベル (tweetbot の `workaround` など) は、そのリポジトリの決まりで使う。
+- 共通のラベル: `type:feature`、`type:security`、`type:docs`、`type:chore`、`bug`、`status:blocked`、`needs:owner` (オーナーの判断や作業が要る。自動では進めない)、`priority:p0`、`priority:p1`。リポジトリ固有のラベル (tweetbox の `workaround` など) は、そのリポジトリの決まりで使う。
 - 非公開のリポジトリでは、Free プランの Rulesets、ブランチの保護、CODEOWNERS によるレビューの依頼が効かない。上の決まりは運用で守る。
 
 ## GitHub の Codex のレビュー
@@ -72,7 +72,7 @@ OS、ライブラリ、外部のサービスの不具合や制約をワークア
 - `AGENTS.md`: この規則の写し (写した元の commit を書く) と、リポジトリ固有の規則と検証のコマンド。
 - `.github/CODEOWNERS`、`.github/pull_request_template.md`。
 - CI (`.github/workflows/`) と `zizmor.yml`、`.github/dependabot.yml` (cooldown をつける)。
-- `LICENSE`: Apache License 2.0 (tweetbot と同じ。オーナーの判断)。
+- `LICENSE`: Apache License 2.0 (tweetbox と同じ。オーナーの判断)。
 
 共通の規則を変えたら、各リポジトリに追従の PR を出し、写した元の commit を書く。
 

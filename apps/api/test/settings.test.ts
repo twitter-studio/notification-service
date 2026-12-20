@@ -46,7 +46,7 @@ async function register(context: ReturnType<typeof setup>, owner: Owner, verifie
   const body = {
     apnsToken: token,
     apnsEnvironment: "sandbox",
-    topic: "com.twitter-studio.Tweetbot",
+    topic: "com.twitter-studio.Tweetbox",
   };
   const result = await context.request(
     owner,

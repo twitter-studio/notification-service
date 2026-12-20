@@ -17,7 +17,7 @@ import { loadDeviceTokenKeys, sealDeviceToken } from "../src/security/device-tok
 import { consumedChallenge, newAccount, TOPIC, verifyDevice } from "./db/helpers";
 import { signingConfiguration } from "./helpers/apns";
 
-async function accountWithDevice() {
+async function accountWithDevice(topic = TOPIC) {
   const db = createDb(env.DB);
   const owner = await newAccount(db);
   if (!owner.created) throw new Error("new account expected");
@@ -27,14 +27,14 @@ async function accountWithDevice() {
   const sealed = await sealDeviceToken(await loadDeviceTokenKeys(env), token, {
     installationId: owner.installationId,
     apnsEnvironment: "sandbox",
-    topic: TOPIC,
+    topic,
   });
   const registered = await registerDeviceToken(db, {
     ...owner,
     apnsTokenCiphertext: sealed.ciphertext,
     tokenFingerprint: sealed.fingerprint,
     apnsEnvironment: "sandbox",
-    topic: TOPIC,
+    topic,
     challenge: consumedChallenge(),
   });
   if (registered.kind !== "registered") throw new Error("registration failed");
@@ -49,7 +49,7 @@ async function accountWithDevice() {
       tokenFingerprint: sealed.fingerprint,
       apnsToken: token,
       apnsEnvironment: "sandbox" as const,
-      topic: TOPIC,
+      topic,
     } satisfies PushTarget,
   };
 }
@@ -121,6 +121,30 @@ async function consume(gateway: ApnsPushGateway, body: unknown, attempts = 1) {
 }
 
 describe("APNs の遅延再送", () => {
+  it("登録済みで署名鍵が残っていても、許可対象から外れた topic の再送は破棄する", async () => {
+    const topic = "com.twitter-studio.Tweetbot";
+    const { target } = await accountWithDevice(topic);
+    const { configuration } = await signingConfiguration();
+    const send = vi.fn<typeof fetch>();
+    const gateway = new ApnsPushGateway(
+      { ...env, APNS_PROVIDER_KEYS: JSON.stringify([{ ...configuration, topic }]) },
+      { send },
+    );
+    const { id, result } = await consume(gateway, {
+      ...notification(),
+      accountId: target.accountId,
+      authority: target.authority,
+      deviceId: target.deviceId,
+      fingerprint: target.tokenFingerprint,
+      environment: target.apnsEnvironment,
+      topic,
+      apnsId: crypto.randomUUID(),
+      expiresAt: Date.now() + 60_000,
+    });
+    expect(result.explicitAcks).toEqual([id]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("投稿者と抜粋を含む通知を Queue から再送する", async () => {
     const account = await accountWithDevice();
     const test = await setup(429);
