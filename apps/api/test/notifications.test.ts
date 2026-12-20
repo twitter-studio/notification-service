@@ -538,7 +538,95 @@ describe("中継の受け付け", () => {
     },
   );
 
-  it("Worker の接続テスト通知は汎用文言で送る", async () => {
+  const followerImage = "https://pbs.twimg.com/profile_images/1/example_normal.jpg";
+  it.each([{ name: "表示名" }, { image: followerImage }, { name: "表示名", image: followerImage }])(
+    "フォロー元のプロフィールを actor として渡し、ログには残さない (%o)",
+    async (profile) => {
+      const { app, sent } = appWithPush();
+      const alice = await accountWithDevice();
+      const route_id = crypto.randomUUID();
+      const username = "ExampleUser";
+      const logs = ["log", "info", "warn", "error"].map((level) =>
+        vi.spyOn(console, level as "log").mockImplementation(() => {}),
+      );
+      const response = await relay(
+        app,
+        alice.enrolled.relay_secret,
+        newEvent({
+          type: "follow",
+          post_id: undefined,
+          route_id,
+          follower_username: username,
+          follower_name: profile.name,
+          follower_image: profile.image,
+        }),
+      );
+
+      expect(response.status).toBe(202);
+      expect(sent[0]?.notification.payload).toEqual({
+        aps: {
+          alert: { title: "Tweetbot", "loc-key": "You have a new notification." },
+          sound: "default",
+          "mutable-content": 1,
+        },
+        event_type: "follow",
+        route_id,
+        follower_username: username,
+        actor: { username, ...profile },
+      });
+      const logged = JSON.stringify(logs.map((spy) => spy.mock.calls));
+      for (const value of [username, ...Object.values(profile)])
+        expect(logged).not.toContain(value);
+    },
+  );
+
+  it("フォロー元のプロフィールが最大長でも APNs の 4 KB に収まる", async () => {
+    const { app, sent } = appWithPush();
+    const alice = await accountWithDevice();
+    const response = await relay(
+      app,
+      alice.enrolled.relay_secret,
+      newEvent({
+        type: "follow",
+        post_id: undefined,
+        route_id: crypto.randomUUID(),
+        follower_username: "a".repeat(15),
+        follower_name: "界".repeat(100),
+        follower_image: "https://pbs.twimg.com/profile_images/1/".padEnd(512, "a"),
+      }),
+    );
+    expect(response.status).toBe(202);
+    expect(sent).toHaveLength(1);
+    const payload = sent[0]?.notification.payload;
+    expect(new TextEncoder().encode(JSON.stringify(payload)).length).toBeLessThanOrEqual(4096);
+  });
+
+  it.each([
+    { follower_username: undefined, follower_name: "表示名" },
+    { follower_username: undefined, follower_image: followerImage },
+    { follower_name: "A\u202eB" },
+    { follower_name: "界".repeat(101) },
+    { follower_image: "https://example.com/profile_images/1/a.jpg" },
+    { follower_image: `${followerImage}?name=large` },
+    { follower_name: "表示名", type: "like", post_id: "123" },
+    { follower_image: followerImage, type: "dm", route_id: crypto.randomUUID() },
+  ])("不正なフォロー元の情報は受けない (%o)", async (change) => {
+    const { app, sent } = appWithPush();
+    const alice = await accountWithDevice();
+    const event = newEvent({
+      type: "follow",
+      post_id: undefined,
+      follower_username: "ExampleUser",
+      ...change,
+    });
+    expect((await relay(app, alice.enrolled.relay_secret, event)).status).toBe(422);
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each([
+    {},
+    { follower_username: "ExampleUser", follower_name: "表示名", follower_image: followerImage },
+  ])("Worker の接続テスト通知は汎用文言で送る (%o)", async (follower) => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const route_id = crypto.randomUUID();
@@ -551,6 +639,7 @@ describe("中継の受け付け", () => {
         type: "follow",
         post_id: undefined,
         route_id,
+        ...follower,
       }),
     );
 

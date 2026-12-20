@@ -46,7 +46,14 @@ const Payload = z
     const hasPreview = payload.dm_preview !== undefined;
     const hasActor = payload.actor !== undefined;
     if (payload.event_type === "follow" && payload.aps["mutable-content"] === 1)
-      return !hasPreview && !hasActor && FollowFallbackAlert.safeParse(payload.aps.alert).success;
+      return (
+        !hasPreview &&
+        payload.post_id === undefined &&
+        FollowFallbackAlert.safeParse(payload.aps.alert).success &&
+        (payload.actor === undefined ||
+          (payload.actor.username === payload.follower_username &&
+            (payload.actor.name !== undefined || payload.actor.image !== undefined)))
+      );
     if (payload.follower_username !== undefined) return false;
     if ((hasPreview || hasActor) !== (payload.aps["mutable-content"] === 1)) return false;
     if (hasActor)

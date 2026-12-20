@@ -16,7 +16,7 @@ export const EVENT_TYPES = [
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
-/** 投稿のプレビュー (と送った人の actor) を付けてよい種類。フォローと DM には付けない。 */
+/** 投稿のプレビューを付けてよい種類。フォローと DM には付けない。 */
 export const PREVIEW_EVENT_TYPES: ReadonlySet<EventType | "test"> = new Set([
   "mention",
   "reply",
@@ -101,7 +101,7 @@ export type RelayEvent = {
   postId?: string | undefined;
   routeId?: NotificationRouteID | undefined;
   preview?: NotificationPreview | undefined;
-  followerUsername?: string | undefined;
+  follower?: z.infer<typeof NotificationActor> | undefined;
   sealedDmPreview?: string | undefined;
 };
 
@@ -177,9 +177,10 @@ export function notificationPayload(event: RelayEvent): NotificationPayload {
       },
       event_type: "follow",
       ...(event.routeId === undefined ? {} : { route_id: event.routeId }),
-      ...(event.followerUsername === undefined
+      ...(event.follower === undefined ? {} : { follower_username: event.follower.username }),
+      ...(event.follower?.name === undefined && event.follower?.image === undefined
         ? {}
-        : { follower_username: event.followerUsername }),
+        : { actor: event.follower }),
     };
   }
   const preview = PREVIEW_EVENT_TYPES.has(event.type) ? event.preview : undefined;

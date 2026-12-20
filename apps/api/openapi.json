@@ -535,6 +535,17 @@
             "pattern": "^[A-Za-z0-9_]{1,15}$",
             "description": "follow 専用。フォロー元の @ を除いたユーザー名。公開・非公開の両方が対象"
           },
+          "follower_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "follow 専用。follower_username と同じアカウントの表示名。follower_username が必須"
+          },
+          "follower_image": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "follow 専用。follower_username と同じアカウントのプロフィール画像の URL (https://pbs.twimg.com/profile_images/ で始まり、クエリとフラグメントなし)。follower_username が必須"
+          },
           "dm_preview": {
             "type": "string",
             "minLength": 39,
