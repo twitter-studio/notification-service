@@ -56,8 +56,7 @@ export function publicOperationEnabled(
 }
 
 type EnrollmentPermission =
-  | { kind: "standard" }
-  | { kind: "trial"; claim: { nonce: string; expiresAt: Date } };
+  { kind: "standard" } | { kind: "trial"; claim: { nonce: string; expiresAt: Date } };
 
 export async function enrollmentPermission(
   env: OperationsEnv,
