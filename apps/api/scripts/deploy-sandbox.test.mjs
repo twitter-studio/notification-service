@@ -79,7 +79,7 @@ function fixture({
   migrate = false,
   publicProduction = false,
   bootstrap = false,
-  edgeForbidden = false,
+  enrollmentResponse,
   trial = {},
   trialDevice = { appId: `PU5HXZ4FZ2.${newTopic}`, topic: newTopic },
   mode,
@@ -266,19 +266,8 @@ function fixture({
           public_key: "",
           signature: "",
         });
-        if (edgeForbidden) return new Response("Forbidden", { status: 403 });
-        const status = mode === "open" ? 401 : 403;
-        return Response.json(
-          {
-            status,
-            detail: mode === "open" ? "The challenge is invalid." : "Enrollment is not available.",
-            request_id: version,
-          },
-          {
-            status,
-            headers: { "Content-Type": "application/problem+json", "X-Request-Id": version },
-          },
-        );
+        if (enrollmentResponse) return enrollmentResponse();
+        return enrollmentProblem(mode === "open" ? 401 : 403);
       }
       assert.equal(options.headers, undefined);
       assert.equal(u.origin, `https://${targetEnv.WORKER_NAME}.synthetic.workers.dev`);
@@ -1007,8 +996,111 @@ test("公開productionのmigrationは現行Workerの停止と空のQueueを要�
   }
 });
 
+function enrollmentProblem(status, overrides = {}) {
+  return Response.json(
+    {
+      status,
+      detail: status === 401 ? "The challenge is invalid." : "Enrollment is not available.",
+      request_id: version,
+      ...overrides,
+    },
+    {
+      status,
+      headers: { "Content-Type": "application/problem+json", "X-Request-Id": version },
+    },
+  );
+}
+
+function switchingFixture(mode, enrollmentResponse, previous = "both") {
+  const waits = [];
+  const f = fixture({
+    publicProduction: true,
+    mode,
+    enrollmentResponse,
+    mutate(url, result) {
+      if (!result.bindings || f.count() !== 0) return;
+      if (previous === "unchanged" || (previous === "live" && url.pathname.endsWith("/settings")))
+        return;
+      for (const binding of result.bindings) {
+        if (["PUBLIC_ENROLLMENT_ENABLED", "PUBLIC_DELIVERY_ENABLED"].includes(binding.name))
+          binding.text = String(mode !== "open");
+      }
+    },
+  });
+  return { ...f, waits, wait: async (ms) => waits.push(ms) };
+}
+
+// #123 で再開直後の登録確認に応答したのは閉鎖版だった。
+for (const [mode, delays, expected] of [
+  ["open", [5000, 30000], 401],
+  ["stop", [5000, 30000], 403],
+  ["closed", [35000], 403],
+]) {
+  const old = expected === 401 ? 403 : 401;
+  test(`本番の${mode}で旧版の応答が残る間は登録の確認だけをやり直す`, async () => {
+    for (let stale = 0; stale <= delays.length; stale++) {
+      let attempts = 0;
+      const f = switchingFixture(mode, () =>
+        enrollmentProblem(attempts++ < stale ? old : expected),
+      );
+      assert.equal(
+        (await executeDeployment(f.env, f)).status,
+        `public_production_${mode}_deployed`,
+      );
+      assert.equal(f.count(), 1);
+      assert.equal(attempts, stale + 1);
+      assert.deepEqual(f.waits, delays.slice(0, stale));
+      assert.equal(f.calls.filter((url) => url.endsWith("/health")).length, 1);
+      assert.ok(f.calls.filter((url) => !url.startsWith("https://api.github.com/")).length <= 16);
+    }
+  });
+
+  test(`本番の${mode}で旧版の応答が続いたら配置を繰り返さず失敗する`, async () => {
+    const f = switchingFixture(mode, () => enrollmentProblem(old));
+    await assert.rejects(executeDeployment(f.env, f), DeploymentFailure);
+    assert.deepEqual(f.waits, delays);
+    assert.equal(
+      f.calls.filter((url) => url.endsWith("/v1/enrollments")).length,
+      delays.length + 1,
+    );
+    assert.equal(f.count(), 1);
+  });
+}
+
+test("登録の設定が変わらない場合と配置前の設定と稼働版が異なる場合は旧応答を待たない", async () => {
+  for (const previous of ["unchanged", "live"]) {
+    const f = switchingFixture("open", () => enrollmentProblem(403), previous);
+    await assert.rejects(executeDeployment(f.env, f), DeploymentFailure);
+    assert.deepEqual(f.waits, []);
+  }
+});
+
+test("アプリの登録状態を判定できない応答は再確認しない", async () => {
+  for (const response of [
+    new Response("Forbidden", { status: 403 }),
+    new Response("{", { status: 403, headers: { "Content-Type": "application/problem+json" } }),
+    new Response(null, { status: 429 }),
+    new Response(null, { status: 503 }),
+    enrollmentProblem(403, { detail: "Forbidden" }),
+    enrollmentProblem(403, { status: 401 }),
+    enrollmentProblem(403, { request_id: "22222222-2222-4222-8222-222222222222" }),
+    enrollmentProblem(401, { detail: "Enrollment is not available." }),
+    enrollmentProblem(403, { extra: "a".repeat(4096) }),
+  ]) {
+    const f = switchingFixture("open", () => response);
+    await assert.rejects(executeDeployment(f.env, f), DeploymentFailure);
+    assert.deepEqual(f.waits, []);
+    assert.equal(f.calls.filter((url) => url.endsWith("/v1/enrollments")).length, 1);
+    assert.equal(f.count(), 1);
+  }
+});
+
 test("Cloudflare側の403をアプリの登録停止の確認に使わない", async () => {
-  const f = fixture({ publicProduction: true, bootstrap: true, edgeForbidden: true });
+  const f = fixture({
+    publicProduction: true,
+    bootstrap: true,
+    enrollmentResponse: () => new Response("Forbidden", { status: 403 }),
+  });
   await assert.rejects(executeDeployment(f.env, f));
   assert.equal(f.count(), 1);
 });

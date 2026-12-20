@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { experimental_readRawConfig } from "wrangler";
 import { z } from "zod";
 import {
@@ -302,10 +303,52 @@ function checkPublicQueue(details, config, id, bootstrap) {
   )
     throw new DeploymentFailure();
 }
+
+class EnrollmentCheckFailure extends DeploymentFailure {}
+
+async function enrollmentStatus(response, origin) {
+  const result = await response(`${origin}/v1/enrollments`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ challenge: "", public_key: "", signature: "" }),
+  });
+  if (
+    ![401, 403].includes(result.status) ||
+    result.headers.get("Content-Type")?.split(";")[0]?.trim() !== "application/problem+json"
+  ) {
+    await result.body?.cancel();
+    throw new DeploymentFailure();
+  }
+  const raw = await result.text();
+  if (raw.length > 4096) throw new DeploymentFailure();
+  const problem = JSON.parse(raw);
+  if (
+    problem.status !== result.status ||
+    problem.detail !==
+      (result.status === 401 ? "The challenge is invalid." : "Enrollment is not available.") ||
+    !z.uuid().safeParse(problem.request_id).success ||
+    problem.request_id !== result.headers.get("X-Request-Id")
+  )
+    throw new DeploymentFailure();
+  return result.status;
+}
+
+async function checkEnrollment(response, origin, mode, enrollmentChanged, wait) {
+  const expected = mode === "open" ? 401 : 403;
+  const delays = enrollmentChanged ? (mode === "closed" ? [35000] : [5000, 30000]) : [];
+  for (let attempt = 0; ; attempt++) {
+    if ((await enrollmentStatus(response, origin)) === expected) return;
+    if (attempt === delays.length) throw new DeploymentFailure();
+    console.warn("public_enrollment_previous_state_retry");
+    await wait(delays[attempt]);
+  }
+}
+
 export async function executeDeployment(
   env,
   {
     fetchImpl = fetch,
+    wait = setTimeout,
     runCommand = (command, args, options) => spawnSync(command, args, options),
     publicProduction = false,
   } = {},
@@ -381,6 +424,7 @@ export async function executeDeployment(
     if (details.id !== version || !details.resources) throw new DeploymentFailure();
     return details.resources;
   }
+  let enrollmentChanged = false;
   if (!migration || publicProduction) {
     if (publicProduction) {
       const workerRecord = await stateApi(`workers/workers/${config.name}`);
@@ -426,6 +470,18 @@ export async function executeDeployment(
         });
       }
       if (stopTweetbot) config.vars = expected.vars;
+      enrollmentChanged =
+        publicProduction &&
+        !config.vars.PUBLIC_TRIAL &&
+        snapshots.every(
+          ({ bindings }) =>
+            !bindings.some(({ name }) => name === "PUBLIC_TRIAL") &&
+            bindings.some(
+              ({ name, text }) =>
+                name === "PUBLIC_ENROLLMENT_ENABLED" &&
+                text !== config.vars.PUBLIC_ENROLLMENT_ENABLED,
+            ),
+        );
     }
     const details = await stateApi(queue);
     if (publicProduction) checkPublicQueue(details, config, input.CF_QUEUE_ID, bootstrap);
@@ -530,48 +586,16 @@ export async function executeDeployment(
             ["/webhooks/mock", "POST", 404],
           ]
         : [["/health", "GET", 200]];
-    if (publicProduction)
-      checks.push([
-        "/v1/enrollments",
-        "POST",
-        publicMode === "open" ? 401 : 403,
-        { challenge: "", public_key: "", signature: "" },
-      ]);
-    for (const [path, method, status, body] of checks) {
-      const result = await response(origin + path, {
-        method,
-        ...(body === undefined
-          ? {}
-          : {
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(body),
-            }),
-      });
-      if (result.status !== status) {
-        await result.body?.cancel();
-        throw new DeploymentFailure();
-      }
-      if (body === undefined) {
-        await result.body?.cancel();
-      } else {
-        const type = result.headers.get("Content-Type")?.split(";")[0]?.trim();
-        if (type !== "application/problem+json") {
-          await result.body?.cancel();
-          throw new DeploymentFailure();
-        }
-        const raw = await result.text();
-        if (raw.length > 4096) throw new DeploymentFailure();
-        const problem = JSON.parse(raw);
-        if (
-          problem.status !== status ||
-          problem.detail !==
-            (publicMode === "open"
-              ? "The challenge is invalid."
-              : "Enrollment is not available.") ||
-          !z.uuid().safeParse(problem.request_id).success ||
-          problem.request_id !== result.headers.get("X-Request-Id")
-        )
-          throw new DeploymentFailure();
+    for (const [path, method, status] of checks) {
+      const result = await response(origin + path, { method });
+      await result.body?.cancel();
+      if (result.status !== status) throw new DeploymentFailure();
+    }
+    if (publicProduction) {
+      try {
+        await checkEnrollment(response, origin, publicMode, enrollmentChanged, wait);
+      } catch {
+        throw new EnrollmentCheckFailure();
       }
     }
     return {
@@ -596,7 +620,8 @@ if (import.meta.main) {
         }),
       ),
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof EnrollmentCheckFailure) console.error("public_enrollment_check_failed");
     console.error("sandbox_operation_failed_manual_verification_required");
     process.exitCode = 1;
   }
