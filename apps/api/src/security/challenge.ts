@@ -15,11 +15,7 @@ export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 export const CLOCK_SKEW_MS = 60 * 1000;
 
 export type ChallengePurpose =
-  | "enroll"
-  | "session"
-  | "relay_credential"
-  | "device"
-  | "delete_account";
+  "enroll" | "session" | "relay_credential" | "device" | "delete_account";
 
 /** チャレンジが壊れている、期限切れ、用途が違う (401)。 */
 export class InvalidChallengeError extends Error {
