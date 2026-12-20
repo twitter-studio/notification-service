@@ -6,12 +6,12 @@ import {
   createDb,
   findEventState,
   invalidateDevice,
-  listActiveDevices,
   releaseEvent,
   utcDayStart,
 } from "@notification-service/db";
 import { createMiddleware } from "hono/factory";
 import type { AppEnv, RelayEnv } from "../app";
+import { listDeliveryDevices } from "../devices/delivery";
 import { ACCEPTED_EVENT_RETENTION_MS, CLEANUP_INTERVAL_MS } from "../maintenance";
 import { requireRelayCredential } from "../middleware/relay";
 import {
@@ -211,12 +211,12 @@ export function registerNotifications(
       return c.json({ event_id: body.event_id, status }, 202);
     };
 
-    let devices: Awaited<ReturnType<typeof listActiveDevices>>;
+    let devices: Awaited<ReturnType<typeof listDeliveryDevices>>;
     let keys: Awaited<ReturnType<typeof loadDeviceTokenKeys>>;
     let event: { accountId: string; eventKey: string };
     let start: Awaited<ReturnType<typeof beginEvent>>;
     try {
-      devices = await listActiveDevices(db, credential.accountId);
+      devices = await listDeliveryDevices(db, credential.accountId, c.env);
       // 送り先がなければ、記録を書かずに受け付ける (D1 の書き込みを使わない)。
       if (devices.length === 0) return respond("accepted");
       keys = await loadDeviceTokenKeys(c.env);

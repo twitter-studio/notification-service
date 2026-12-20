@@ -48,13 +48,13 @@ function newApnsToken(): string {
 }
 
 /** 登録して、トークンを持っていることを確かめた端末を持つアカウント。 */
-async function accountWithDevice() {
+async function accountWithDevice(topic = TOPIC) {
   const { enrolled } = await enrollNewDevice();
   const apnsToken = newApnsToken();
   const sealed = await sealDeviceToken(await loadDeviceTokenKeys(env), apnsToken, {
     installationId: enrolled.installation_id,
     apnsEnvironment: "sandbox",
-    topic: TOPIC,
+    topic,
   });
   const db = createDb(env.DB);
   const owner = { accountId: enrolled.account_id, installationId: enrolled.installation_id };
@@ -63,7 +63,7 @@ async function accountWithDevice() {
     apnsTokenCiphertext: sealed.ciphertext,
     tokenFingerprint: sealed.fingerprint,
     apnsEnvironment: "sandbox",
-    topic: TOPIC,
+    topic,
     challenge: consumedChallenge(),
   });
   if (registered.kind !== "registered") throw new Error("device was not registered");
@@ -92,6 +92,23 @@ async function relay(app: ReturnType<typeof createApp>, secret: string | undefin
 }
 
 describe("中継の受け付け", () => {
+  it("許可対象から外れた登録済み端末には中継もテスト通知も送らない", async () => {
+    const { app, sent } = appWithPush();
+    const { enrolled } = await accountWithDevice("com.twitter-studio.Tweetbot");
+    expect((await relay(app, enrolled.relay_secret, newEvent())).status).toBe(202);
+    const response = await app.request(
+      "https://notification.test/v1/notifications/test",
+      {
+        method: "POST",
+        headers: { ...jsonHeaders(), Authorization: `Bearer ${enrolled.session.token}` },
+        body: "{}",
+      },
+      env,
+    );
+    expect(response.status).toBe(409);
+    expect(sent).toHaveLength(0);
+  });
+
   it.each(["mention", "reply", "quote", "retweet", "like"])(
     "%s のプレビューを資格情報に紐づく端末だけに送る",
     async (type) => {
@@ -201,7 +218,7 @@ describe("中継の受け付け", () => {
       notification: {
         payload: {
           aps: {
-            alert: { title: "Tweetbot", "loc-key": "You have a new direct message." },
+            alert: { title: "Tweetbox", "loc-key": "You have a new direct message." },
             "mutable-content": 1,
           },
           event_type: "dm",
@@ -528,7 +545,7 @@ describe("中継の受け付け", () => {
       expect(response.status).toBe(202);
       expect(sent[0]?.notification.payload).toEqual({
         aps: {
-          alert: { title: "Tweetbot", "loc-key": "You have a new notification." },
+          alert: { title: "Tweetbox", "loc-key": "You have a new notification." },
           sound: "default",
           "mutable-content": 1,
         },
@@ -565,7 +582,7 @@ describe("中継の受け付け", () => {
       expect(response.status).toBe(202);
       expect(sent[0]?.notification.payload).toEqual({
         aps: {
-          alert: { title: "Tweetbot", "loc-key": "You have a new notification." },
+          alert: { title: "Tweetbox", "loc-key": "You have a new notification." },
           sound: "default",
           "mutable-content": 1,
         },

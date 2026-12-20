@@ -9,7 +9,7 @@ export async function signingConfiguration() {
   const encoded = btoa(String.fromCharCode(...new Uint8Array(bytes)));
   const configuration = {
     environment: "sandbox",
-    topic: "com.twitter-studio.Tweetbot",
+    topic: "com.twitter-studio.Tweetbox",
     key_id: "TESTKEY001",
     team_id: "TESTTEAM01",
     private_key: `-----BEGIN PRIVATE KEY-----\n${encoded}\n-----END PRIVATE KEY-----\n`,

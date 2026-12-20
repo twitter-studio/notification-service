@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       confirmation:
-        description: deploy:SHA（migrationではmigrate:SHA）
+        description: Tweetbox切替はdeploy-tweetbox:SHA、それ以外はdeploy:SHA（migrationではmigrate:SHA）
         required: true
         type: string
       maintenance_confirmed:

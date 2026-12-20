@@ -10,7 +10,7 @@ export function openApiDocument(app: ReturnType<typeof createApp>) {
     info: {
       title: "notification-service",
       version: "1",
-      description: "tweetbot の通知の中継 API (twitter-studio/notification-service)。",
+      description: "Tweetbox の通知の中継 API (twitter-studio/notification-service)。",
     },
   });
 }

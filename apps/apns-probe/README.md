@@ -4,7 +4,7 @@ Cloudflare Workers の `fetch` から sandbox の APNs に送れるかを確か�
 
 ## 送るものと残すもの
 
-- 送信先は `api.sandbox.push.apple.com`、topic は `com.twitter-studio.Tweetbot` に固定する。通知文も固定し、本文や送り先の指定を受けない。
+- 送信先は `api.sandbox.push.apple.com`、topic は `com.twitter-studio.Tweetbox` に固定する。通知文も固定し、本文や送り先の指定を受けない。
 - `.p8` の鍵は Mac に残す。ローカルの Node.js で ES256 の JWT を作り、署名済みの provider token だけを Cloudflare の secret に置く。APNs の JWT 自体の有効期間は発行から最大1時間で、下の10分の入口制限とは別。
 - 検証用の bearer と有効期限を別に持つ。CLI が作る検証窓は10分で、Worker は期限切れと15分を超える窓を拒む。ブラウザ向けの CORS は許可しない。
 - デバイストークンは要求の本文で受け、保存しない。応答には写さない。要求・subrequest の自動ログと trace は無効にする。`wrangler tail` や、本文・ヘッダー・送信先を出すデバッグを使わない。
@@ -17,7 +17,7 @@ Cloudflare Workers の `fetch` から sandbox の APNs に送れるかを確か�
 
 承認の対象は、検証用 Worker の作成、短命の3つの secret の配置、実機への検証通知、測定後の Worker と短命のローカルファイルの削除。APNs の `.p8` 自体は Cloudflare や GitHub に渡さない。D1 や有料リソースは作らない。既存の Worker には触れない。
 
-Apple Developer では、Sandbox・Topic Specific・Tweetbot だけに限定した鍵を使う。App Store Connect API 用の鍵とは別物。
+Apple Developer では、Sandbox・Topic Specific・Tweetbox だけに限定した鍵を使う。App Store Connect API 用の鍵とは別物。
 
 ## ローカルの準備
 

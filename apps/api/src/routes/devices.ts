@@ -12,6 +12,7 @@ import {
   registerDeviceToken,
 } from "@notification-service/db";
 import type { AppEnv } from "../app";
+import { allowedTopics } from "../devices/delivery";
 import type { DeviceVerificationSender } from "../devices/verification";
 import { DEVICE_VERIFICATION_TTL_MS } from "../devices/verification";
 import { requireSession } from "../middleware/session";
@@ -150,15 +151,6 @@ const disableRoute = createRoute({
     ...commonProblems,
   },
 });
-
-/** 送ってよい topic (Bundle ID) の一覧。設定 `APNS_TOPICS` (カンマ区切り)。 */
-function allowedTopics(env: Env): ReadonlySet<string> {
-  return new Set(
-    env.APNS_TOPICS.split(",")
-      .map((topic) => topic.trim())
-      .filter((topic) => topic.length > 0),
-  );
-}
 
 export function registerDevices(
   app: OpenAPIHono<AppEnv>,

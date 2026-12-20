@@ -27,6 +27,16 @@
 
 Cloudflare tokenだけを `CLOUDFLARE_API_TOKEN` というEnvironment secretに保存する。運営と利用者、配置とmigrationで共有しない。APNs鍵・Xの資格情報・中継資格情報・暗号鍵はCloudflare側に保持し、GitHubへ複製しない。権限不足やプラン変更が必要なら止め、勝手に範囲を広げない。
 
+## Tweetbox への切り替え
+
+このリポジトリを更新しても、稼働中の通知サービスは切り替わらない。初回配置には従来の手順を使う。以下は旧版が稼働している環境の [App ID と APNs topic](../docs/adr/0016-tweetbox.md) を一緒に切り替えるときに限る。
+
+1. オーナーの承認を得て、旧版で各端末の接続を解除し、対象の購読の片付けと通知登録の解除を確認する。旧版で使っていた購読タグを照合できるうちに行う。利用者の Worker は配送を止めたままにする。本番は先に `public_mode=stop`、`confirmation=deploy-stop:完全SHA` で旧 ID のまま登録と配送を停止し、試験枠も解除する。中継と利用者の Queue が空であることを確かめる。
+2. Apple Developer と署名済みのアプリで App ID を照合する。環境ごとに Tweetbox の topic に対応する APNs の署名設定を用意し、承認された手段で Cloudflare の `APNS_PROVIDER_KEYS` を更新する。Workflow は秘密の有無だけを検査する。値はログや GitHub へ転記しない。
+3. sandbox、本番の順に環境ごとの承認を得る。通常更新と同じ保守・スキーマ確認を行い、`operation=deploy`、`confirmation=deploy-tweetbox:完全SHA` で手動実行する。本番は `public_mode=closed` とし、試験用の入力は空にする。初期配置、登録・配送の開始、緊急停止、D1 migration と同時には行わない。
+4. 配置前の Worker 設定と単独で 100% 稼働する版の両方で旧 App ID と旧 topic を照合する。配置後は両方に新しい設定が必要。失敗したら稼働版・設定と Queue を調べ、変更済みの環境に切り替え操作を繰り返さない。通常の配置は設定・稼働版ともに新 ID を求める。新 ID から旧 ID への切り戻しはできない。
+5. sandbox での確認を経て本番を閉鎖状態で配置し、別途承認を得て通常運用を開始する。利用者側の Worker を更新し、Tweetbox で再登録・再接続して、新しいアプリだけに通知が届くことを確かめる。
+
 ## 通常更新
 
 mainの対象SHAのpush CI成功を待ち、購読解除・送信停止・Queue件数とbytesが0を確認する。purgeで空にしない。mainから手動実行し、`target_sha` に完全SHA、`confirmation` に `deploy:完全SHA` を指定し、保守確認にチェックする。operationはdeployにし、schema確認にもチェックする。本人が対象SHAと設定・停止範囲を確認してEnvironmentを承認する。
@@ -70,7 +80,7 @@ SQL・対象D1・旧コード互換性をレビューし、アプリ・中継・
 3. `public_production_trial_deployed` を確認する。実機で招待コードを入力し、App Attest登録、端末所有確認、テスト通知を確認する。新規登録は1件だけ受け付ける。終了時刻を過ぎると、新規登録とAPNsへの新規送信は停止する。APNsが既に受理した通知は端末に届く場合がある。
 4. 試験が終わったらQueueが空であることを確認し、試験入力を空欄にして閉鎖配置を起動する。本人承認後、登録403、`PUBLIC_TRIAL` の解除、`PUBLIC_PRODUCTION_DEPLOY_ENABLED=false` を確認する。
 
-前回の試験で登録が済み、所有確認やテスト通知を再試行する場合は、同じビルドと端末を使う。`trial_resume=true` と `trial_until` を指定し、`trial_invite_hash` は空欄にする。Workflowは前回の登録1件とproductionのApp Attestおよび端末登録を照合する。再試験の配送は登録済みのAPNsトークンへの所有確認とアプリ内のテスト通知に限る。中継はHTTP入口で拒否し、Queueに届いた中継の再送も破棄する。
+前回の試験で登録が済み、所有確認やテスト通知を再試行する場合は、同じビルドと端末を使う。`trial_resume=true` と `trial_until` を指定し、`trial_invite_hash` は空欄にする。Workflowは前回の登録1件と、productionのApp AttestのApp IDと端末のAPNs topicがどちらもTweetboxのものかを照合する。再試験の配送は登録済みのAPNsトークンへの所有確認とアプリ内のテスト通知に限る。中継はHTTP入口で拒否し、Queueに届いた中継の再送も破棄する。
 
 実 X のメンションと返信を確認するときは、同じ再試験入力に `trial_relay_credential_id` を加える。Workflowは指定した資格情報が登録済みのアカウントに属し、端末の所有確認が済んでいることを照合する。指定資格情報のメンションと返信だけを中継し、HTTPとQueueの両方で照合する。試験後は通常の閉鎖配置に戻し、試験で使用した中継資格情報をアプリから取り消す。
 
@@ -86,5 +96,5 @@ SQL・対象D1・旧コード互換性をレビューし、アプリ・中継・
 
 ### 登録と配送を緊急停止する
 
-1. 同じWorkflowを `operation=deploy`、`public_mode=stop`、`confirmation=deploy-stop:完全SHA` で起動する。試験用の入力は空にする。Queueに待機ジョブがある状態でも、オーナーが `production` Environment を承認すると停止構成を配置できる。
+1. 同じWorkflowを `operation=deploy`、`public_mode=stop`、`confirmation=deploy-stop:完全SHA` で起動する。試験用の入力は空にする。Queueに待機ジョブがある状態でも、オーナーが `production` Environment を承認すると停止構成を配置できる。Worker 設定と単独稼働版の両方に同じ既知の App ID と topic の組が必要。切り替え前は旧 ID、切り替え後は新 ID のまま停止する。
 2. `public_production_stop_deployed`、登録403、登録と配送の設定が両方false、試験枠の解除を確認する。停止したWorkerが受け取る再送ジョブは破棄される。切り替え前に始まった処理や、APNsが受理済みの通知は端末へ届く場合がある。Queueの件数と利用者側の状態を確認し、配置有効化変数をfalseに戻す。

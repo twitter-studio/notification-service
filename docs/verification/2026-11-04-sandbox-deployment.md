@@ -59,7 +59,7 @@ APNS-001 の一時 probe Worker は削除済み。ここに記録した運営 AP
 
 修正後の main を、承認済みの sandbox 検証の範囲で配置した。稼働 version は `6f3c3660-e3bd-4139-aa0c-50a549dffdc1`、health は200。招待コードや APNs 鍵、権限、リソースは追加していない。
 
-[Tweetbot PR #393](https://github.com/twitter-studio/tweetbot/pull/393) (084cf22) で `verification_sent: false` と送信後の待機を区別した。自動署名の実機／Simulator ビルドと665件のテストが成功、独立したコード／セキュリティレビューと GitHub Codex レビューは指摘なし。実機で未送信の日本語表示を確認できた。
+[Tweetbot PR #393](https://github.com/twitter-studio/tweetbox/pull/393) (084cf22) で `verification_sent: false` と送信後の待機を区別した。自動署名の実機／Simulator ビルドと665件のテストが成功、独立したコード／セキュリティレビューと GitHub Codex レビューは指摘なし。実機で未送信の日本語表示を確認できた。
 
 反映後に実機から登録を1回再試行した。所有確認用の background push を iPhone が受信し、確認コードを API に返した。D1 の集計は確認済みの端末1台、実機の配信状態は「オン」、未送信・待機・失敗の表示は消えた。コード、トークン、資格情報を取り出して代わりに検証する方法は使っていない。
 
@@ -69,7 +69,7 @@ APNS-001 の一時 probe Worker は削除済み。ここに記録した運営 AP
 
 [service PR #31](https://github.com/twitter-studio/notification-service/pull/31) (b97e51680afb70b8eddb68575e774a6adf7a5646) で設定取得・削除・テスト通知の3入口と ADR-0012 を追加した。マージ後の main を、承認済みの sandbox 検証として配置した。稼働 version は `c199c2fa-69d9-494e-88df-150fdcee67bb`。配置直前に Queue metrics の backlog_count と backlog_bytes が0であることを確認し、旧形式の仕事を残さず更新した。health は200、新しい3入口は未認証の要求に401を返した。
 
-[Tweetbot PR #394](https://github.com/twitter-studio/tweetbot/pull/394) (4973bdd343d9d395d9ff5aa17e513cf43b312324) でクライアントを再生成し、設定取得・削除・テスト通知、前面での通知表示と、OS が読む英語・日本語の通知文を接続した。自動署名の実機／Simulator ビルド、iOS 670件、Workers 271件と CLI 5件のテストが成功した。独立したコード／セキュリティレビューと GitHub Codex レビューを受け、指摘を修正した。旧 Queue 形式の読み替えを足さない判断と配置条件は ADR-0012 に記録した。
+[Tweetbot PR #394](https://github.com/twitter-studio/tweetbox/pull/394) (4973bdd343d9d395d9ff5aa17e513cf43b312324) でクライアントを再生成し、設定取得・削除・テスト通知、前面での通知表示と、OS が読む英語・日本語の通知文を接続した。自動署名の実機／Simulator ビルド、iOS 670件、Workers 271件と CLI 5件のテストが成功した。独立したコード／セキュリティレビューと GitHub Codex レビューを受け、指摘を修正した。旧 Queue 形式の読み替えを足さない判断と配置条件は ADR-0012 に記録した。
 
 実機で日本語・英語の設定画面と配信「オン」を確認した。停止・再有効化でも、実機表示と D1 の状態が一致した。実機のテスト通知ボタンから1回送信し、画面の sent 応答と日次枠の集計1件を確認した。その後、オーナーが iPhone 16 で通常の通知が表示されたことを確認した。これは独立 probe ではなく、運営 API と本アダプターを通した結果。
 

@@ -1,13 +1,13 @@
 # AUTH-003の検証記録
 
-2026-11-04。Issue: [notification-service#15](https://github.com/twitter-studio/notification-service/issues/15)。設計は[ADR-0014](../adr/0014-app-attest.md)。対象は[service PR #42](https://github.com/twitter-studio/notification-service/pull/42)と[Tweetbot PR #396](https://github.com/twitter-studio/tweetbot/pull/396)。
+2026-11-04。Issue: [notification-service#15](https://github.com/twitter-studio/notification-service/issues/15)。設計は[ADR-0014](../adr/0014-app-attest.md)。対象は[service PR #42](https://github.com/twitter-studio/notification-service/pull/42)と[Tweetbot PR #396](https://github.com/twitter-studio/tweetbox/pull/396)。
 
 ## 自動検証とレビュー
 
 - API: lint、typecheck、workerd 330件、probe 14件、Node運用スクリプト9件、dry-run buildが成功。
 - D1: 通常・QAの両Drizzle構成で再生成差分なし。初回登録、pendingからの昇格、counterの同時更新、アカウント削除競合、鍵置換と送信前切断からの回復を検証。
 - iOS: XcodeMCPKitでビルドし、715件がすべて成功。失敗・未実行・最終ビルドの警告なし。保存・再起動、一時障害、期限切れ、invalidKey、428からの回復を検証。日本語・英語の登録画面も確認。
-- SimulatorのDeviceCheck対応判定のクラッシュは、未対応環境でAPIを呼ばない分岐で回避（[Tweetbot #397](https://github.com/twitter-studio/tweetbot/issues/397)）。実機の対応判定は維持。
+- SimulatorのDeviceCheck対応判定のクラッシュは、未対応環境でAPIを呼ばない分岐で回避（[Tweetbot #397](https://github.com/twitter-studio/tweetbox/issues/397)）。実機の対応判定は維持。
 - 独立したコードレビューとセキュリティレビューの指摘を修正し、最終のflags・nonce・診断ログの変更にも指摘なし。GitHub CodexはiOS 814b8aeの再レビューで指摘なし。serviceの最新差分はPRに再レビューを依頼する。
 
 ## 承認した範囲と配置
@@ -20,7 +20,7 @@
 
 ## 自動署名と実機
 
-Xcode 27.3のGUIではApple AccountとTeamを認識したが、headlessは`No Accounts`、代替公式MCPは`Transport closed`となった。オーナーが通常画面でAutomatically manage signingのまま実機ビルドすると成功し、その後はXcodeMCPKitのheadlessビルドも成功した。手動署名へ切り替えていない。原因をXcodeMCPKit固有と断定せず、[Tweetbot #398](https://github.com/twitter-studio/tweetbot/issues/398)に観測と回復手順を残した。
+Xcode 27.3のGUIではApple AccountとTeamを認識したが、headlessは`No Accounts`、代替公式MCPは`Transport closed`となった。オーナーが通常画面でAutomatically manage signingのまま実機ビルドすると成功し、その後はXcodeMCPKitのheadlessビルドも成功した。手動署名へ切り替えていない。原因をXcodeMCPKit固有と断定せず、[Tweetbot #398](https://github.com/twitter-studio/tweetbox/issues/398)に観測と回復手順を残した。
 
 署名済みentitlementのApp Attestは`development`、application identifierは`PU5HXZ4FZ2.com.twitter-studio.Tweetbot`。自動のiOS Team Provisioning Profile、CFBundleVersion `1`を確認し、最新iOSソース814b8aeをiPhone 16 / iOS 27.3へインストール・起動した。
 

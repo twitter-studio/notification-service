@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { checkSnapshot, deploymentConfig, executeDeployment } from "./deploy-sandbox.mjs";
 import { DeploymentFailure } from "./deployment-gate.mjs";
@@ -46,6 +47,30 @@ const publicEnv = {
     keys: { production: "5555666677778888" },
   }),
 };
+const oldTopic = "com.twitter-studio.Tweetbot";
+const newTopic = "com.twitter-studio.Tweetbox";
+
+function trialResult(sql, params, { appId, topic }) {
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE notification_accounts AS SELECT 1 AS id, 'active' AS state;
+      CREATE TABLE installations AS SELECT 2 AS id, 1 AS account_id, NULL AS revoked_at;
+      CREATE TABLE installation_attestations(installation_id, environment, app_id);
+      CREATE TABLE devices(installation_id, state, apns_environment, topic, verified_at);
+      CREATE TABLE relay_credentials(account_id, id, revoked_at, expires_at);
+      INSERT INTO relay_credentials VALUES(1, '11111111-1111-4111-8111-111111111111', NULL, NULL);
+    `);
+    db.prepare("INSERT INTO installation_attestations VALUES(2, 'production', ?)").run(appId);
+    db.prepare("INSERT INTO devices VALUES(2, 'active', 'production', ?, 123)").run(topic);
+    return db
+      .prepare(sql)
+      .get(Object.fromEntries(params.map((value, index) => [index + 1, value])));
+  } finally {
+    db.close();
+  }
+}
+
 function fixture({
   mutate = () => {},
   inspectWritten = () => {},
@@ -56,7 +81,9 @@ function fixture({
   bootstrap = false,
   edgeForbidden = false,
   trial = {},
+  trialDevice = { appId: `PU5HXZ4FZ2.${newTopic}`, topic: newTopic },
   mode,
+  stopTweetbot = false,
 } = {}) {
   const targetEnv = publicProduction
     ? {
@@ -80,6 +107,15 @@ function fixture({
       }
     : targetEnv;
   const { config } = deploymentConfig(targetEnv, { publicProduction });
+  if (stopTweetbot) {
+    assert.equal(mode, "stop");
+    config.vars.APNS_TOPICS = oldTopic;
+    config.vars.APP_ATTEST_POLICY = JSON.stringify({
+      mode: "required",
+      environment: "production",
+      appId: `PU5HXZ4FZ2.${oldTopic}`,
+    });
+  }
   const secrets =
     kind === "worker"
       ? ["RELAY_TOKEN", "X_EVENT_ID_SECRET", "X_OAUTH2_CLIENT_SECRET"]
@@ -169,10 +205,10 @@ function fixture({
             assert.match(sql, /d\.apns_environment = 'production'/);
             if (trial.PUBLIC_TRIAL_RELAY_CREDENTIAL_ID) {
               assert.match(sql, /d\.verified_at IS NOT NULL/);
-              assert.equal(params[0], trial.PUBLIC_TRIAL_RELAY_CREDENTIAL_ID);
-              assert.equal(params[1], String(Date.parse(trial.PUBLIC_TRIAL_UNTIL)));
-            } else assert.equal(params, undefined);
-            result = [{ success: true, results: [{ accounts: 1, trial_device: 1 }] }];
+              assert.equal(params[2], trial.PUBLIC_TRIAL_RELAY_CREDENTIAL_ID);
+              assert.equal(params[3], String(Date.parse(trial.PUBLIC_TRIAL_UNTIL)));
+            } else assert.equal(params.length, 2);
+            result = [{ success: true, results: [trialResult(sql, params, trialDevice)] }];
           } else {
             assert.equal(sql, "SELECT EXISTS(SELECT 1 FROM notification_accounts) AS has_accounts");
             result = [{ success: true, results: [{ has_accounts: 0 }] }];
@@ -439,7 +475,7 @@ test("公開productionの初期配置は専用資源を使い、登録と配送�
     ["1205", "1201", "1202", "1203", "1204"],
   );
   assert.deepEqual(JSON.parse(config.vars.APP_ATTEST_POLICY), {
-    appId: "PU5HXZ4FZ2.com.twitter-studio.Tweetbot",
+    appId: "PU5HXZ4FZ2.com.twitter-studio.Tweetbox",
     environment: "production",
     mode: "required",
   });
@@ -544,6 +580,155 @@ test("公開productionは廃止した検証用の鍵の確認値がないか、�
     await assert.rejects(executeDeployment(env, f));
   }
   assert.equal(f.count(), 0);
+});
+
+const cutover = { DEPLOY_CONFIRMATION: `deploy-tweetbox:${sha}` };
+
+function cutoverFixture(publicProduction, change = () => {}) {
+  const f = fixture({
+    publicProduction,
+    mutate(url, settings) {
+      if (!settings.bindings) return;
+      const topic = settings.bindings.find(({ name }) => name === "APNS_TOPICS");
+      const binding = settings.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
+      const policy = JSON.parse(binding.text);
+      const after = f.count() > 0;
+      if (!after) {
+        topic.text = "com.twitter-studio.Tweetbot";
+        policy.appId = "PU5HXZ4FZ2.com.twitter-studio.Tweetbot";
+      }
+      change({ topic, policy, after, settings, version: url.pathname.includes("/versions/") });
+      binding.text = JSON.stringify(policy);
+    },
+    inspectWritten({ vars }) {
+      assert.equal(vars.APNS_TOPICS, "com.twitter-studio.Tweetbox");
+      assert.equal(
+        JSON.parse(vars.APP_ATTEST_POLICY).appId,
+        "PU5HXZ4FZ2.com.twitter-studio.Tweetbox",
+      );
+    },
+  });
+  return f;
+}
+
+for (const publicProduction of [false, true]) {
+  const target = publicProduction ? "production" : "sandbox";
+  test(`${target}の旧App IDとtopicは切替を明示した配置だけで更新できる`, async () => {
+    const f = cutoverFixture(publicProduction);
+    await assert.rejects(executeDeployment(f.env, f));
+    assert.equal(f.count(), 0);
+    const result = await executeDeployment({ ...f.env, ...cutover }, f);
+    assert.equal(
+      result.status,
+      publicProduction ? "public_production_closed_deployed" : "sandbox_deployed",
+    );
+    assert.equal(f.count(), 1);
+    await assert.rejects(executeDeployment({ ...f.env, ...cutover }, f));
+    assert.equal(f.count(), 1);
+  });
+
+  test(`${target}の切替前に別ID、片側だけ更新済み、異なる環境、稼働版の不一致を拒否する`, async () => {
+    for (const change of [
+      ({ topic }) => {
+        topic.text = "com.twitter-studio.Tweetbox";
+      },
+      ({ topic }) => {
+        topic.text = "com.example.Other";
+      },
+      ({ policy }) => {
+        policy.appId = "PU5HXZ4FZ2.com.twitter-studio.Tweetbox";
+      },
+      ({ policy }) => {
+        policy.appId = "PU5HXZ4FZ2.com.example.Other";
+      },
+      ({ policy }) => {
+        policy.environment = publicProduction ? "development" : "production";
+      },
+      ({ policy }) => {
+        policy.mode = "required_with_invite";
+      },
+      ({ version, topic }) => {
+        if (version) topic.text = "com.example.Other";
+      },
+    ]) {
+      const f = cutoverFixture(publicProduction, change);
+      await assert.rejects(executeDeployment({ ...f.env, ...cutover }, f));
+      assert.equal(f.count(), 0);
+    }
+  });
+
+  test(`${target}の切替後に設定または稼働版に旧IDが残れば成功にしない`, async () => {
+    for (const version of [false, true]) {
+      for (const oldTopic of [false, true]) {
+        const f = cutoverFixture(publicProduction, (state) => {
+          if (!state.after || state.version !== version) return;
+          if (oldTopic) state.topic.text = "com.twitter-studio.Tweetbot";
+          else state.policy.appId = "PU5HXZ4FZ2.com.twitter-studio.Tweetbot";
+        });
+        await assert.rejects(executeDeployment({ ...f.env, ...cutover }, f));
+        assert.equal(f.count(), 1);
+      }
+    }
+  });
+}
+
+test("本番の切替は設定と稼働版の両方で登録・配送が停止済みで試験枠がないことを求める", async () => {
+  for (const version of [false, true]) {
+    for (const key of ["PUBLIC_ENROLLMENT_ENABLED", "PUBLIC_DELIVERY_ENABLED", "PUBLIC_TRIAL"]) {
+      const f = cutoverFixture(true, (state) => {
+        if (state.after || state.version !== version) return;
+        const { bindings } = state.settings;
+        if (key === "PUBLIC_TRIAL") bindings.push({ name: key, type: "plain_text", text: "{}" });
+        else bindings.find(({ name }) => name === key).text = "true";
+      });
+      await assert.rejects(executeDeployment({ ...f.env, ...cutover }, f));
+      assert.equal(f.count(), 0);
+    }
+  }
+});
+
+test("通常配置で設定または稼働版だけ旧IDなら上書きしない", async () => {
+  for (const mode of ["sandbox", "closed", "open", "stop"]) {
+    for (const version of [false, true]) {
+      const f = fixture({
+        publicProduction: mode !== "sandbox",
+        mode,
+        mutate(url, result) {
+          if (!result.bindings || url.pathname.includes("/versions/") !== version) return;
+          result.bindings.find(({ name }) => name === "APNS_TOPICS").text = oldTopic;
+          const policy = result.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
+          policy.text = JSON.stringify({
+            ...JSON.parse(policy.text),
+            appId: `PU5HXZ4FZ2.${oldTopic}`,
+          });
+        },
+      });
+      await assert.rejects(executeDeployment(f.env, f));
+      assert.equal(f.count(), 0);
+    }
+  }
+});
+
+test("切替を初期配置、試験、開放、緊急停止、migrationと同時に実行できない", async () => {
+  for (const options of [
+    { bootstrap: true },
+    { mode: "open" },
+    { mode: "stop" },
+    { migrate: true },
+    {
+      trial: {
+        PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000)
+          .toISOString()
+          .replace(/\.\d{3}Z$/, "Z"),
+        PUBLIC_TRIAL_RESUME: "true",
+      },
+    },
+  ]) {
+    const f = fixture({ publicProduction: true, ...options });
+    await assert.rejects(executeDeployment({ ...f.env, ...cutover }, f));
+    assert.equal(f.count(), 0);
+    if (!options.bootstrap) assert.equal(f.calls.length, 0);
+  }
 });
 
 test("sandboxの通常更新は廃止済み許可版を外し現行設定で配置と照合を行う", async () => {
@@ -704,6 +889,30 @@ test("公開productionの再試験は既存の対象端末1台があるときに
   );
 });
 
+test("再試験では旧 App ID または旧 topic の端末を対象にしない", async () => {
+  for (const relay of [false, true]) {
+    const trial = {
+      PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000)
+        .toISOString()
+        .replace(/\.\d{3}Z$/, "Z"),
+      PUBLIC_TRIAL_RESUME: "true",
+      ...(relay
+        ? { PUBLIC_TRIAL_RELAY_CREDENTIAL_ID: "11111111-1111-4111-8111-111111111111" }
+        : {}),
+    };
+    for (const trialDevice of [
+      { appId: `PU5HXZ4FZ2.${oldTopic}`, topic: oldTopic },
+      { appId: `PU5HXZ4FZ2.${oldTopic}`, topic: newTopic },
+      { appId: `PU5HXZ4FZ2.${newTopic}`, topic: oldTopic },
+    ]) {
+      const f = fixture({ publicProduction: true, trial, trialDevice });
+      await assert.rejects(executeDeployment(f.env, f), { name: "ZodError" });
+      assert.ok(f.calls.some((url) => url.endsWith("/query")));
+      assert.equal(f.count(), 0);
+    }
+  }
+});
+
 test("公開productionの実X再試験は有効な資格情報と所有確認済みの端末を照合する", async () => {
   const trial = {
     PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
@@ -854,24 +1063,62 @@ test("本番を開く操作は初期Worker、稼働中の試験枠、待機中�
   }
 });
 
-test("本番の緊急停止はQueueの待機を妨げにせず、両方のスイッチを閉じる", async () => {
-  const f = fixture({
-    publicProduction: true,
-    mode: "stop",
-    mutate(url, result) {
-      if (url.pathname.endsWith("/metrics"))
-        throw new Error("Stop must not depend on queue metrics");
-      if (!url.pathname.endsWith("/settings") || f.count() !== 0) return;
-      for (const binding of result.bindings) {
-        if (["PUBLIC_ENROLLMENT_ENABLED", "PUBLIC_DELIVERY_ENABLED"].includes(binding.name))
-          binding.text = "true";
-      }
-    },
+for (const topic of [oldTopic, newTopic]) {
+  test(`本番の緊急停止はQueue滞留にかかわらず${topic}のまま登録と配送を閉じる`, async () => {
+    const f = fixture({
+      publicProduction: true,
+      mode: "stop",
+      stopTweetbot: topic === oldTopic,
+      mutate(url, result) {
+        if (url.pathname.endsWith("/metrics")) result.backlog_count = 3;
+        if (!result.bindings || f.count() !== 0) return;
+        for (const binding of result.bindings) {
+          if (["PUBLIC_ENROLLMENT_ENABLED", "PUBLIC_DELIVERY_ENABLED"].includes(binding.name))
+            binding.text = "true";
+        }
+        result.bindings.push({ name: "PUBLIC_TRIAL", type: "plain_text", text: "{}" });
+      },
+      inspectWritten({ vars }) {
+        assert.equal(vars.APNS_TOPICS, topic);
+        assert.equal(JSON.parse(vars.APP_ATTEST_POLICY).appId, `PU5HXZ4FZ2.${topic}`);
+        assert.equal(vars.PUBLIC_ENROLLMENT_ENABLED, "false");
+        assert.equal(vars.PUBLIC_DELIVERY_ENABLED, "false");
+        assert.equal(vars.PUBLIC_TRIAL, undefined);
+      },
+    });
+    assert.equal((await executeDeployment(f.env, f)).status, "public_production_stop_deployed");
+    assert.equal(
+      f.calls.some((url) => url.endsWith("/metrics")),
+      false,
+    );
+    assert.equal(f.count(), 1);
   });
-  const { config } = deploymentConfig(f.env, f);
-  assert.equal(config.vars.PUBLIC_ENROLLMENT_ENABLED, "false");
-  assert.equal(config.vars.PUBLIC_DELIVERY_ENABLED, "false");
-  assert.equal((await executeDeployment(f.env, f)).status, "public_production_stop_deployed");
+}
+
+test("緊急停止でも未知のID、App IDとtopicの不一致、二重指定を拒否する", async () => {
+  for (const invalid of ["unknown", "mixed", "duplicate"]) {
+    const f = fixture({
+      publicProduction: true,
+      mode: "stop",
+      stopTweetbot: true,
+      mutate(_url, result) {
+        if (!result.bindings) return;
+        const topic = result.bindings.find(({ name }) => name === "APNS_TOPICS");
+        if (invalid === "duplicate") result.bindings.push({ ...topic, text: newTopic });
+        if (invalid === "mixed") topic.text = newTopic;
+        if (invalid === "unknown") {
+          topic.text = "com.example.Other";
+          const policy = result.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
+          policy.text = JSON.stringify({
+            ...JSON.parse(policy.text),
+            appId: "PU5HXZ4FZ2.com.example.Other",
+          });
+        }
+      },
+    });
+    await assert.rejects(executeDeployment(f.env, f));
+    assert.equal(f.count(), 0);
+  }
 });
 
 test("公開の配置後にsettingsが一致しても、稼働版の配送設定が違えば成功としない", async () => {

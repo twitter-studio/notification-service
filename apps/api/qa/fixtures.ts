@@ -6,7 +6,7 @@ import { hashBearerToken } from "../src/security/bearer";
 import { loadDeviceTokenKeys, sealDeviceToken } from "../src/security/device-token";
 import { fromBase64Url, toBase64Url } from "../src/security/encoding";
 
-export type LabEnv = ConstructorParameters<typeof ApnsPushGateway>[0] & {
+export type LabEnv = Omit<ConstructorParameters<typeof ApnsPushGateway>[0], "APNS_TOPICS"> & {
   QA_RATE_LIMITER: RateLimit;
   QA_ADMIN_TOKEN: string;
   QA_MODE: string;
@@ -90,7 +90,7 @@ export function gateway(env: LabEnv) {
       client: new ApnsClient(env.APNS_PROVIDER_KEYS, { send }),
     };
   }
-  return new ApnsPushGateway(env, { client: current.client });
+  return new ApnsPushGateway({ ...env, APNS_TOPICS: TOPIC }, { client: current.client });
 }
 
 export async function startCampaign(env: LabEnv) {

@@ -34,7 +34,7 @@ describe("sandbox APNs の到達確認", () => {
     expect(send.mock.calls[0]?.[1]).toMatchObject({
       redirect: "manual",
       headers: {
-        "apns-topic": "com.twitter-studio.Tweetbot",
+        "apns-topic": "com.twitter-studio.Tweetbox",
         "apns-push-type": "alert",
         "apns-expiration": "0",
       },

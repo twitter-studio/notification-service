@@ -8,9 +8,9 @@ import {
   findInstallationDevice,
   invalidateDevice,
   isUniqueViolation,
-  listActiveDevices,
 } from "@notification-service/db";
 import type { AppEnv } from "../app";
+import { listDeliveryDevices } from "../devices/delivery";
 import { requireSession } from "../middleware/session";
 import { eventKeyOf } from "../notifications/payload";
 import type { PushGateway } from "../notifications/push";
@@ -178,7 +178,7 @@ export function registerSettings(app: OpenAPIHono<AppEnv>, push: PushGateway) {
     );
     const db = createDb(c.env.DB);
     const now = new Date();
-    const device = (await listActiveDevices(db, session.accountId)).find(
+    const device = (await listDeliveryDevices(db, session.accountId, c.env)).find(
       (d) => d.installationId === session.installationId,
     );
     if (device === undefined) throw new ProblemError(409, "Conflict", "The device is not ready.");

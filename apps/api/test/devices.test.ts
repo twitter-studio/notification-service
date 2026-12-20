@@ -16,7 +16,7 @@ import { newDeviceKey } from "./helpers/device-key";
 import { jsonHeaders } from "./helpers/http";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
 
-const TOPIC = "com.twitter-studio.Tweetbot";
+const TOPIC = "com.twitter-studio.Tweetbox";
 
 function newApnsToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
@@ -299,6 +299,13 @@ describe("端末の登録", () => {
 
     await expectProblem(
       await putDevice(app, owner, { apnsToken: newApnsToken(), topic: "com.example.Other" }),
+      422,
+    );
+    await expectProblem(
+      await putDevice(app, owner, {
+        apnsToken: newApnsToken(),
+        topic: "com.twitter-studio.Tweetbot",
+      }),
       422,
     );
     await expectProblem(await putDevice(app, owner, { apnsToken: "not-hex" }), 422);
