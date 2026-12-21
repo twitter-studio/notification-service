@@ -1,7 +1,7 @@
 [
   {
-    "name": "Tweetbox sandbox critical",
-    "description": "QA-001 notification-service only; numeric aggregate without notification contents",
+    "name": "Tweetbox production critical",
+    "description": "Tweetbox production relay. APNs 403, delivery attempts exhausted, queue metrics unavailable or backlog age of at least 55 minutes in the last 5 minutes.",
     "alert_type": "custom_analytics",
     "enabled": false,
     "mechanisms": {
@@ -15,7 +15,7 @@
     "filters": {
       "source": ["sql_api"],
       "selectors": [
-        "SELECT COUNT(*) AS value FROM logs.workersLogs WHERE accountTag = '1657a0cfdeed30e3504b6f86cd9575e8' AND scriptName = 'notification-service' AND timestamp >= NOW() - INTERVAL '5' MINUTE AND ((attributes['event'] = 'apns_response' AND attributes['status'] = 403) OR attributes['event'] = 'apns_delivery_exhausted' OR attributes['event'] = 'queue_metrics_unavailable' OR (attributes['event'] = 'queue_state' AND attributes['backlog_present'] = 1 AND attributes['oldest_age_seconds'] >= 3300))"
+        "SELECT COUNT(*) AS value FROM logs.workersLogs WHERE accountTag = 'ACCOUNT_ID' AND scriptName = 'notification-service-production' AND timestamp >= NOW() - INTERVAL '5' MINUTE AND ((attributes['event'] = 'apns_response' AND attributes['status'] = 403) OR attributes['event'] = 'apns_delivery_exhausted' OR attributes['event'] = 'queue_metrics_unavailable' OR (attributes['event'] = 'queue_state' AND attributes['backlog_present'] = 1 AND attributes['oldest_age_seconds'] >= 3300))"
       ],
       "alert_trigger_preferences": ["threshold"],
       "alert_trigger_preferences_short_window": ["5m"],
@@ -25,8 +25,8 @@
     }
   },
   {
-    "name": "Tweetbox sandbox http-rate",
-    "description": "QA-001 notification-service only; numeric aggregate without notification contents",
+    "name": "Tweetbox production http-rate",
+    "description": "Tweetbox production relay. In 5 minutes, HTTP 5xx at least 5 and 5%, 401/403 at least 20 and 10%, or 429 at least 10 and 20%.",
     "alert_type": "custom_analytics",
     "enabled": false,
     "mechanisms": {
@@ -40,7 +40,7 @@
     "filters": {
       "source": ["sql_api"],
       "selectors": [
-        "SELECT if((SUM(attributes['server_error_count']) >= 5 AND SUM(attributes['server_error_count']) / if(COUNT(*) = 0, 1, COUNT(*)) >= 0.05) OR (SUM(attributes['auth_error_count']) >= 20 AND SUM(attributes['auth_error_count']) / if(COUNT(*) = 0, 1, COUNT(*)) >= 0.1) OR (SUM(attributes['throttled_count']) >= 10 AND SUM(attributes['throttled_count']) / if(COUNT(*) = 0, 1, COUNT(*)) >= 0.2), 1, 0) AS value FROM logs.workersLogs WHERE accountTag = '1657a0cfdeed30e3504b6f86cd9575e8' AND scriptName = 'notification-service' AND timestamp >= NOW() - INTERVAL '5' MINUTE AND attributes['event'] = 'http_request'"
+        "SELECT if((SUM(attributes['server_error_count']) >= 5 AND SUM(attributes['server_error_count']) >= COUNT(*) * 0.05) OR (SUM(attributes['auth_error_count']) >= 20 AND SUM(attributes['auth_error_count']) >= COUNT(*) * 0.1) OR (SUM(attributes['throttled_count']) >= 10 AND SUM(attributes['throttled_count']) >= COUNT(*) * 0.2), 1, 0) AS value FROM logs.workersLogs WHERE accountTag = 'ACCOUNT_ID' AND scriptName = 'notification-service-production' AND timestamp >= NOW() - INTERVAL '5' MINUTE AND attributes['event'] = 'http_request'"
       ],
       "alert_trigger_preferences": ["threshold"],
       "alert_trigger_preferences_short_window": ["5m"],
@@ -50,8 +50,8 @@
     }
   },
   {
-    "name": "Tweetbox sandbox apns-rate",
-    "description": "QA-001 notification-service only; numeric aggregate without notification contents",
+    "name": "Tweetbox production apns-rate",
+    "description": "Tweetbox production relay. In 5 minutes, APNs 5xx at least 5 and 5%, or APNs 429 at least 5 and 10%.",
     "alert_type": "custom_analytics",
     "enabled": false,
     "mechanisms": {
@@ -65,7 +65,7 @@
     "filters": {
       "source": ["sql_api"],
       "selectors": [
-        "SELECT if((SUM(attributes['server_error_count']) >= 5 AND SUM(attributes['server_error_count']) / if(COUNT(*) = 0, 1, COUNT(*)) >= 0.05) OR (SUM(attributes['throttled_count']) >= 5 AND SUM(attributes['throttled_count']) / if(COUNT(*) = 0, 1, COUNT(*)) >= 0.1), 1, 0) AS value FROM logs.workersLogs WHERE accountTag = '1657a0cfdeed30e3504b6f86cd9575e8' AND scriptName = 'notification-service' AND timestamp >= NOW() - INTERVAL '5' MINUTE AND attributes['event'] = 'apns_response'"
+        "SELECT if((SUM(attributes['server_error_count']) >= 5 AND SUM(attributes['server_error_count']) >= COUNT(*) * 0.05) OR (SUM(attributes['throttled_count']) >= 5 AND SUM(attributes['throttled_count']) >= COUNT(*) * 0.1), 1, 0) AS value FROM logs.workersLogs WHERE accountTag = 'ACCOUNT_ID' AND scriptName = 'notification-service-production' AND timestamp >= NOW() - INTERVAL '5' MINUTE AND attributes['event'] = 'apns_response'"
       ],
       "alert_trigger_preferences": ["threshold"],
       "alert_trigger_preferences_short_window": ["5m"],
@@ -75,8 +75,8 @@
     }
   },
   {
-    "name": "Tweetbox sandbox queue-heartbeat-missing",
-    "description": "QA-001 notification-service only; numeric aggregate without notification contents",
+    "name": "Tweetbox production queue-heartbeat-missing",
+    "description": "Tweetbox production relay. No queue_state heartbeat from notification-service-production in 10 minutes.",
     "alert_type": "custom_analytics",
     "enabled": false,
     "mechanisms": {
@@ -90,7 +90,7 @@
     "filters": {
       "source": ["sql_api"],
       "selectors": [
-        "SELECT COUNT(*) AS value FROM logs.workersLogs WHERE accountTag = '1657a0cfdeed30e3504b6f86cd9575e8' AND scriptName = 'notification-service' AND timestamp >= NOW() - INTERVAL '10' MINUTE AND attributes['event'] = 'queue_state'"
+        "SELECT COUNT(*) AS value FROM logs.workersLogs WHERE accountTag = 'ACCOUNT_ID' AND scriptName = 'notification-service-production' AND timestamp >= NOW() - INTERVAL '10' MINUTE AND attributes['event'] = 'queue_state'"
       ],
       "alert_trigger_preferences": ["threshold"],
       "alert_trigger_preferences_short_window": ["10m"],
