@@ -2,7 +2,7 @@
 
 Tweetbox's notification relay API receives events from users' Workers and sends them to registered devices through APNs. See `docs/design/` in notification-docs for the design.
 
-The API runs on Cloudflare Workers (`*.workers.dev`) with Hono and `@hono/zod-openapi`. D1 stores registrations. To migrate an existing environment, follow the [instructions for switching the App ID and delivery target](ops/deployment.md#switching-to-tweetbox).
+The API runs on Cloudflare Workers (`*.workers.dev`) with Hono and `@hono/zod-openapi`. D1 stores registrations. See [ADR-0016](docs/adr/0016-tweetbox.md) for the App ID and APNs topic required for delivery.
 
 ## Repository layout
 
@@ -28,7 +28,7 @@ After changing `wrangler.jsonc` or `apps/api/.dev.vars.example`, regenerate type
 
 Obtain owner approval before deploying to production or preview. Keep Cloudflare credentials and secrets out of this repository.
 
-See [ADR-0011](docs/adr/0011-apns-delivery.md) for APNs delivery and delayed retries and the [APNS-001 record](docs/verification/2026-11-04-apns-sandbox.md) for connectivity tests on a physical device. With owner approval, the operator deployed the API, D1 and a retry queue for sandbox testing. The [initial deployment record](docs/verification/2026-11-04-sandbox-deployment.md) covers the scope, cost, results and outstanding device tests.
+See [ADR-0011](docs/adr/0011-apns-delivery.md) for APNs delivery and delayed retries.
 
 ## Security and operations
 

@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       confirmation:
-        description: Use deploy-tweetbox:SHA for the Tweetbox cutover. Otherwise use deploy:SHA, deploy-open:SHA, deploy-stop:SHA, or migrate:SHA
+        description: Use deploy:SHA, deploy-open:SHA, deploy-stop:SHA, or migrate:SHA
         required: true
         type: string
       maintenance_confirmed:

@@ -80,7 +80,7 @@ Section 4 of design v1.1 requires the user's Worker to call `POST /v1/notificati
   - 15,000 rows per table for used challenges, sessions, revoked credentials and device verification records. Each installation retains only 5 sessions, and users typically consume a few dozen challenges daily. A key holder deliberately generating more would exhaust D1 writes first.
   - 22,000 devices and 40 abandoned accounts.
   - The free plan limits CPU time per Cron invocation to 10 ms. A large backlog may exceed that, but each batch commits separately, so cleanup should resume the next day (unverified). Scan acceptance records by rowid, roughly in acceptance order, without an index. An account-ordered index would repeatedly read recent records of earlier accounts in every batch. Omit an acceptance-time index to avoid extra writes per event.
-- We initially omit counting before credential validation, including fake tokens that trigger D1 lookups. We expect requests from users' Workers to share Cloudflare IPs and therefore avoid applying `CLIENT_RATE_LIMITER` unchanged. Decide after checking `CF-Connecting-IP` between deployed Workers during APNS-001 deployment. Until then, the risk is exhaustion of D1 reads (5 million daily on the free plan) and Workers requests.
+- Before looking up relay credentials in D1, enforce the separate authentication rate limit described in [ADR-0006](0006-enrollment-and-sessions.md#rate-limits-before-authentication-lookups-2026-11-16-84). Keep the per-account limit and daily quota after authentication.
 
 ### Contract with the sender (user's Worker)
 

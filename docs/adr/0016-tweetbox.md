@@ -1,27 +1,21 @@
-# ADR-0016: Align the App ID and APNs destination for the Tweetbox migration
+# ADR-0016: Require the Tweetbox App ID and APNs topic
 
-2026-12-21. Owner decision. [notification-service#121](https://github.com/twitter-studio/notification-service/issues/121)
+The owner chose separate registrations for Tweetbox on 2026-12-21. See [notification-service#121](https://github.com/twitter-studio/notification-service/issues/121).
 
 ## Context
 
-Tweetbox ships with a different Bundle ID. Users register again from the new app without carrying over earlier notification registrations. Updating only the device registration allowlist would leave delivery to existing devices and queued retries active.
+An App ID change affects attestation, active registrations and pending retries. Checking only new registrations would leave existing destinations eligible for delivery.
 
 ## Decision
 
-| Setting           | Before cutover                           | After cutover                            |
-| ----------------- | ---------------------------------------- | ---------------------------------------- |
-| App Attest App ID | `PU5HXZ4FZ2.com.twitter-studio.Tweetbot` | `PU5HXZ4FZ2.com.twitter-studio.Tweetbox` |
-| APNs topic        | `com.twitter-studio.Tweetbot`            | `com.twitter-studio.Tweetbox`            |
-
-- Restrict device registration, relaying, test notifications and queued retries to devices whose topics appear in the current `APNS_TOPICS`. Never rewrite old registrations or tokens to the new ID.
-- Require the old ID pair in pre-deployment checks only for an explicitly selected [cutover operation](../../ops/deployment.md#switching-to-tweetbox). Require the new pair for regular deployments and retests. Preserve the App Attest mode and environment.
-- Before the production switch, close enrollment and delivery and release test slots. During an emergency stop only, even with a nonempty queue, close both switches while preserving the current ID pair if the Worker configuration and sole active version both use the old IDs or both use the new IDs.
-- The new App ID is a configuration value. Verify it separately in a signed application and deploy to production separately.
+- Use `PU5HXZ4FZ2.com.twitter-studio.Tweetbox` for App Attest and `com.twitter-studio.Tweetbox` for the APNs topic. Verify the entitlement in the signed app.
+- Check both identifiers and the environment before updating an existing relay, including during an emergency stop. Reject unexpected identifiers or App Attest fields. The initial bootstrap Worker has its own restricted checks.
+- Restrict device registration, relaying, test notifications and queued retries to devices whose topics appear in the current `APNS_TOPICS`. Never rewrite existing registrations or tokens for a different app.
 
 ## Alternatives considered
 
-Running both versions would require verifying two App IDs and continuing to manage notifications per destination. Removing pre-deployment ID checks would risk modifying a Worker for a different app.
+Accepting multiple apps would require separate identity checks and delivery routing. Allowing a deployment to change identities could overwrite a Worker serving another app.
 
 ## Consequences
 
-Disconnect the old app before switching. After cutover, the old app's App Attest no longer matches the current configuration, preventing authenticated disconnection. Notifications already accepted by APNs remain in flight.
+Each app needs its own registration. If a deployment reports an identifier mismatch, stop and check the target and active configuration before proceeding. Notifications already accepted by APNs cannot be recalled.

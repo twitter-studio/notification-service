@@ -41,7 +41,6 @@ type Provider = {
   token?: { issuedAt: number; value: Promise<string> };
 };
 
-/** Send directly to APNs based on the APNS-001 device delivery test (ADR-0011). */
 export class ApnsClient {
   private readonly providers: Provider[] | undefined;
   private readonly send: typeof fetch;
