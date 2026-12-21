@@ -36,22 +36,6 @@ on:
         description: I recorded the restore point, recovery approval, and shutdown scope before migration
         type: boolean
         default: false
-      trial_until:
-        description: Trial end time in UTC (YYYY-MM-DDTHH:MM:SSZ). Leave blank to skip the trial
-        required: false
-        type: string
-      trial_invite_hash:
-        description: SHA-256 hash of the trial invite code (Base64URL)
-        required: false
-        type: string
-      trial_resume:
-        description: Retest only ownership verification and test notifications on one previously registered device
-        type: boolean
-        default: false
-      trial_relay_credential_id:
-        description: Production relay credential ID allowed for the live X retest
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -71,10 +55,6 @@ env:
   BACKUP_CONFIRMED: ${{ inputs.backup_confirmed }}
   PUBLIC_PRODUCTION_DEPLOY_ENABLED: ${{ vars.PUBLIC_PRODUCTION_DEPLOY_ENABLED }}
   DEPLOY_REVIEWER: ${{ vars.DEPLOY_REVIEWER }}
-  PUBLIC_TRIAL_UNTIL: ${{ inputs.trial_until }}
-  PUBLIC_TRIAL_INVITE_HASH: ${{ inputs.trial_invite_hash }}
-  PUBLIC_TRIAL_RESUME: ${{ inputs.trial_resume }}
-  PUBLIC_TRIAL_RELAY_CREDENTIAL_ID: ${{ inputs.trial_relay_credential_id }}
 
 jobs:
   gate:

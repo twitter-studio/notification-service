@@ -7,12 +7,7 @@ import {
   cleanupExpiredAuthRecords,
   cleanupStaleDevices,
 } from "./maintenance";
-import {
-  publicOperationEnabled,
-  type RuntimeEnv,
-  requireDeliveryEnabled,
-  trialAllowsRelay,
-} from "./operations";
+import { publicOperationEnabled, type RuntimeEnv } from "./operations";
 import { recordQueueMetrics } from "./queue-metrics";
 import { recordTelemetry } from "./telemetry";
 
@@ -27,16 +22,7 @@ function application(env: RuntimeEnv) {
     currentClient = { configuration, client: new ApnsClient(configuration) };
   let value = applications.get(env);
   if (value === undefined || value.configuration !== configuration) {
-    const client =
-      env.PUBLIC_TRIAL === undefined
-        ? currentClient.client
-        : new ApnsClient(configuration, {
-            send: (request, init) => {
-              requireDeliveryEnabled(env);
-              return fetch(request, init);
-            },
-          });
-    const gateway = new ApnsPushGateway(env, { client });
+    const gateway = new ApnsPushGateway(env, { client: currentClient.client });
     value = {
       configuration,
       gateway,
@@ -89,9 +75,7 @@ export default {
         }
         return;
       }
-      await application(env).gateway.consume(batch, {
-        allowRelay: (credentialId, type) => trialAllowsRelay(env, credentialId, type),
-      });
+      await application(env).gateway.consume(batch);
     } catch {
       console.error(JSON.stringify({ event: "apns_queue_configuration_invalid" }));
       for (const message of batch.messages) {

@@ -38,10 +38,6 @@ export async function enrollInstallation(
     relaySecretHash: BearerTokenHash;
     /** Signed challenge. Record it first in the batch so UNIQUE rejects reuse. */
     challenge: ConsumedChallenge;
-    /**
-     * Trial enrollment slot. Prevent concurrent creation of a second account for the same trial.
-     */
-    trialClaim?: ConsumedChallenge;
     /** Session to create in the same batch. */
     session?: NewSession;
   },
@@ -70,9 +66,6 @@ export async function enrollInstallation(
       db
         .insert(usedChallenges)
         .values({ nonce: input.challenge.nonce, expiresAt: input.challenge.expiresAt }),
-      ...(input.trialClaim === undefined
-        ? []
-        : [db.insert(usedChallenges).values(input.trialClaim)]),
       db.insert(notificationAccounts).values({ id: accountId, createdAt: now }),
       db.insert(installations).values({
         id: installationId,

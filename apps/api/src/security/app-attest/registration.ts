@@ -8,7 +8,7 @@ import type { appleAppAttest } from "./verifier";
 
 const Policy = z
   .object({
-    mode: z.enum(["invite_only", "required", "required_with_invite"]),
+    mode: z.enum(["invite_only", "required"]),
     appId: z.string().regex(/^[A-Z0-9]{10}\.[A-Za-z0-9.-]+$/),
     environment: z.enum(["development", "production"]),
   })

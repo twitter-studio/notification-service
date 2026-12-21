@@ -85,7 +85,7 @@ Section 4 of design v1.1 requires the user's Worker to call `POST /v1/notificati
 ### Contract with the sender (user's Worker)
 
 - For 409, 429, 503 or 500, wait the number of seconds in `Retry-After` (default 60) before retrying.
-- For 401, 403, 413, 415 or 422, never retry the same content. Notify the user on 401 because the credential may have rotated (ADR-0007). For compatibility with older relays, after a follow 422 the sender may retry the same event ID without the display name and image URL, then without the username, within the attempt limit.
+- For 401, 403, 413, 415 or 422, never retry the same content. Notify the user on 401 because the credential may have rotated (ADR-0007). Treat a 422 as a terminal rejection, including for follow notifications.
 - Finish retries within 1 day of the event time to stay inside both the acceptance retention window and the maximum event age.
 
 ## Alternatives considered
