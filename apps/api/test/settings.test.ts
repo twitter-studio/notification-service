@@ -91,8 +91,8 @@ async function deletion(
   };
 }
 
-describe("アプリの通知設定", () => {
-  it("どの入口もアカウントのセッションを求める", async () => {
+describe("App notification settings", () => {
+  it("requires an account session on every route", async () => {
     for (const [method, path] of [
       ["GET", "/v1/settings"],
       ["DELETE", "/v1/account"],
@@ -102,7 +102,7 @@ describe("アプリの通知設定", () => {
         (await call(method ?? "GET", path ?? "/", method === "GET" ? {} : { body: {} })).status,
       ).toBe(401);
   });
-  it("自分の端末と資格情報の公開情報だけを返す", async () => {
+  it("returns only the caller's device and public credential metadata", async () => {
     const ctx = setup();
     const owner = await enrollNewDevice();
     const other = await enrollNewDevice();
@@ -126,7 +126,7 @@ describe("アプリの通知設定", () => {
     expect(Object.keys(value)).toEqual(["device", "relay_credential"]);
     expect((await ctx.request(other, "GET", "/v1/settings")).status).toBe(200);
   });
-  it("端末がない・未確認・停止・無効のときテスト通知を送らない", async () => {
+  it("skips test notifications for missing, unverified, paused, or invalid devices", async () => {
     const ctx = setup();
     const owner = await enrollNewDevice();
     expect((await ctx.request(owner, "POST", "/v1/notifications/test")).status).toBe(409);
@@ -153,7 +153,7 @@ describe("アプリの通知設定", () => {
     expect((await ctx.request(owner, "POST", "/v1/notifications/test")).status).toBe(409);
     expect(ctx.push).not.toHaveBeenCalled();
   });
-  it("資格情報を取り消しても自分の確認済み端末に固定の通知だけを送り、回数を制限する", async () => {
+  it("rate-limits fixed test notifications to the caller's verified device even after relay credential revocation", async () => {
     const ctx = setup();
     const owner = await enrollNewDevice();
     await register(ctx, owner);
@@ -183,7 +183,7 @@ describe("アプリの通知設定", () => {
       });
     }
   });
-  it("テスト通知も中継と同じ日次枠を使う", async () => {
+  it("counts test notifications toward the relay's daily quota", async () => {
     const ctx = setup();
     const owner = await enrollNewDevice();
     await register(ctx, owner);
@@ -199,7 +199,7 @@ describe("アプリの通知設定", () => {
     expect(Number(result.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(ctx.push).not.toHaveBeenCalled();
   });
-  it("送れないとき503を返し、無効トークンの応答は端末の状態に反映する", async () => {
+  it("returns 503 on delivery failure and updates device status on invalid token responses", async () => {
     const ctx = setup();
     const owner = await enrollNewDevice();
     await register(ctx, owner);
@@ -217,7 +217,7 @@ describe("アプリの通知設定", () => {
     }>();
     expect(settings.device.state).toBe("invalidated");
   });
-  it("削除には専用の新しい署名を求め、他の端末の署名や別用途を拒む", async () => {
+  it("requires a fresh deletion signature and rejects signatures for other devices or purposes", async () => {
     const ctx = setup();
     const owner = await enrollNewDevice();
     const other = await enrollNewDevice();
@@ -229,7 +229,7 @@ describe("アプリの通知設定", () => {
     ).toBe(401);
     expect((await ctx.request(owner, "GET", "/v1/settings")).status).toBe(200);
   });
-  it("削除で自分の秘密を消し、セッション・中継資格情報・再登録を無効にし、他のアカウントは維持する", async () => {
+  it("removes the caller's secrets, disables sessions, relay credentials, and re-registration, and preserves other accounts", async () => {
     const ctx = setup();
     const owner = await enrollNewDevice();
     const other = await enrollNewDevice();
@@ -265,7 +265,7 @@ describe("アプリの通知設定", () => {
         )?.count,
       ).toBe(0);
   });
-  it("削除バッチは取り消し済み・別アカウントのインストールでアカウントを消さず、チャレンジを使い回さない", async () => {
+  it("preserves the account for revoked or foreign installations and prevents challenge reuse in the deletion batch", async () => {
     const ctx = setup();
     const owner = await enrollNewDevice();
     const other = await enrollNewDevice();

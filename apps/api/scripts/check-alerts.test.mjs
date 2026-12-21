@@ -12,12 +12,12 @@ const healthy = {
   queue: { backlog: 0, backlog_bytes: 0, oldest_age_seconds: 0 },
 };
 for (const [name, input, expected] of [
-  ["正常", JSON.stringify(healthy), 0],
-  ["警報", JSON.stringify({ ...healthy, apns: { ...healthy.apns, exhausted: 1 } }), 2],
-  ["欠けた集計", "{}", 1],
-  ["壊れた入力", "canary-do-not-print", 1],
+  ["healthy input", JSON.stringify(healthy), 0],
+  ["an alert", JSON.stringify({ ...healthy, apns: { ...healthy.apns, exhausted: 1 } }), 2],
+  ["incomplete metrics", "{}", 1],
+  ["malformed input", "canary-do-not-print", 1],
 ]) {
-  test(`${name}を終了コードで区別し、入力を出力しない`, async () => {
+  test(`signals ${name} with a distinct exit code without printing the input`, async () => {
     const directory = await mkdtemp(join(tmpdir(), "notification-monitor-"));
     try {
       const path = join(directory, "aggregate.json");

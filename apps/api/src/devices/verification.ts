@@ -4,24 +4,27 @@ import type {
   DeviceTokenFingerprint,
 } from "@notification-service/db";
 
-// 端末がトークンを持っていることの確かめの push (ADR-0008、ADR-0011)。
+// Push notification for verifying device token ownership (ADR-0008, ADR-0011).
 
 export type DeviceVerificationPush = {
   deviceId: string;
   registrationCiphertext: DeviceTokenCiphertext;
   tokenFingerprint: DeviceTokenFingerprint;
-  /** 小文字の 16 進数のトークン。ログに出さない。 */
+  /** Lowercase hexadecimal token. Never log it. */
   apnsToken: string;
   apnsEnvironment: ApnsEnvironment;
   topic: string;
-  /** アプリが `POST /v1/devices/{id}/verification` で返す code。ログに出さない。 */
+  /** Code the app returns via `POST /v1/devices/{id}/verification`. Never log it. */
   code: string;
 };
 
-/** 確かめの push を送る。送れたら true。 */
+/** Send a verification push and return true on success. */
 export type DeviceVerificationSender = (push: DeviceVerificationPush) => Promise<boolean>;
 
-/** 注入のないテストや未設定の送り手。送らずに false を返す (端末は確かめないままで、通知は送らない)。 */
+/**
+ * Default sender for missing configuration or tests without an injected sender. Return false
+ * without sending. The device stays unverified and receives no notifications.
+ */
 export const notConfiguredVerificationSender: DeviceVerificationSender = async () => {
   console.warn(
     JSON.stringify({ event: "device_verification_not_sent", reason: "apns_not_configured" }),

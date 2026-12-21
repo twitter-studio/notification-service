@@ -4,8 +4,8 @@ import { InvalidAppAttest } from "../../../src/security/app-attest/data";
 import { appleAppAttest, createAppAttestVerifier } from "../../../src/security/app-attest/verifier";
 import { fixture } from "./fixtures";
 
-describe("Apple App Attestの検証", () => {
-  it("証明書とCMSの実署名を検証し、認証済みの公開鍵とreceiptを返す", async () => {
+describe("Apple App Attest verification", () => {
+  it("verifies real certificate and CMS signatures and returns the authenticated public key and receipt", async () => {
     const test = await fixture();
     const result = await test.verifier.attestation(test.input);
     expect(result.publicKey).toEqual(test.point);
@@ -14,7 +14,7 @@ describe("Apple App Attestの検証", () => {
     expect(result.counter).toBe(0);
   });
   it.each(["challenge", "key_id", "app_id", "environment", "expired_receipt"] as const)(
-    "%sの不一致を拒む",
+    "rejects a mismatched %s",
     async (kind) => {
       const test = await fixture();
       let input: Parameters<typeof test.verifier.attestation>[0] = test.input;
@@ -34,7 +34,7 @@ describe("Apple App Attestの検証", () => {
       await expect(test.verifier.attestation(input)).rejects.toThrow(InvalidAppAttest);
     },
   );
-  it("assertionの実署名と増加するcounterを確かめ、使い回しを拒む", async () => {
+  it("verifies the assertion signature and increasing counter and rejects replay", async () => {
     const test = await fixture();
     const object = await test.assertion(1);
     const input = {
@@ -58,7 +58,7 @@ it.each([
   ["4", 4],
   ["9", 2],
 ] as const)(
-  "同じproductionアプリのビルド%sを登録とセッション更新で受け付ける",
+  "accepts build %s of the same production app for enrollment and session renewal",
   async (bundleVersion, category) => {
     const test = await fixture({ environment: "production", bundleVersion, category });
     expect((await test.verifier.attestation(test.input)).counter).toBe(0);
@@ -80,7 +80,7 @@ it.each([
   "counter",
   "credential_id",
   "trailing_cbor",
-] as const)("%sを改ざんしたattestationを拒み、入力をエラーに含めない", async (kind) => {
+] as const)("rejects attestation with tampered %s and omits input from errors", async (kind) => {
   const test = await fixture();
   const value: unknown = decode(test.input.object, { useMaps: true });
   if (!(value instanceof Map)) throw new Error("map expected");
@@ -114,7 +114,7 @@ it.each([
     "invalid_app_attest",
   );
 });
-it("任意の自己署名CAをAppleのtrust anchorとして受け入れない", async () => {
+it("rejects arbitrary self-signed CAs as Apple trust anchors", async () => {
   const test = await fixture();
   await expect(appleAppAttest.attestation(test.input)).rejects.toThrow(InvalidAppAttest);
   const verifier = createAppAttestVerifier({
@@ -125,7 +125,7 @@ it("任意の自己署名CAをAppleのtrust anchorとして受け入れない", 
 });
 
 it.each([0x40, 0xc0])(
-  "Apple公開例のflagsを含むattestation flags=%iで署名済みの拡張を検証する",
+  "verifies signed extensions with attestation flags=%i, including Apple's published example",
   async (flags) => {
     const test = await fixture({ attestationFlags: flags });
     expect((await test.verifier.attestation(test.input)).counter).toBe(0);
@@ -133,55 +133,61 @@ it.each([0x40, 0xc0])(
     await expect(invalid.verifier.attestation(invalid.input)).rejects.toThrow(InvalidAppAttest);
   },
 );
-it.each([0x00, 0x80, 0xc0])("assertion flags=%iでも拡張と署名を検証する", async (flags) => {
+it.each([0x00, 0x80, 0xc0])(
+  "verifies extensions and signatures with assertion flags=%i",
+  async (flags) => {
+    const test = await fixture({ assertionFlags: flags });
+    expect(
+      await test.verifier.assertion({
+        object: await test.assertion(1),
+        publicKey: test.point,
+        previousCounter: 0,
+        clientData: test.input.clientData,
+        policy: test.input.policy,
+      }),
+    ).toBe(1);
+    const invalid = await fixture({ assertionFlags: flags, category: 1 });
+    await expect(
+      invalid.verifier.assertion({
+        object: await invalid.assertion(1),
+        publicKey: invalid.point,
+        previousCounter: 0,
+        clientData: invalid.input.clientData,
+        policy: invalid.input.policy,
+      }),
+    ).rejects.toThrow(InvalidAppAttest);
+    await expect(
+      test.verifier.assertion({
+        object: await test.assertion(1),
+        publicKey: test.point,
+        previousCounter: 0,
+        clientData: new TextEncoder().encode("wrong"),
+        policy: test.input.policy,
+      }),
+    ).rejects.toThrow(InvalidAppAttest);
+  },
+);
+it.each([0x40, 0x81, 0xc1, 0xff])("rejects unsupported assertion flags=%i", async (flags) => {
   const test = await fixture({ assertionFlags: flags });
-  expect(
-    await test.verifier.assertion({
+  await expect(
+    test.verifier.assertion({
       object: await test.assertion(1),
       publicKey: test.point,
       previousCounter: 0,
       clientData: test.input.clientData,
       policy: test.input.policy,
     }),
-  ).toBe(1);
-  const invalid = await fixture({ assertionFlags: flags, category: 1 });
-  await expect(
-    invalid.verifier.assertion({
-      object: await invalid.assertion(1),
-      publicKey: invalid.point,
-      previousCounter: 0,
-      clientData: invalid.input.clientData,
-      policy: invalid.input.policy,
-    }),
-  ).rejects.toThrow(InvalidAppAttest);
-  await expect(
-    test.verifier.assertion({
-      object: await test.assertion(1),
-      publicKey: test.point,
-      previousCounter: 0,
-      clientData: new TextEncoder().encode("wrong"),
-      policy: test.input.policy,
-    }),
   ).rejects.toThrow(InvalidAppAttest);
 });
-it.each([0x40, 0x81, 0xc1, 0xff])("assertionの未対応flags=%iを拒む", async (flags) => {
-  const test = await fixture({ assertionFlags: flags });
-  await expect(
-    test.verifier.assertion({
-      object: await test.assertion(1),
-      publicKey: test.point,
-      previousCounter: 0,
-      clientData: test.input.clientData,
-      policy: test.input.policy,
-    }),
-  ).rejects.toThrow(InvalidAppAttest);
-});
-it.each([0x00, 0x41, 0xc1, 0xff])("attestationの用途に合わないflags=%iを拒む", async (flags) => {
-  const test = await fixture({ attestationFlags: flags });
-  await expect(test.verifier.attestation(test.input)).rejects.toThrow(InvalidAppAttest);
-});
+it.each([0x00, 0x41, 0xc1, 0xff])(
+  "rejects flags=%i inconsistent with attestation",
+  async (flags) => {
+    const test = await fixture({ attestationFlags: flags });
+    await expect(test.verifier.attestation(test.input)).rejects.toThrow(InvalidAppAttest);
+  },
+);
 
-it("nonceではなく合成データへ直接付けたassertion署名を拒む", async () => {
+it("rejects assertions signed directly over the combined data instead of the nonce", async () => {
   const test = await fixture({ assertionSignatureInput: "composite" });
   await expect(
     test.verifier.assertion({

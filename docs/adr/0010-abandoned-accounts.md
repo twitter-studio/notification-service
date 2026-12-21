@@ -1,37 +1,37 @@
-# ADR-0010: 使われなくなったアカウントを消す
+# ADR-0010: Delete abandoned accounts
 
 Status: Accepted / 2026-11-04
 
-## 背景
+## Context
 
-鍵をなくすと (アプリを消した、端末を替えた)、利用者は新しい鍵で新しいアカウントとして登録し直す (ADR-0006)。前のアカウントは、持ち主が鍵で操作できないまま残る。前のアカウントには、取り消していない中継の資格情報 (ADR-0007)、インストールの行 (公開鍵)、端末の行 (暗号化したトークンと指紋) が残る。使わなくなった端末の行のうち、無効と返されたものと確かめていないものは 30 日で消える (ADR-0004、notification-service#14) が、利用者が止めていた行と、端末を替えて引き継がれなかった行 (確かめたまま) は残る。設計書 §3 は、D1 の消去と保存の方針と、期限による掃除を求めている (notification-service#20)。
+When users lose a key after deleting the app or replacing a device, they enroll again with a new key and account (ADR-0006). The previous account remains inaccessible to its owner but retains an unrevoked relay credential (ADR-0007), an installation row (public key) and a device row (encrypted token and fingerprint). Cleanup removes invalidated and unverified unused device rows after 30 days (ADR-0004, notification-service#14). User-disabled rows and verified rows that never transferred on device replacement remain. Section 3 of the design calls for D1 deletion and retention policies and time-based cleanup (notification-service#20).
 
-## 決定
+## Decision
 
-- **最後に使った時刻**: インストールに `last_used_at` を持たせる。登録したときに書き、セッションを作るとき (アプリが使うとき、1 時間ごと) に、1 日に 1 回まで書き直す。
-- **使われなくなったアカウント**: 有効なアカウントで、180 日のあいだ、次のどれもないもの。
-  - アプリが使ったインストール (`installations.last_used_at`)。取り消したインストールは、取り消した時刻も使った時刻とみなす (取り消した鍵での登録し直しを拒む 403 を、取り消してから 180 日続けるため。ADR-0006)。
-  - 使われた、取り消していない中継の資格情報 (`relay_credentials.last_used_at`。中継で 1 時間に 1 回まで書く。ADR-0007) で、アカウントに送れる端末 (確かめた端末で、有効なもの) があるもの。
-    - APNs が無効と返した確かめた端末も、端末の掃除で消えるまで (30 日。ADR-0004) は、送れる端末に数える。サーバーの設定の誤り (sandbox と production の取り違えなど) でも無効と返るので、その夜に利用者を消さないため。
-    - アプリを開かずに通知だけを受けている利用者は、利用者の Worker が中継の資格情報を使い、送れる端末もあるので、消さない。
-    - 送れる端末のないアカウントの資格情報が使われても、使ったとはみなさない。鍵をなくした後に古い資格情報を Worker に残したままのとき、資格情報が漏れて使われているとき、前のアカウントが残り続けないように。
-  - 端末の行の有無では決めない。決めると、鍵をなくした後に残る行 (止めていた行、引き継がれなかった行) があるアカウントは、いつまでも消えない。
-  - 使った時刻は、インストールは 1 日に 1 回、資格情報は 1 時間に 1 回しか書かないので、実際には 179〜180 日で消える。
-- **消し方**: `deleteAccount` と同じものを消す (受け付けの記録、1 日の数、端末の確かめの記録、端末、中継の資格情報、セッション、インストール)。アカウントの行は `deleted` で残す。端末の行は、状態に関わらず消す。
-  - 1 つのバッチで、先にアカウントに消した印 (`deleted` と、この掃除の時刻) を付ける。印を付ける文で、使われなくなった条件をもう一度確かめる。子の行は、その印が付いたときだけ消す。探してから消すまでにアプリが使ったアカウントは、消さない。
-- **定期の掃除** (Cron): ほかの掃除とは別の呼び出し (Cron の式の 47 分。ADR-0009) で、1 日に 40 アカウントまで、rowid の続きから 20 件ずつ探して、1 アカウントずつ消す。1 回の呼び出しで D1 に投げる問い合わせを 45 までに収める (無料のプランの上限は 50)。
-  - 1 つのアカウントで失敗しても、アカウントの ID (ランダムな UUID で、秘密ではない) と一緒にログに出し、次へ進む (毎日同じアカウントで止まり、後ろのアカウントが消えなくならないように)。失敗し続けるアカウントが 40 以上、頭に並ぶと、後ろが消えなくなる (まずないと見ている)。
-  - 探すときに、アカウントごとに 2〜6 行を読む (アプリを使っているアカウントは 2 行、資格情報と端末で残るアカウントは約 6 行。D1 の読み込みの見積もりは ADR-0009)。
-- **アプリから見えること**: 消されたアカウントのアプリは、セッションを作り直せず (401)、登録し直しになる。利用者は、新しい中継の資格情報を Worker に置き直す (IOS-001 で、登録し直しの案内を出す)。
+- **Last use.** Set `last_used_at` on the installation at enrollment. When creating sessions (hourly during app use), update it at most once a day.
+- **Abandoned accounts.** An active account qualifies after 180 days without either of the following forms of activity.
+  - The app uses an installation (`installations.last_used_at`). For revoked installations, count revocation time as use to maintain the 403 on re-enrollment with a revoked key for 180 days after revocation (ADR-0006).
+  - An unrevoked relay credential is used (`relay_credentials.last_used_at`, updated by the relay at most hourly, ADR-0007) and the account has a device eligible for delivery (verified and active).
+    - Count verified devices invalidated by APNs as eligible until device cleanup removes them after 30 days (ADR-0004). A server misconfiguration such as mixing up sandbox and production can also trigger invalidation. Avoid deleting the user that night.
+    - Preserve accounts of users who receive notifications without opening the app. Their Worker uses the credential and they have an eligible device.
+    - Ignore credential activity without an eligible device. This prevents indefinite retention when a Worker keeps an old credential after key loss or someone uses a leaked credential.
+  - Device row existence alone cannot decide inactivity. Disabled rows and rows that never transferred after key loss would otherwise keep accounts indefinitely.
+  - Because installation use is recorded only daily and credential use only hourly, actual deletion occurs after 179–180 days.
+- **What to remove.** Delete the same records as `deleteAccount` (acceptance records, daily counters, device verification records, devices, relay credentials, sessions and installations). Keep the account row as `deleted`. Remove device rows regardless of state.
+  - In one batch, first mark the account with `deleted` and this cleanup's timestamp. Recheck inactivity in that statement. Delete children only if that marker was set. This protects accounts used by the app between discovery and deletion.
+- **Scheduled cleanup (Cron).** Use a separate invocation at minute 47 of the Cron expression (ADR-0009). Scan in batches of 20, resuming by rowid. Delete one account at a time, up to 40 daily. Stay within 45 D1 queries per invocation (free plan limit of 50).
+  - Log a failure with the account ID (a random, non-secret UUID) and continue. Otherwise the same failing account could halt cleanup every day and block later accounts. A run of 40 or more persistent failures at the front would still block later accounts, which we consider highly unlikely.
+  - Discovery reads 2–6 rows per account. Accounts using the app take 2 rows and those retained through a credential and device take about 6 (D1 estimates in ADR-0009).
+- **App behavior.** A deleted account cannot renew a session (401) and must re-enroll. The user must put a new relay credential in the Worker. IOS-001 will guide users through re-enrollment.
 
-## 採らなかった案
+## Alternatives considered
 
-- **端末の行がないことを条件にする**: 上のとおり、残る行がアカウントを残し、アカウントが行を残す形になる。
-- **短い期間 (30 日など)**: アプリをたまにしか開かない利用者を消してしまう。
-- **アカウントの行も消す**: 消したアカウントを指す記録 (ログの ID など) を辿れなくなる。秘密と端末の情報は消すので、行は `deleted` で残す (ADR-0001 §5、`deleteAccount` と同じ)。
+- **Require no device rows.** Remaining rows would keep accounts alive and the accounts would keep those rows alive.
+- **Use a short window such as 30 days.** This would delete infrequent app users.
+- **Delete the account row too.** References such as account IDs in logs would become untraceable. Remove secrets and device information and retain a `deleted` row, consistent with ADR-0001 §5 and `deleteAccount`.
 
-## 影響
+## Consequences
 
-- 鍵をなくした後の前のアカウントは、送れる端末が残っていなければ、Worker の資格情報を置き換えたかに関わらず、180 日で消える。前の端末の行が確かめたまま残り (端末を替えて引き継がれなかったとき)、古い資格情報で送り続けると、前のアカウントは使われているとみなされ、残る (前の端末へ届く。その端末を消して APNs が無効と返すと、送れる端末がなくなる)。
-- 通知を止めた (`disabled_by_user`) 利用者は、送れる端末がないので、Worker が送り続けていても、アプリを 180 日開かなければ消える。通知を戻すにはアプリを開くので、そのときは登録し直しになる。
-- アプリ (IOS-001) は、セッションの作り直しが 401 のとき、登録し直しを案内する。
+- After key loss, an old account without an eligible device disappears after 180 days regardless of whether the Worker credential changed. If an old device remains verified because it never transferred on replacement and the old credential keeps sending, the account remains in use. Notifications still reach the previous device. Removing that device and receiving APNs invalidation eventually leaves no eligible device.
+- Users who disabled notifications (`disabled_by_user`) lack an eligible device. After 180 days without opening the app their account is deleted even if the Worker keeps sending. Re-enabling notifications requires opening the app and re-enrolling at that point.
+- The app (IOS-001) prompts for re-enrollment on a session renewal 401.

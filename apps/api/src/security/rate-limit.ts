@@ -1,15 +1,21 @@
 import { ProblemError } from "../problem";
 
-// 登録とセッションの回数の制限 (ADR-0006)。Workers の Rate Limiting のバインディングで数える。
-// 数は Cloudflare の場所ごとのおおよその数で、少し超えることがある。総当たりと D1 の書き込みの使い切りを遅らせるためのもので、
-// 正確な上限が要るもの (課金など) には使わない。
+// Enrollment and session limits use Workers Rate Limiting bindings (ADR-0006). Counts are
+// approximate per Cloudflare location and may overshoot slightly. Use them to slow guessing and D1
+// write exhaustion. Avoid relying on them for exact quotas such as billing.
 
-/** 制限の中なら true (数える)。超えたときに 429 にせず、処理の一部だけをやめるときに使う。 */
+/**
+ * Count the attempt and return true within the limit. Use this to skip part of an operation
+ * without returning 429.
+ */
 export async function isWithinRateLimit(limiter: RateLimit, key: string): Promise<boolean> {
   return (await limiter.limit({ key })).success;
 }
 
-/** 秘密に近い値 (トークンの指紋など) を数える単位にするときの短いハッシュ。値そのものを、制限の仕組みに渡さない。 */
+/**
+ * Hash sensitive identifiers such as token fingerprints into short keys so the rate limiter never
+ * receives the original value.
+ */
 export async function rateLimitKeyOf(value: string): Promise<string> {
   const digest = new Uint8Array(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
@@ -17,15 +23,18 @@ export async function rateLimitKeyOf(value: string): Promise<string> {
   return Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** 制限を超えたら 429 を投げる。`key` は、数える単位 (IP、インストール) と用途を含めた文字列。 */
+/** Throw 429 over the limit. The `key` combines the scope (IP or installation) and purpose. */
 export async function enforceRateLimit(limiter: RateLimit, key: string): Promise<void> {
   if (!(await isWithinRateLimit(limiter, key))) {
-    // 数える期間 (wrangler.jsonc の period) は 60 秒。
+    // The period in wrangler.jsonc is 60 seconds.
     throw new ProblemError(429, "Too Many Requests", undefined, { "Retry-After": "60" });
   }
 }
 
-/** cross-zone Worker は固定 IP になるため、Cloudflare が付ける所有 zone で分ける (ADR-0006)。 */
+/**
+ * Cross-zone Workers share a fixed IP, so group by the owning zone supplied by Cloudflare
+ * (ADR-0006).
+ */
 export function authenticationSourceKey(request: Request): string {
   const ip = request.headers.get("CF-Connecting-IP") ?? "";
   const groups = parseIpv6(ip);
@@ -40,12 +49,13 @@ export function authenticationSourceKey(request: Request): string {
 }
 
 /**
- * 名前を名乗らない入口 (チャレンジ、登録、セッションの作り直し) で数える単位。Cloudflare が付ける接続元の IP。
- * Rate Limiting の文書は、IP は多くの人で共有されうるので単位に勧めていないが、この入口には、ほかに数える単位がない。
- * IPv6 は /64 にまとめる。回線や VPS は 1 人に /64 以上を配るので、アドレスを変えるだけで制限を越えさせないため。
- * IPv4 を写した IPv6 (::ffff:0:0/96) と NAT64 (64:ff9b::/96) は、書き方によらず IPv4 として数える。前の 64 ビットが 0 の
- * アドレス (IPv4 互換、ループバックなど) はまとめない。まとめると、ほかの書き方で届いた IPv4 の人が、1 つの単位を分け合う。
- * 手元とテストのように付かないとき、読めないときは、値のまま数える。
+ * Use Cloudflare's source IP for anonymous requests (challenge, enrollment, session renewal). Rate
+ * Limiting guidance discourages shared IPs, but these routes have no other identifier. Group IPv6
+ * by /64 because ISPs and VPS providers allocate at least that much to one user. Count IPv4-mapped
+ * (::ffff:0:0/96) and NAT64 (64:ff9b::/96) addresses as IPv4 regardless of notation. Do not group
+ * addresses starting with 64 zero bits (IPv4-compatible, loopback, etc.) because unrelated IPv4
+ * users would share a bucket. Use the raw value for missing or unparseable inputs, including local
+ * runs and tests.
  */
 export function clientAddressKey(request: Request): string {
   const header = request.headers.get("CF-Connecting-IP") ?? "unknown";
@@ -63,14 +73,17 @@ export function clientAddressKey(request: Request): string {
   return `ip6:${hex.slice(0, 4).join(":")}::/64`;
 }
 
-/** IPv6 のアドレスを、16 ビットの区切り 8 つに読む (省略の `::`、末尾の IPv4 の書き方も読む)。読めなければ undefined。 */
+/**
+ * Parse IPv6 into eight 16-bit groups, including `::` compression and dotted IPv4 tails. Return
+ * undefined on failure.
+ */
 export function parseIpv6(address: string): number[] | undefined {
   const halves = address.split("::");
   if (halves.length > 2) return undefined;
   const parts = halves.map((half) => (half === "" ? [] : half.split(":")));
   const [head = [], tail] = parts;
   const lastPart = (tail ?? head).at(-1);
-  // 末尾の IPv4 の書き方 (192.0.2.1) は、16 ビットの区切り 2 つにする。
+  // Convert a dotted IPv4 tail (192.0.2.1) into two 16-bit groups.
   const ipv4 = lastPart?.includes(".") ? parseIpv4(lastPart) : undefined;
   if (lastPart?.includes(".") && ipv4 === undefined) return undefined;
   const toGroups = (texts: string[]) =>

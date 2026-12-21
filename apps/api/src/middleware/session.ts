@@ -9,7 +9,10 @@ import { authenticationSourceKey, enforceRateLimit } from "../security/rate-limi
 
 const SESSION_TOKEN = /^Bearer (tss_[A-Za-z0-9_-]{43})$/;
 
-/** アカウントのセッション (`Authorization: Bearer tss_…`) を確かめ、`c.get("session")` に置く。確かめられなければ 401。 */
+/**
+ * Verify the account session (`Authorization: Bearer tss_…`) and store it in `c.get("session")`.
+ * Return 401 on failure.
+ */
 export const requireSession = createMiddleware<SessionEnv>(async (c, next) => {
   await enforceRateLimit(c.env.AUTH_RATE_LIMITER, authenticationSourceKey(c.req.raw));
   const policy = appAttestPolicy(c.env);

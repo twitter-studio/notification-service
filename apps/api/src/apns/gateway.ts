@@ -88,7 +88,7 @@ const RetryJob = z.strictObject({
 
 type Job = z.infer<typeof RetryJob>;
 
-/** jitter は基準の0〜10%。5xx は15分より短くしない。 */
+/** Add 0–10% jitter to the base delay. Wait at least 15 minutes after a 5xx. */
 export function retryDelay(base: number, attempt: number, random = Math.random): number {
   const exponential = Math.min(1800, base * 2 ** Math.max(0, attempt - 1));
   return exponential + Math.floor(exponential * 0.1 * random());
@@ -149,7 +149,8 @@ export class ApnsPushGateway {
         expiresAt,
         payload: notification.payload,
       };
-      // 平文トークン、署名鍵、検証 code は Queue に置かない。再送時に D1 の最新の状態と照合する。
+      // Keep plaintext tokens, signing keys, and verification codes out of the queue. Recheck
+      // current D1 state before retrying.
       const delay = retryDelay(result.delaySeconds, 1);
       await this.queue.send(job, { delaySeconds: delay });
       recordTelemetry({
@@ -181,7 +182,8 @@ export class ApnsPushGateway {
           apnsEnvironment: push.apnsEnvironment,
           topic: push.topic,
         });
-      // 所有確認は code の期限が10分。15分後の再送はせず、アプリの登録し直しで新しい code を発行する。
+      // Verification codes expire in 10 minutes. Issue a fresh code on re-registration instead of
+      // retrying after 15 minutes.
       return result.kind === "sent";
     };
   }
@@ -245,7 +247,7 @@ export class ApnsPushGateway {
             d.apnsEnvironment === job.environment &&
             d.topic === job.topic,
         );
-        // 削除、取り消し、通知停止、トークン更新後の古い仕事は送らない。
+        // Skip stale jobs after deletion, revocation, opt-out, or token rotation.
         if (device === undefined) {
           recordTelemetry({ event: "delivery_discarded", reason: "inactive_device" });
           message.ack();
@@ -278,7 +280,8 @@ export class ApnsPushGateway {
             topic: device.topic,
           });
       } catch {
-        // Queue の元の例外や本文はログに出さない。鍵の設定や D1 の一時障害も回数を制限する。
+        // Keep raw queue exceptions and bodies out of logs. Limit retries even for key
+        // configuration errors and transient D1 failures.
         result = { kind: "retry", delaySeconds: 900 };
       }
       if (result.kind === "retry" && message.attempts < MAX_QUEUE_ATTEMPTS) {

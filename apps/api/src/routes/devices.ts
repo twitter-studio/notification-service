@@ -41,17 +41,20 @@ import {
   signedSessionProblems,
 } from "./openapi";
 
-// 端末 (APNs のトークン) の登録、入れ替え、止める、トークンを持っていることの確かめ (設計書 §4、API-002、ADR-0008)。
-// v1 の端末はインストールごとに 1 つなので、`{id}` はインストールの ID。セッションのインストールのものだけを扱う。
+// Register, replace, disable, and verify APNs device tokens (design §4, API-002, ADR-0008). In v1
+// each installation has one device, so `{id}` is the installation ID. Only the session's
+// installation is eligible.
 
-/** 確かめの code の期限。 */
+/** Verification code lifetime. */
 
-const ParamsSchema = z.object({ id: idSchema("インストールの ID") });
+const ParamsSchema = z.object({ id: idSchema("Installation ID") });
 
 export const deviceFields = {
   device_id: z.string(),
   state: z.enum(["active", "disabled_by_user", "invalidated"]),
-  /** トークンを持っていることを確かめたか。確かめるまで通知を送らない。 */
+  /**
+   * Whether token ownership has been verified. Withhold notifications until verification succeeds.
+   */
   verified: z.boolean(),
 };
 
@@ -64,7 +67,7 @@ const putRoute = createRoute({
   middleware: [requireSession] as const,
   security: [{ session: [] }],
   summary:
-    "端末の APNs のトークン、環境、topic を登録する (入れ替えも同じ)。確かめていなければ、確かめの push を送る",
+    "Register or replace the device's APNs token, environment, and topic. Send a verification push if still unverified",
   request: {
     params: ParamsSchema,
     body: {
@@ -76,7 +79,10 @@ const putRoute = createRoute({
               apns_token: z.string().max(256),
               apns_environment: z.enum(["sandbox", "production"]),
               topic: z.string().max(255),
-              /** true で通知を受け取る、false で止める。省くと今のまま (トークンの入れ替えで、止めた設定を戻さない)。 */
+              /**
+               * Set true to receive notifications or false to pause them. Omit to preserve the
+               * current setting during token rotation.
+               */
               enabled: z.boolean().optional(),
               challenge: z.string().max(512),
               signature: z.string().max(128),
@@ -88,14 +94,15 @@ const putRoute = createRoute({
   },
   responses: {
     200: {
-      description: "登録した端末",
+      description: "Registered device",
       content: {
         "application/json": {
-          // Device を extend すると allOf になり、生成した Swift の型が 2 つに分かれるので、欄を並べ直す。
+          // List fields explicitly. Extending Device creates an allOf and splits the generated
+          // Swift type in two.
           schema: z
             .object({
               ...deviceFields,
-              /** 確かめの push を送ったか (APNs へ送る仕組みがまだないときは false)。 */
+              /** Whether a verification push was sent. False if the APNs sender is unavailable. */
               verification_sent: z.boolean(),
             })
             .openapi("DeviceRegistrationResult"),
@@ -103,9 +110,9 @@ const putRoute = createRoute({
       },
     },
     ...signedSessionProblems,
-    404: problemResponse("セッションのインストールでない"),
-    409: problemResponse("チャレンジはもう使われた"),
-    503: retryableProblemResponse("所有確認の送信を停止中"),
+    404: problemResponse("Installation does not match the session"),
+    409: problemResponse("Challenge already used"),
+    503: retryableProblemResponse("Ownership verification delivery is paused"),
     ...commonProblems,
   },
 });
@@ -116,7 +123,7 @@ const verifyRoute = createRoute({
   path: "/v1/devices/{id}/verification",
   middleware: [requireSession] as const,
   security: [{ session: [] }],
-  summary: "確かめの push で届いた code を返し、端末がトークンを持っていることを確かめる",
+  summary: "Verify device token ownership by returning the code from the verification push",
   request: {
     params: ParamsSchema,
     body: {
@@ -129,9 +136,12 @@ const verifyRoute = createRoute({
     },
   },
   responses: {
-    200: { description: "確かめた", content: { "application/json": { schema: DeviceSchema } } },
+    200: {
+      description: "Device verified",
+      content: { "application/json": { schema: DeviceSchema } },
+    },
     ...sessionProblems,
-    404: problemResponse("セッションのインストールでない、または端末がない"),
+    404: problemResponse("Installation does not match the session or device does not exist"),
     ...commonProblems,
   },
 });
@@ -142,12 +152,12 @@ const disableRoute = createRoute({
   path: "/v1/devices/{id}",
   middleware: [requireSession] as const,
   security: [{ session: [] }],
-  summary: "端末への通知を止める",
+  summary: "Stop notifications for a device",
   request: { params: ParamsSchema },
   responses: {
-    204: { description: "止めた" },
+    204: { description: "Notifications stopped" },
     ...sessionProblems,
-    404: problemResponse("セッションのインストールでない、または端末がない"),
+    404: problemResponse("Installation does not match the session or device does not exist"),
     ...commonProblems,
   },
 });
@@ -160,7 +170,7 @@ export function registerDevices(
     requireDeliveryEnabled(c.env);
     const session = c.get("session");
     const { id } = c.req.valid("param");
-    // ほかのインストールの ID は、あるかを区別せずに 404 にする。
+    // Return 404 for all other installation IDs regardless of whether they exist.
     if (id !== session.installationId) throw new ProblemError(404, "Not Found");
     const body = c.req.valid("json");
     if (!allowedTopics(c.env).has(body.topic))
@@ -245,9 +255,10 @@ export function registerDevices(
     if (body.enabled === true) await enableDeviceByUser(db, owner, now);
     if (body.enabled === false) await disableDeviceByUser(db, owner, now);
 
-    // 確かめの push を送るのは、端末の行が今このトークンで、まだ確かめていないときだけ。
-    // 確かめの push は、トークンを知っていればどのアカウントからでも送らせられるので、送るときだけトークンごとにも数える。
-    // 超えたら送らず、登録は通す (ほかの人に、持ち主の登録を 429 にさせない)。届いている code の記録も置き換えない。
+    // Send a verification push only for the current unverified token. Anyone who knows a token can
+    // trigger requests from another account, so apply a per-token limit only to sends. At the
+    // limit, accept registration without sending or replacing an existing code. This keeps others
+    // from forcing a 429 on the owner.
     const target = {
       ...owner,
       tokenFingerprint: sealed.fingerprint,
@@ -261,7 +272,8 @@ export function registerDevices(
         c.env.TOKEN_RATE_LIMITER,
         `device-token:${await rateLimitKeyOf(sealed.fingerprint)}`,
       )) &&
-      // 記録は push を送るトークン (この要求の値) で置く。間に行がほかのトークンに変わっていたら置かず、送らない。
+      // Record the code against the token in this request. If the row now has another token, skip
+      // both the write and the push.
       (await createDeviceVerification(
         db,
         {
@@ -300,7 +312,8 @@ export function registerDevices(
     const { id } = c.req.valid("param");
     if (id !== session.installationId) throw new ProblemError(404, "Not Found");
     const { code } = c.req.valid("json");
-    // セッションごとに数える。漏れたセッションで違う code を送り続けても、持ち主のほかのセッションの確かめを止めさせない。
+    // Limit attempts per session so repeated wrong codes from a leaked session cannot block
+    // verification in the owner's other sessions.
     await enforceRateLimit(
       c.env.INSTALLATION_RATE_LIMITER,
       `device-verification:${session.sessionId}`,

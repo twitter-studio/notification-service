@@ -1,4 +1,5 @@
-// Apple公式CAから取得した公開のtrust anchor。入力や環境変数の証明書を信頼しない。
+// Public trust anchor from Apple's official CA. Never trust certificates from requests or
+// environment variables.
 export const ATTESTATION_ROOT_PEM = `-----BEGIN CERTIFICATE-----
 MIICITCCAaegAwIBAgIQC/O+DvHN0uD7jG5yH2IXmDAKBggqhkjOPQQDAzBSMSYw
 JAYDVQQDDB1BcHBsZSBBcHAgQXR0ZXN0YXRpb24gUm9vdCBDQTETMBEGA1UECgwK

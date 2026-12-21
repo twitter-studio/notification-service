@@ -24,7 +24,7 @@ function newApnsToken(): string {
   ).join("");
 }
 
-/** 確かめの push を、送らずに記録する app。 */
+/** Test app that records verification pushes without sending them. */
 function appWithPushes() {
   const pushes: DeviceVerificationPush[] = [];
   const app = createApp({
@@ -61,7 +61,7 @@ type DeviceInput = {
   enabled?: boolean;
 };
 
-/** 端末を登録する。`overrides` で、署名する値や送る値を変えられる。 */
+/** Register a device. Use `overrides` to change the signed values or request payload. */
 async function putDevice(
   app: App,
   owner: { device: DeviceKey; enrolled: Enrolled },
@@ -134,8 +134,8 @@ async function activeDeviceIds(enrolled: Enrolled) {
   );
 }
 
-describe("端末の登録", () => {
-  it("登録すると確かめの push を送り、届いた code を返すと確かめて、送り先になる", async () => {
+describe("Device registration", () => {
+  it("sends a verification push on registration and enables delivery when the app returns the code", async () => {
     const { app, pushes } = appWithPushes();
     const owner = await enrollNewDevice();
     const apnsToken = newApnsToken();
@@ -162,14 +162,14 @@ describe("端末の登録", () => {
     expect(confirmed.status).toBe(200);
     expect(await confirmed.json()).toMatchObject({ device_id: body.device_id, verified: true });
     expect(await activeDeviceIds(owner.enrolled)).toEqual([body.device_id]);
-    // DB には、トークンと code の平文を置かない。
+    // Keep plaintext tokens and codes out of the database.
     const rows = await env.DB.prepare("SELECT * FROM devices WHERE id = ?")
       .bind(body.device_id)
       .all();
     expect(JSON.stringify(rows.results)).not.toContain(apnsToken);
   });
 
-  it("確かめた端末を、同じトークンで登録し直しても、確かめたままで、push は送らない", async () => {
+  it("preserves verification and skips the push when re-registering the same token", async () => {
     const { app, pushes } = appWithPushes();
     const owner = await enrollNewDevice();
     const apnsToken = newApnsToken();
@@ -184,7 +184,7 @@ describe("端末の登録", () => {
     expect(pushes).toHaveLength(1);
   });
 
-  it("トークンを入れ替えると、確かめ直すまで送らず、前の code では確かめられない", async () => {
+  it("requires fresh verification after token rotation and rejects the old code", async () => {
     const { app, pushes } = appWithPushes();
     const owner = await enrollNewDevice();
     await putDevice(app, owner, { apnsToken: newApnsToken() });
@@ -199,7 +199,7 @@ describe("端末の登録", () => {
     expect((await confirm(app, owner.enrolled, pushes[1]?.code ?? "")).status).toBe(200);
   });
 
-  it("ほかのアカウントの端末は、登録、確かめ、止めるのどれでも触れない (404)", async () => {
+  it("returns 404 when registering, verifying, or stopping another account's device", async () => {
     const { app, pushes } = appWithPushes();
     const alice = await enrollNewDevice();
     const bob = await enrollNewDevice();
@@ -232,7 +232,7 @@ describe("端末の登録", () => {
     expect(await activeDeviceIds(bob.enrolled)).toEqual(bobDevices);
   });
 
-  it("ほかのアカウントが同じトークンを登録しても、push の code を受け取れないので、確かめた端末を奪えない", async () => {
+  it("prevents a second account from taking over a verified device by registering the same token without receiving the code", async () => {
     const { app, pushes } = appWithPushes();
     const alice = await enrollNewDevice();
     const attacker = await enrollNewDevice();
@@ -242,14 +242,14 @@ describe("端末の登録", () => {
     const aliceDevices = await activeDeviceIds(alice.enrolled);
 
     expect((await putDevice(app, attacker, { apnsToken })).status).toBe(200);
-    // push は本物の端末に届く。攻撃する側は code を知らない。
+    // The push reaches the legitimate device, so the other account does not know the code.
     await expectProblem(await confirm(app, attacker.enrolled, pushes[0]?.code ?? ""), 422);
 
     expect(await activeDeviceIds(alice.enrolled)).toEqual(aliceDevices);
     expect(await activeDeviceIds(attacker.enrolled)).toEqual([]);
   });
 
-  it("セッションがない、署名した値と違う、ほかの鍵の署名、ほかの用途のチャレンジでは登録できない", async () => {
+  it("rejects missing sessions, altered signed values, signatures by another key, and wrong-purpose challenges", async () => {
     const { app } = appWithPushes();
     const owner = await enrollNewDevice();
     const apnsToken = newApnsToken();
@@ -283,7 +283,7 @@ describe("端末の登録", () => {
     expect(await activeDeviceIds(owner.enrolled)).toEqual([]);
   });
 
-  it("同じチャレンジでは 2 回登録できない", async () => {
+  it("prevents registering twice with the same challenge", async () => {
     const { app } = appWithPushes();
     const owner = await enrollNewDevice();
     const apnsToken = newApnsToken();
@@ -293,7 +293,7 @@ describe("端末の登録", () => {
     await expectProblem(await putDevice(app, owner, { apnsToken }, { challenge }), 409);
   });
 
-  it("許していない topic、形の違うトークン、UUID でない ID は 422", async () => {
+  it("returns 422 for disallowed topics, malformed tokens, and IDs that are not UUIDs", async () => {
     const { app } = appWithPushes();
     const owner = await enrollNewDevice();
 
@@ -315,7 +315,7 @@ describe("端末の登録", () => {
     );
   });
 
-  it("違う code では確かめられない", async () => {
+  it("rejects an incorrect code", async () => {
     const { app } = appWithPushes();
     const owner = await enrollNewDevice();
     await putDevice(app, owner, { apnsToken: newApnsToken() });
@@ -324,7 +324,7 @@ describe("端末の登録", () => {
     expect(await activeDeviceIds(owner.enrolled)).toEqual([]);
   });
 
-  it("APNs へ送る仕組みがまだないときは、push を送らず、そのことを返す", async () => {
+  it("reports that no verification push was sent when the APNs sender is unavailable", async () => {
     const owner = await enrollNewDevice();
 
     const response = await putDevice(createApp(), owner, { apnsToken: newApnsToken() });
@@ -332,7 +332,7 @@ describe("端末の登録", () => {
     expect(await response.json()).toMatchObject({ verified: false, verification_sent: false });
   });
 
-  it("同じトークンへの確かめの push が多すぎると、アカウントが違っても送らないが、登録は通す", async () => {
+  it("limits verification pushes across accounts for the same token without blocking registration", async () => {
     const { app, pushes } = appWithPushes();
     const apnsToken = newApnsToken();
     await expectLimitReached(10, async () => {
@@ -344,22 +344,25 @@ describe("端末の登録", () => {
   });
 });
 
-describe("端末の登録の攻撃と制限", () => {
-  it("同じインストールで登録を並べて送っても、ほかの人のトークンを確かめたことにはできない", async () => {
+describe("Device registration abuse and rate limits", () => {
+  it("prevents concurrent registrations on one installation from verifying another user's token", async () => {
     const { app, pushes } = appWithPushes();
     const victim = await enrollNewDevice();
     const victimToken = newApnsToken();
     await putDevice(app, victim, { apnsToken: victimToken });
     await confirm(app, victim.enrolled, pushes[0]?.code ?? "");
     const victimDevices = await activeDeviceIds(victim.enrolled);
-    // 入り交じり方は時間で決まるので、このテストは入り交じったときの振る舞いの確かめにとどまる。記録を送る先のトークンで置くことは、
-    // DB のテスト (test/db/devices.test.ts の「記録は、送る先のトークンが今の端末のトークンで…」) が、時間によらず確かめる。
+    // Timing determines how these requests interleave. The database test in
+    // test/db/devices.test.ts for recording attempts only against the current unverified token
+    // covers this invariant deterministically.
 
-    // 回ごとに攻撃する人を作り直す (インストールごとの登録の制限に、回をまたいで届かないように)。
+    // Use a new attacker installation per round to avoid accumulating registrations toward its
+    // limit.
     for (let round = 0; round < 3; round++) {
       const attacker = await enrollNewDevice();
       const attackerToken = newApnsToken();
-      // 署名した 2 つの要求を先に作り、同じ tick で送る (端末の行の書き換えと、確かめの記録を置くのが入り交じるように)。
+      // Sign both requests in advance and send them on the same tick so device updates can
+      // interleave with verification writes.
       const signedPut = async (input: DeviceInput) => {
         const challenge = await issueTestChallenge("device");
         const signature = await attacker.device.sign(
@@ -379,7 +382,8 @@ describe("端末の登録の攻撃と制限", () => {
       const sent = pushes.length;
       const responses = await Promise.all(requests.map((send) => send()));
       expect(responses.map((response) => response.status)).toEqual([200, 200]);
-      // 攻撃する側が受け取れるのは、自分の端末 (attackerToken) へ届いた code だけ。届いたらすぐに返す。
+      // The attacker can only return a code received on attackerToken. Submit it as soon as it
+      // arrives.
       for (const push of pushes.slice(sent).filter((push) => push.apnsToken === attackerToken)) {
         await confirm(app, attacker.enrolled, push.code);
       }
@@ -387,7 +391,7 @@ describe("端末の登録の攻撃と制限", () => {
     }
   });
 
-  it("環境を入れ替えると、確かめ直すまで送らず、その環境へ push を送る", async () => {
+  it("withholds delivery until reverified after changing environments and sends the push to the new environment", async () => {
     const { app, pushes } = appWithPushes();
     const owner = await enrollNewDevice();
     const apnsToken = newApnsToken();
@@ -403,7 +407,7 @@ describe("端末の登録の攻撃と制限", () => {
     expect(await activeDeviceIds(owner.enrolled)).toEqual([]);
   });
 
-  it("確かめの記録には、code の平文を置かない", async () => {
+  it("keeps plaintext codes out of verification records", async () => {
     const { app, pushes } = appWithPushes();
     const owner = await enrollNewDevice();
     await putDevice(app, owner, { apnsToken: newApnsToken() });
@@ -414,7 +418,7 @@ describe("端末の登録の攻撃と制限", () => {
     expect(JSON.stringify(rows.results)).not.toContain(code.slice(4));
   });
 
-  it("確かめていない持ち主の code は、ほかの人が同じトークンを登録しても使える", async () => {
+  it("allows the original owner's pending code to work after someone else registers the same token", async () => {
     const { app, pushes } = appWithPushes();
     const owner = await enrollNewDevice();
     const other = await enrollNewDevice();
@@ -427,7 +431,7 @@ describe("端末の登録の攻撃と制限", () => {
     expect((await confirm(app, owner.enrolled, ownerCode)).status).toBe(200);
   });
 
-  it("登録は、署名を確かめた後に、インストールごとに数える", async () => {
+  it("counts registrations per installation after verifying the signature", async () => {
     const { app } = appWithPushes();
     const owner = await enrollNewDevice();
     const apnsToken = newApnsToken();
@@ -442,7 +446,7 @@ describe("端末の登録の攻撃と制限", () => {
     );
   });
 
-  it("確かめはセッションごとに数え、ほかのセッションで違う code を送り続けられても、持ち主は確かめられる", async () => {
+  it("counts attempts per session so incorrect codes in other sessions cannot block the owner", async () => {
     const { app, pushes } = appWithPushes();
     const owner = await enrollNewDevice();
     await putDevice(app, owner, { apnsToken: newApnsToken() });
@@ -474,7 +478,7 @@ describe("端末の登録の攻撃と制限", () => {
     ).toBe(200);
   });
 
-  it("enabled は署名の対象で、署名と違う enabled では登録できない", async () => {
+  it("signs enabled and rejects a value that differs from the signed setting", async () => {
     const { app } = appWithPushes();
     const owner = await enrollNewDevice();
     const apnsToken = newApnsToken();
@@ -495,8 +499,8 @@ describe("端末の登録の攻撃と制限", () => {
   });
 });
 
-describe("端末の確かめの push の枠", () => {
-  it("トークンへの push の枠が埋まっていても、持ち主の登録し直しで、届いている code を消さない", async () => {
+describe("Device verification push quota", () => {
+  it("preserves a delivered code on owner re-registration even when the token's push quota is exhausted", async () => {
     const { app, pushes } = appWithPushes();
     const owner = await enrollNewDevice();
     const apnsToken = newApnsToken();
@@ -509,14 +513,14 @@ describe("端末の確かめの push の枠", () => {
 
     const again = await (await putDevice(app, owner, { apnsToken })).json<DeviceResult>();
 
-    // 区切りをまたいで枠が空いたときは、新しい code を送り、それで確かめる。
+    // Once the quota resets, send a fresh code and use it for verification.
     const code = again.verification_sent ? (pushes.at(-1)?.code ?? "") : delivered;
     expect((await confirm(app, owner.enrolled, code)).status).toBe(200);
   });
 });
 
-describe("端末の通知を止める", () => {
-  it("止めると送り先から外れ、トークンを登録し直しても止めたまま。enabled: true で戻す", async () => {
+describe("Stopping device notifications", () => {
+  it("removes a paused device from delivery, preserves the pause on re-registration, and resumes with enabled set to true", async () => {
     const { app, pushes } = appWithPushes();
     const owner = await enrollNewDevice();
     const apnsToken = newApnsToken();
@@ -537,7 +541,7 @@ describe("端末の通知を止める", () => {
     expect(await activeDeviceIds(owner.enrolled)).toHaveLength(1);
   });
 
-  it("止めるのは、インストールごとに数える", async () => {
+  it("counts stop requests per installation", async () => {
     const { app } = appWithPushes();
     const owner = await enrollNewDevice();
     await putDevice(app, owner, { apnsToken: newApnsToken() });
@@ -548,7 +552,7 @@ describe("端末の通知を止める", () => {
     );
   });
 
-  it("端末がない、セッションがないときは、止められない", async () => {
+  it("requires both a device and a session to stop notifications", async () => {
     const { app } = appWithPushes();
     const owner = await enrollNewDevice();
     const path = `/v1/devices/${owner.enrolled.installation_id}`;

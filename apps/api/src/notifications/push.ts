@@ -5,7 +5,7 @@ import type {
 } from "@notification-service/db";
 import type { OutgoingNotification } from "./payload";
 
-// 端末へ通知を送る口 (設計書 §5 の PushGateway)。
+// Device notification delivery interface (PushGateway in design §5).
 
 export type PushAuthority =
   { kind: "relay"; credentialId: string } | { kind: "installation"; installationId: string };
@@ -16,7 +16,7 @@ export type PushTarget = {
   tokenFingerprint: DeviceTokenFingerprint;
   registrationCiphertext: DeviceTokenCiphertext;
   deviceId: string;
-  /** 小文字の 16 進数のトークン。ログに出さない。 */
+  /** Lowercase hexadecimal token. Never log it. */
   apnsToken: string;
   apnsEnvironment: ApnsEnvironment;
   topic: string;
@@ -30,12 +30,15 @@ export type PushOutcome =
   | { kind: "failed" }
   | { kind: "not_configured" };
 
-/** `signal` は、送る時間の上限 (受け付けの記録のリースより短い)。送り手は、これで APNs への要求をやめる。 */
+/**
+ * The sender uses `signal` to cancel APNs requests at the delivery deadline, before the acceptance
+ * lease expires.
+ */
 export type PushGateway = (
   target: PushTarget,
   notification: OutgoingNotification,
   options: { signal: AbortSignal },
 ) => Promise<PushOutcome>;
 
-/** 注入のないテストや未設定の送り手。送らない。 */
+/** Default sender for missing configuration or tests without an injected sender. Sends nothing. */
 export const notConfiguredPushGateway: PushGateway = async () => ({ kind: "not_configured" });

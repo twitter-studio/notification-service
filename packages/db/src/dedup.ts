@@ -2,32 +2,36 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "./db";
 import { deliveryDedup } from "./schema";
 
-/** 処理中のまま、この時間より長く書き直していない記録は、止まったものとみなし、やり直しで引き継ぐ。 */
+/**
+ * Treat processing records without an update for this interval as stalled and let a retry take
+ * over.
+ */
 export const EVENT_PROCESSING_LEASE_MS = 2 * 60 * 1000;
 
-/** イベントの記録の鍵。`eventKey` は、送り手の event_id のハッシュ (呼ぶ側が作る)。 */
+/** Event record key. The caller hashes the sender's event_id to produce `eventKey`. */
 export type EventRef = { accountId: string; eventKey: string };
 
 export type EventStart =
   /**
-   * 受け付けた (初めて、または止まった処理中の記録を引き継いだ)。送ったら `completeEvent`、送れなかったら `releaseEvent` を、
-   * この `leaseId` で呼ぶ。
+   * Accepted as new or taken over from a stalled delivery. Call `completeEvent` after delivery or
+   * `releaseEvent` on failure with this `leaseId`.
    */
   | { kind: "accepted"; leaseId: string }
-  /** 同じイベントは、もう送った (送り手のやり直し)。 */
+  /** This event was already delivered. The sender is retrying. */
   | { kind: "done" }
-  /** 同じイベントを、ほかの要求が送っている途中。少し待ってやり直してもらう。 */
+  /** Another request is delivering this event. Ask the sender to retry after a short delay. */
   | { kind: "in_progress" };
 
 /**
- * イベントを受け付ける。同じアカウントの同じイベントは、1 回だけ受け付ける (送り手のやり直しで 2 回送らない)。
- * `now` にはサーバーの時刻を渡す。送り手のイベントの時刻 (`occurred_at`) を渡すと、記録を過去の日付にして早く消させられる。
- * 記録を残す期間より古いイベントは、ここに来る前に、イベントの時刻の新しさで拒む (ADR-0009)。
- * 記録を残す期間は、送り手がやり直す期間より長くする。
+ * Accept an event only once per account to avoid duplicate delivery on retries. Supply server time
+ * as `now` because using the sender's `occurred_at` would allow backdating and early removal.
+ * Reject events older than retention before this point (ADR-0009). Retain records beyond the
+ * sender's retry window.
  */
 export async function beginEvent(db: Db, input: EventRef, now = new Date()): Promise<EventStart> {
   const leaseId = crypto.randomUUID();
-  // 新しい記録を置くか、止まった処理中の記録を引き継ぐ (1 文で行い、同時に来ても受け付けるのは 1 つだけ)。
+  // Insert a new record or take over a stalled one in a single statement so only one concurrent
+  // request succeeds.
   const taken = await db.$client
     .prepare(`
       INSERT INTO delivery_dedup (account_id, event_key, accepted_at, state, updated_at, lease_id)
@@ -49,13 +53,14 @@ export async function beginEvent(db: Db, input: EventRef, now = new Date()): Pro
     .prepare("SELECT state FROM delivery_dedup WHERE account_id = ?1 AND event_key = ?2")
     .bind(input.accountId, input.eventKey)
     .first<{ state: string }>();
-  // 読むまでのあいだに記録が消えた (送れずに消した) ときも、やり直してもらう。
+  // Ask the caller to retry even when a failed delivery removed the record before this read.
   return existing?.state === "done" ? { kind: "done" } : { kind: "in_progress" };
 }
 
 /**
- * 送り終えた。以後の同じイベントは、済んだ重複として答える。今の印を持つ処理中の記録だけを書き換え、書き換えたら true。
- * 引き継がれた後の前の要求は、何も変えない (引き継いだ要求が送る)。
+ * Mark delivery complete so later attempts report a completed duplicate. Update only a processing
+ * record with the current lease ID and return true on success. A previous request cannot change
+ * the record after takeover.
  */
 export async function completeEvent(
   db: Db,
@@ -78,8 +83,9 @@ export async function completeEvent(
 }
 
 /**
- * 受け付けの記録を消す (受け付けたあとに送れなかったとき)。今の印を持つ処理中の記録だけを消し、消したら true。
- * 引き継がれた記録や、済んだ記録は消さない (消すと、同じイベントをもう 1 回送ってしまう)。
+ * Remove the acceptance record on delivery failure. Delete only a processing record with the
+ * current lease ID and return true on success. Deleting a completed record or another request's
+ * lease would allow duplicate delivery.
  */
 export async function releaseEvent(
   db: Db,
@@ -100,8 +106,9 @@ export async function releaseEvent(
 }
 
 /**
- * 受け付けの記録の今の状態 (主キーで 1 行だけ読む)。`new` は記録がない、`stale` は止まった処理中の記録 (引き継げる)。
- * 済んだ重複と処理中のやり直しを、1 日の上限より先に答えるのに使う。受け付けるかは、`beginEvent` が 1 文で決め直す。
+ * Read one row by primary key. A missing record is `new` and a stalled, reclaimable record is
+ * `stale`. Handle completed and in-flight retries before enforcing the daily limit. `beginEvent`
+ * rechecks acceptance atomically.
  */
 export async function findEventState(
   db: Db,
@@ -121,15 +128,16 @@ export async function findEventState(
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** UTC の 0 時 (D1 の無料のプランの枠が戻る時刻)。 */
+/** Midnight UTC, when the D1 Free plan quota resets. */
 export function utcDayStart(now: Date): Date {
   return new Date(now.getTime() - (now.getTime() % DAY_MS));
 }
 
 /**
- * アカウントの 1 日 (UTC の 0 時から) の受け付けの数を 1 つ増やす。日が変わっていたら、数え直す。上限に届いていたら増やさず false。
- * 1 文で行うので、同時に来ても上限を越えない。読むのも書くのも 1 行。数える日を D1 の枠の日 (UTC) にそろえ、1 つの日に
- * 上限の 2 日分が入らないようにする。
+ * Increment the account's daily acceptance count, resetting at midnight UTC. At the limit, return
+ * false without incrementing. A single statement reads and writes one row, preventing concurrent
+ * overages. Align with D1's UTC reset to avoid allowing two days of usage within a single quota
+ * period.
  */
 export async function consumeDailyRelayQuota(
   db: Db,
@@ -151,8 +159,8 @@ export async function consumeDailyRelayQuota(
 }
 
 /**
- * cutoff より前に受け付けた記録を、`limit` 件まで消し、消した数を返す (定期の掃除で、件数を区切ってくり返し呼ぶ)。
- * 1 文で全部消すと、量が多いときに D1 を長く占め、受け付けの処理を待たせるため。
+ * Delete up to `limit` records accepted before the cutoff and return the count. Scheduled cleanup
+ * runs in batches so large deletions do not monopolize D1 and delay new requests.
  */
 export async function deleteAcceptedEventsBefore(
   db: Db,
@@ -161,8 +169,8 @@ export async function deleteAcceptedEventsBefore(
 ): Promise<number> {
   const result = await db.$client
     .prepare(
-      // 索引 (アカウントの順) で読むと、区切りごとに前のアカウントの新しい行を読み直す。rowid の順 (ほぼ受け付けた順) に
-      // 読めば、古い行から見つかる。
+      // An account-ordered index scan would repeatedly read newer rows for earlier accounts.
+      // Scanning by rowid roughly follows acceptance order and finds old records first.
       "DELETE FROM delivery_dedup WHERE rowid IN (SELECT rowid FROM delivery_dedup NOT INDEXED WHERE accepted_at < ?1 LIMIT ?2)",
     )
     .bind(cutoff.getTime(), limit)

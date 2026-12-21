@@ -5,5 +5,5 @@ export function createDb(d1: Parameters<typeof drizzle>[0]) {
   return drizzle(d1, { schema });
 }
 
-/** Drizzle の D1 のクライアント。`$client` で D1 そのもの (生の SQL のバッチ) も使う。 */
+/** Drizzle D1 client. Use `$client` to access D1 directly for raw SQL batches. */
 export type Db = ReturnType<typeof createDb>;

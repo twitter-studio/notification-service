@@ -89,9 +89,9 @@ export function deploymentConfig(env, { publicProduction = false } = {}) {
         .parse(JSON.parse(env.PROD_DEVICE_TOKEN_KEY_CHECKS));
       const sandboxChecks = JSON.parse(config.vars.DEVICE_TOKEN_KEY_CHECKS);
       const otherChecks = [sandboxChecks.fingerprint, ...Object.values(sandboxChecks.keys)];
-      // 検証用の配置先は2026-11-12に廃止したが、その鍵 (鍵ID prod-verification) との照合は外さない。
-      // 廃止した鍵を公開用に使い回さないための守りで、KCVはproductionとproduction-migrationsの
-      // Environmentの変数に残す。
+      // We retired the verification deployment on 2026-11-12. Keep its KCV (key ID
+      // prod-verification) in the production and production-migrations environment variables to
+      // prevent reuse of the retired key in production.
       const verificationChecks = z
         .strictObject({
           fingerprint: z.string().regex(/^[a-f0-9]{16}$/),
@@ -538,7 +538,7 @@ export async function executeDeployment(
             path,
           ]
         : ["exec", "wrangler", "deploy", "--config", path];
-    // WranglerはvarsやAPIエラー本文を表示するため、ログへそのまま転送しない。
+    // Do not forward raw Wrangler output to logs. It can include vars and API error bodies.
     const runtimeEnv = { ...env, CI: "true", NO_COLOR: "1", WRANGLER_SEND_METRICS: "false" };
     for (const key of [
       "GH_TOKEN",

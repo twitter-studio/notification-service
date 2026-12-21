@@ -1,41 +1,41 @@
-# AUTH-003の検証記録
+# AUTH-003 verification record
 
-2026-11-04。Issue: [notification-service#15](https://github.com/twitter-studio/notification-service/issues/15)。設計は[ADR-0014](../adr/0014-app-attest.md)。対象は[service PR #42](https://github.com/twitter-studio/notification-service/pull/42)と[Tweetbot PR #396](https://github.com/twitter-studio/tweetbox/pull/396)。
+2026-11-04. [notification-service#15](https://github.com/twitter-studio/notification-service/issues/15) covers the design in [ADR-0014](../adr/0014-app-attest.md). This record covers [service PR #42](https://github.com/twitter-studio/notification-service/pull/42) and [Tweetbot PR #396](https://github.com/twitter-studio/tweetbox/pull/396).
 
-## 自動検証とレビュー
+## Automated checks and review
 
-- API: lint、typecheck、workerd 330件、probe 14件、Node運用スクリプト9件、dry-run buildが成功。
-- D1: 通常・QAの両Drizzle構成で再生成差分なし。初回登録、pendingからの昇格、counterの同時更新、アカウント削除競合、鍵置換と送信前切断からの回復を検証。
-- iOS: XcodeMCPKitでビルドし、715件がすべて成功。失敗・未実行・最終ビルドの警告なし。保存・再起動、一時障害、期限切れ、invalidKey、428からの回復を検証。日本語・英語の登録画面も確認。
-- SimulatorのDeviceCheck対応判定のクラッシュは、未対応環境でAPIを呼ばない分岐で回避（[Tweetbot #397](https://github.com/twitter-studio/tweetbox/issues/397)）。実機の対応判定は維持。
-- 独立したコードレビューとセキュリティレビューの指摘を修正し、最終のflags・nonce・診断ログの変更にも指摘なし。GitHub CodexはiOS 814b8aeの再レビューで指摘なし。serviceの最新差分はPRに再レビューを依頼する。
+- The API passed lint, type checking, 330 workerd tests, 14 probe tests, 9 Node operations script tests and a dry-run build.
+- D1 regeneration showed no differences in either the normal or QA Drizzle configuration. Tests covered first enrollment, promotion from pending, concurrent counter updates, account deletion races, key replacement and recovery from a disconnect before sending.
+- The iOS build used XcodeMCPKit. All 715 tests passed with no failures, skipped tests or warnings in the final build. Tests covered persistence and restart, transient failures, expiration, invalidKey and recovery from 428. We also checked enrollment screens in Japanese and English.
+- We worked around a Simulator crash in the DeviceCheck support check by skipping the API on unsupported environments ([Tweetbot #397](https://github.com/twitter-studio/tweetbox/issues/397)). The physical-device support check remains in place.
+- We addressed findings from independent code and security reviews. The final changes to flags, nonce and diagnostic logs had no findings. GitHub Codex found no issues on re-review of iOS 814b8ae. The latest service changes still need a re-review request on the PR.
 
-## 承認した範囲と配置
+## Approved scope and deployment
 
-オーナーがAppleのcapability・自動署名更新、既存sandbox D1へのmigrationとWorker更新、招待制を維持した実機検証を承認した。CLI配置は今回限りのGitHub Environment経由の規則の例外として承認済み。
+The owner approved Apple capability and automatic signing updates, a migration on the existing sandbox D1, the Worker update and physical-device tests while keeping invitations mandatory. The CLI deployment received a one-time exception to the GitHub Environment rule.
 
-- 既存D1 `notification-service`へ生成済み`0001_low_whirlwind.sql`を適用成功。追加表の存在と外部キー違反0件を確認。
-- Worker version: `d195a5ce-c379-4a1d-be27-1dd209e9fbce`。既存のQueue・Cron・5 secretを保持。新しいリソース・秘密を作っていない。
-- health 200、未認証`GET /v1/settings`は401・no-store。`APP_ATTEST_POLICY`は`invite_only`、development、bundle version `1`を維持。
+- We successfully applied the generated `0001_low_whirlwind.sql` to the existing `notification-service` D1 database. We confirmed the new table and zero foreign key violations.
+- Worker version `d195a5ce-c379-4a1d-be27-1dd209e9fbce` retained the existing queue, Cron and 5 secrets. We created no resources or secrets.
+- Health returned 200. Unauthenticated `GET /v1/settings` returned 401 and no-store. `APP_ATTEST_POLICY` retained `invite_only`, development and bundle version `1`.
 
-## 自動署名と実機
+## Automatic signing and physical device
 
-Xcode 27.3のGUIではApple AccountとTeamを認識したが、headlessは`No Accounts`、代替公式MCPは`Transport closed`となった。オーナーが通常画面でAutomatically manage signingのまま実機ビルドすると成功し、その後はXcodeMCPKitのheadlessビルドも成功した。手動署名へ切り替えていない。原因をXcodeMCPKit固有と断定せず、[Tweetbot #398](https://github.com/twitter-studio/tweetbox/issues/398)に観測と回復手順を残した。
+The Xcode 27.3 GUI recognized the Apple Account and Team, but headless builds returned `No Accounts` and the alternative official MCP returned `Transport closed`. The owner successfully built for the device through the normal UI with Automatically manage signing enabled. Headless XcodeMCPKit builds succeeded afterward. We kept automatic signing throughout. We recorded the observations and recovery steps in [Tweetbot #398](https://github.com/twitter-studio/tweetbox/issues/398) without attributing the cause specifically to XcodeMCPKit.
 
-署名済みentitlementのApp Attestは`development`、application identifierは`PU5HXZ4FZ2.com.twitter-studio.Tweetbot`。自動のiOS Team Provisioning Profile、CFBundleVersion `1`を確認し、最新iOSソース814b8aeをiPhone 16 / iOS 27.3へインストール・起動した。
+The signed App Attest entitlement was `development` and the application identifier was `PU5HXZ4FZ2.com.twitter-studio.Tweetbot`. We confirmed the automatic iOS Team Provisioning Profile and CFBundleVersion `1` and installed and launched the latest iOS source, 814b8ae, on an iPhone 16 running iOS 27.3.
 
-- 既存pending登録が初回attestationで`verified`へ昇格し、App Attestのcounter `0`の行が1件できた。Appleの証明書の鎖、nonce、鍵、receiptの署名・用途、App ID・版・配布区分が検証を通った。
-- 同じインストールのセッションを期限切れにした後、実機のassertionで新しい有効セッション1件を取得し、counterが`0 → 6`へ増加。失敗した試行でも端末側counterは増えるため、連番である必要はない。アプリ画面の通知は「オン」。アカウント、relay資格情報、App Attest鍵を削除せず確認した。
-- receiptは`ar1`暗号文の形式で保存されていることを集計で確認。値、証明書、署名、key ID、公開鍵、トークンは出力・記録していない。
+- Initial attestation promoted an existing pending enrollment to `verified` and created one App Attest row with counter `0`. Apple's certificate chain, nonce, key, receipt signature and purpose, App ID, version and distribution category all passed verification.
+- After expiring the same installation's session, an assertion from the device obtained one new active session. The counter advanced from `0 → 6`. Failed attempts also increment the device counter, so values need not be consecutive. The app showed notifications as “On.” We kept the account, relay credential and App Attest key intact.
+- Aggregate checks confirmed receipt storage as `ar1` ciphertext. We neither printed nor recorded values, certificates, signatures, key IDs, public keys or tokens.
 
-## 実機で修正した互換性
+## Compatibility fixes from device testing
 
-実機assertionのflagsは`0xc0`で、拡張はoffset 37から始まっていた。RP ID・版・配布区分は一致した。用途別に構造を解析し、対応flags以外を拒否する。拡張の検証は必須のまま。
+The real assertion flags were `0xc0` and the extensions started at offset 37. The RP ID, version and distribution category matched. We parse the structure by purpose and reject unsupported flags. Extension validation remains mandatory.
 
-署名はAppleの手順に従い`SHA256(authenticatorData || SHA256(clientData))`のnonceをECDSA-SHA256へ渡す。合成データを直接渡した検証は実機で失敗したため修正し、旧形式を拒む回帰テストを追加した。[appattest-swift df0d85aの署名検証](https://github.com/zunda-pixel/appattest-swift/blob/df0d85a46f091c4b0affb6d1ee1e9b4cfc75ad1e/Sources/AppAttest/VerifyAssertion.swift)と[assertion構造](https://github.com/zunda-pixel/appattest-swift/blob/df0d85a46f091c4b0affb6d1ee1e9b4cfc75ad1e/Sources/AppAttest/Assertion.swift)とも照合した。最終構成で実機の署名検証とcounter更新が成功した。
+Following Apple's procedure, we pass the `SHA256(authenticatorData || SHA256(clientData))` nonce to ECDSA-SHA256 for signature verification. Passing concatenated data directly failed on the device. We corrected it and added a regression test rejecting the previous format. We also cross-checked [signature verification in appattest-swift df0d85a](https://github.com/zunda-pixel/appattest-swift/blob/df0d85a46f091c4b0affb6d1ee1e9b4cfc75ad1e/Sources/AppAttest/VerifyAssertion.swift) and its [assertion structure](https://github.com/zunda-pixel/appattest-swift/blob/df0d85a46f091c4b0affb6d1ee1e9b4cfc75ad1e/Sources/AppAttest/Assertion.swift). Device signature verification and counter updates succeeded with the final configuration.
 
-調査用のflags・一致判定ログは除去し、最終コードは固定の拒否段階だけを記録する。入力や例外をログへ出さないことをcanaryで検証。
+We removed diagnostic flag and match logs. The final code logs only fixed rejection stages. Canary checks confirmed that inputs and exceptions stayed out of logs.
 
-## 今回の範囲に含めないもの
+## Out of scope
 
-productionへの配置・鍵の発行・App Attest必須化、招待制の解除、Xとの接続、fraud metricの取得、DeviceCheck用の秘密の発行、プラン変更、新規の有料リソース。`required`へ切り替えるコードと拒否テストは実装済みだが、実際の切り替えは別途オーナーの承認を必要とする。
+This work excluded production deployment, key issuance, mandatory App Attest enforcement, removing invitations, X connectivity, fraud metric retrieval, DeviceCheck secret issuance, plan changes and new paid resources. The code and rejection tests for switching to `required` are ready. The actual switch requires separate owner approval.

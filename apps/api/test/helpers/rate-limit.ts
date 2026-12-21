@@ -1,11 +1,12 @@
 import { expect } from "vitest";
 
 /**
- * 回数の制限に届くまで `attempt` をくり返し、届いたことと、届くまでに通った回数を確かめる。
+ * Repeat `attempt` until rate limited. Check both that the limit was reached and how many requests
+ * passed.
  *
- * Miniflare の Rate Limiting は、時計にそろえた区切り (60 秒) ごとに数え直す。テストが区切りをまたぐと数が 0 に戻るので、
- * 「6 回目が 429」とは決められない。テストは 1 つの区切りより短いので、またぐのは 1 回まで。通った回数は、上限から上限の
- * 2 倍のあいだになる。
+ * Miniflare resets the rate limit on wall-clock 60-second boundaries, so the sixth request may
+ * still succeed. This test runs in under a minute and can cross at most one boundary. Expect
+ * between one and two full quotas of successful requests.
  */
 export async function expectLimitReached(
   limit: number,
@@ -21,7 +22,10 @@ export async function expectLimitReached(
   expect(outcomes.length - 1, outcomes.join(",")).toBeGreaterThanOrEqual(limit);
 }
 
-/** 応答の状態から、`expectLimitReached` の結果にする。通ったときの状態でも、429 でもなければ、テストを失敗にする。 */
+/**
+ * Convert a response status into an `expectLimitReached` result. Fail on any status other than
+ * success or 429.
+ */
 export function outcomeOf(status: number, passed: number): "passed" | "limited" {
   if (status === 429) return "limited";
   expect(status).toBe(passed);

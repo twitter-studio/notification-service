@@ -45,14 +45,18 @@ const Telemetry = z.discriminatedUnion("event", [
   }),
 ]);
 
-/** 外からの値をログへ広げない。未宣言のフィールドを落とし、不正なログは配信を止めず捨てる (ADR-0013)。 */
+/**
+ * Drop undeclared fields before logging untrusted input. Discard invalid log entries without
+ * interrupting delivery (ADR-0013).
+ */
 export function recordTelemetry(event: z.input<typeof Telemetry>): void {
   const parsed = Telemetry.safeParse(event);
   if (!parsed.success) return;
   const data = parsed.data;
-  // オブジェクトで渡し、Workers Logs の集計で event / status を直接選べるようにする。
+  // Log an object so Workers Logs can aggregate event and status directly.
   if (data.event === "http_request" || data.event === "apns_response") {
-    // JSON属性の条件付き集計をSQL APIが拒むため、statusから決まる数だけを記録する (#35)。
+    // The SQL API rejects conditional aggregates on JSON fields. Record only counts derived from
+    // status (#35).
     console.info({
       ...data,
       server_error_count: Number(data.status >= 500),
@@ -62,7 +66,8 @@ export function recordTelemetry(event: z.input<typeof Telemetry>): void {
       throttled_count: Number(data.status === 429),
     });
   } else if (data.event === "queue_state") {
-    // SQLの複合JSON条件が再帰制限で拒まれるため、検証済みの2値から判定だけを作る (#39)。
+    // Complex JSON conditions hit SQL recursion limits. Derive a single result from two validated
+    // values (#39).
     console.info({
       ...data,
       backlog_present: Number(data.backlog_count > 0 || data.backlog_bytes > 0),

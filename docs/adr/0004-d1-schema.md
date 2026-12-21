@@ -1,57 +1,57 @@
-# ADR-0004: D1 のスキーマで、設計書 §3 から変えたこと
+# ADR-0004: Changes to the D1 schema proposed in §3 of the design
 
 Status: Accepted / 2026-11-04
 
-## 背景
+## Context
 
-設計書 v1.1 の §3 に D1 のスキーマの案がある。DB-001 の 2 回のレビュー (notification-service#12) で、案のままや最初の直し方では、次の問題があると分かった。
+Section 3 of design v1.1 proposes a D1 schema. Two rounds of review for DB-001 (notification-service#12) exposed problems in the proposal and our first revisions.
 
-- 時刻を `CURRENT_TIMESTAMP` の文字列で持つと、アプリの時刻 (ISO 8601) と文字列で比べたときに、期限の判定がずれる。
-- 端末の登録が、トークンが同じというだけで、ほかのアカウントの端末を自分のものにできる。まだ登録されていないトークンは、知っている人が先に登録できる。
-- 利用者が止めた端末が、登録のやり直しで有効に戻る。
-- 登録のやり直しで、アカウントが 2 つできる。
-- 外部キーを `ON DELETE CASCADE` にすると、D1 で親の表を作り直す migration (`DROP TABLE`) が、子の行をすべて消す。
+- Storing times as `CURRENT_TIMESTAMP` strings produces incorrect expiration checks when compared lexically with the app's ISO 8601 timestamps.
+- A matching token alone could allow a device registration to take over another account's device. Anyone who knew an unregistered token could register it first.
+- Registering again could reactivate a device the user disabled.
+- Retrying enrollment could create two accounts.
+- With `ON DELETE CASCADE`, a D1 migration that rebuilds a parent table (`DROP TABLE`) deletes all child rows.
 
-## 決定
+## Decision
 
-- **時刻**: UNIX 時間のミリ秒の整数で持つ (Drizzle の `timestamp_ms`)。時刻はアプリから渡す。既定の値は秒までにし、`unixepoch('subsec')` (SQLite 3.42 以降) に頼らない。
-- **外部キー**: `ON DELETE` は NO ACTION のまま (CASCADE にしない)。アカウントを消すときは、子の行から順に 1 つのバッチで消し、アカウントの行は `deleted` として残す (`deleteAccount`)。
-- **インストール**:
-  - `public_key` を一意にする。同じ公開鍵での登録のやり直しは、有効なアカウントなら既存のものを返す。
-  - 有効なインストールは、アカウントに 1 つ (部分的な一意の索引)。
-  - 取り消すときは、端末の行も消して、トークンを手放す (`revokeInstallation`)。
-  - `attestation_state` は pending、verified、not_supported に限る (意味は AUTH-001 で決める)。
-- **登録**: アカウント、インストール、中継の資格情報を、1 つのバッチで作る (設計書 §3 の手順 3)。
-- **端末**:
-  - インストールごとに 1 つ。トークンが変わったら、同じ行を書き換える。
-  - 状態は `active`、`disabled_by_user`、`invalidated` で持つ。登録し直したとき、`disabled_by_user` は止めたまま、`invalidated` は有効に戻す。
-  - トークンを持っていることを確かめた時刻 (`verified_at`) を持ち、確かめた端末にだけ送る。トークンが変わったら空に戻す。確かめ方は ADR-0008 (確かめの code を push で送り、アプリが返す)。
-  - 登録の文は、インストールの持ち主と状態の確かめと書き込みを、同じ文の中で行う。ほかのインストールの行には触れない。
-  - トークンの一意の制約は、確かめた行だけに効かせる (部分的な一意の索引)。確かめていない登録は何行あってもよく、どれにも送らない。
-  - 引き継ぎは確かめのときに行う。確かめた側 (自分のアカウントの有効なインストール) が、同じトークンを確かめていたほかの行の確かめを外し、自分の行に記録する (1 つのバッチ)。確かめるには、トークンへの push を受け取る必要があるので (ADR-0008)、トークンを知っているだけの人は引き継げない。
-  - 確かめを記録する関数は、確かめの記録 (code のハッシュ、指紋、環境、topic、期限) と突き合わせ、記録のトークンが今の端末と合うときだけ記録する。関数を呼ぶこと自体が引き継ぎになるので、記録 (証明) なしには呼べない形にした。トークンの指紋ごとの回数の制限もある (ADR-0008)。
-  - APNs の無効の応答で止めるのは、送ったときのトークンの指紋と合うときだけ (間に入れ替わった新しいトークンを止めない)。
-- **受け付けの記録**: 受け付けたあとに送れなかったら、記録を消して (`releaseEvent`)、送り手のやり直しを受け付ける。記録を残す期間は、送り手がやり直す期間より長くする。処理中のやり直しの扱いは ADR-0009 (記録に状態を持たせ、処理中のやり直しは 409、止まった処理中は 2 分で引き継ぐ)。
-- **使わなくなった端末の行** (notification-service#14): 定期の掃除で、次の行を消す (確かめの記録も一緒に消す)。暗号化したトークンと指紋を、使わないまま残さないため。
-  - APNs が無効と返した端末 (`invalidated`) で、30 日書き換えていないもの。同じインストールが登録し直せば有効に戻るので、少しのあいだは残す。
-  - トークンを持っていることを確かめていない有効な端末で、30 日書き換えていないもの (確かめの push が届かなかった、ほかのインストールに引き継がれた、トークンを知っているだけの人の登録など)。アプリは起動のたびに登録し直すので、使っている端末なら書き換わる。
-  - 利用者が止めた端末 (`disabled_by_user`) は消さない。消すと、次の起動の登録で、新しい有効な行ができ、止めた設定が戻ってしまう。インストールの取り消しとアカウントの削除で消える。鍵をなくして操作できなくなったインストールの行は、アカウントと一緒に、180 日使われなかったら消す (ADR-0010)。
-  - 消すと、指紋の一意の索引 (確かめた行) からも外れる。
-  - 「書き換えていない」は `updated_at` で見る。登録、確かめ、引き継ぎ、止める・戻す、APNs の無効は `updated_at` を書き換える。確かめの記録を置くこと (`createDeviceVerification`) は書き換えない (登録の直後にしか呼ばない)。
-  - 探すときは、区切りのあいだで rowid の続きから読む。状態や時刻の索引は、起動のたびの登録の書き込みを増やすので置かない。1 回の掃除で、端末の行をほぼ 1 回読む (D1 の読み込みの見積もりは ADR-0009)。
+- **Timestamps.** Store integer Unix milliseconds (Drizzle's `timestamp_ms`). Supply times from the application. Limit defaults to second precision to avoid depending on `unixepoch('subsec')` (SQLite 3.42 or later).
+- **Foreign keys.** Keep `ON DELETE` at NO ACTION. Avoid CASCADE. To delete an account, use one batch to delete child rows first and retain the account row as `deleted` (`deleteAccount`).
+- **Installations**
+  - Make `public_key` unique. When enrollment repeats with the same public key and the account is active, return the existing record.
+  - Allow one active installation per account using a partial unique index.
+  - On revocation, delete the device row as well to release the token (`revokeInstallation`).
+  - Restrict `attestation_state` to pending, verified and not_supported. AUTH-001 will define their meanings.
+- **Enrollment.** Create the account, installation and relay credential in a single batch (design §3, step 3).
+- **Devices**
+  - Allow one device per installation. Update the same row when the token changes.
+  - Track `active`, `disabled_by_user` and `invalidated` separately. Re-registration leaves a `disabled_by_user` device disabled and reactivates an `invalidated` device.
+  - Store the time of proof of token possession (`verified_at`). Deliver only to verified devices. Clear the timestamp when the token changes. ADR-0008 describes verification by sending a code in a push and having the app return it.
+  - Check installation ownership and status in the same statement that writes the registration. Leave other installations' rows untouched.
+  - Enforce token uniqueness only for verified rows with a partial unique index. Allow any number of unverified registrations and send to none of them.
+  - Transfer ownership at verification. In one batch, the verifying party (an active installation belonging to the caller's account) clears verification on other rows verified for the same token and records verification on its own row. Verification requires receiving a push at that token (ADR-0008), so knowing the token alone cannot transfer ownership.
+  - The function that records verification checks the verification record (code hash, fingerprint, environment, topic and expiration) and writes only if its token matches the current device. Calling this function transfers ownership, so its interface requires the record as proof. Rate limits also apply per token fingerprint (ADR-0008).
+  - On an invalid-token response from APNs, disable the device only if the fingerprint still matches the token used for that send. This protects a replacement token registered in the meantime.
+- **Acceptance records.** If delivery fails after acceptance, delete the record (`releaseEvent`) so the sender can retry. Keep records longer than the sender's retry window. ADR-0009 covers retries during processing. Store a state on the record, return 409 while processing and allow takeover of stalled work after 2 minutes.
+- **Unused device rows** (notification-service#14). Periodic cleanup removes the following rows and their verification records to avoid retaining unused encrypted tokens and fingerprints.
+  - Remove devices invalidated by APNs (`invalidated`) after 30 days without updates. Keep them briefly because the same installation can reactivate them by registering again.
+  - Remove active devices without proof of token possession after 30 days without updates. Examples include a missed verification push, ownership transferred to another installation or registration by someone who only knew the token. The app registers on each launch, so devices in use receive updates.
+  - Keep devices disabled by the user (`disabled_by_user`). Deletion would create a new active row on registration at the next launch and undo the user's choice. Revoking the installation or deleting the account removes these rows. When a lost key leaves an installation inaccessible, delete its row with the account after 180 days of inactivity (ADR-0010).
+  - Deleting a verified row also removes it from the unique fingerprint index.
+  - Use `updated_at` to measure inactivity. Registration, verification, transfer, disabling, reactivation and APNs invalidation update `updated_at`. Creating a verification record (`createDeviceVerification`) leaves it unchanged because that happens only immediately after registration.
+  - Resume scans at the next rowid between batches. Indexes on status or time would add writes on every launch, so omit them. Each cleanup reads roughly one pass over the device rows. See ADR-0009 for D1 read estimates.
 
-## 採らなかった案
+## Alternatives considered
 
-- **時刻を ISO 8601 の文字列にそろえる**: 生の SQL で `CURRENT_TIMESTAMP` と比べると、またずれる。DB で形を強制するには、長い CHECK が要る。
-- **同じトークンを、最後に登録したインストールへ移す**: トークンを知っている人が、ほかの人の端末を乗っ取れる。
-- **最初に登録したインストールに固定する**: 先取りした人が、本物の端末の登録を、ずっと妨げられる。
-- **登録のときに、確かめていない行や使わなくなった行のトークンを譲る**: トークンを知っている人が登録をくり返すと、本物の端末の確かめを妨げ、利用者が止めた設定も消せる。確かめた行が残っていると、本物の端末が引き継げない。
-- **端末を `enabled` の 1 つの値で持つ**: 利用者が止めたのか、APNs が無効と返したのかを区別できない。
-- **外部キーを CASCADE にする**: 親の表を作り直す migration で、本番の子の行がすべて消える (`PRAGMA defer_foreign_keys` は確かめを遅らせるだけで、CASCADE の削除は止めない)。
+- **Standardize on ISO 8601 strings.** Raw SQL comparisons with `CURRENT_TIMESTAMP` would still be incorrect. Enforcing the format in the database would require a long CHECK constraint.
+- **Transfer a token to the last installation to register it.** Anyone who knows the token could take over another person's device.
+- **Bind a token to the first installation to register it.** Someone who registers first could permanently block the real device.
+- **Release tokens from unverified or unused rows at registration.** Someone who knows the token could repeatedly register to block verification on the real device and erase the user's disabled setting. An existing verified row would also prevent the real device from taking over.
+- **Represent device state with a single `enabled` flag.** This loses the distinction between a user disabling a device and APNs invalidating it.
+- **Use cascading foreign keys.** Rebuilding a parent table during migration would delete every child row in production. `PRAGMA defer_foreign_keys` delays constraint checks but leaves CASCADE deletions in effect.
 
-## 影響
+## Consequences
 
-- D1 で親の表を作り直す migration は、drizzle-kit が出す `PRAGMA foreign_keys` が効かない (D1 はトランザクションの中で外部キーを確かめ続ける)。その場合だけ、作った SQL の先頭に `PRAGMA defer_foreign_keys = on`、末尾に `PRAGMA defer_foreign_keys = off` を置き、途中の `PRAGMA foreign_keys` の行はすべて消す。SQLite は、遅らせた外部キーの違反を off に戻すまで数え続け、`DROP TABLE` は親の行を消すので違反を数える。末尾の off がないと、コミットのときに失敗する (D1 は理由を出さず `internal error` と返す)。外部キーが NO ACTION なので、行は残る (AGENTS.md)。
-- テスト (`apps/api/test/db/migrations.test.ts`) は、0000 の形で入れたデータが、後の migration を当てたあとも残ること、`PRAGMA foreign_key_check` で親のない子の行がないことを確かめる。
-- CI で `drizzle-kit generate` を動かし、`schema.ts` と migration がずれていないことを確かめる。
-- 確かめ (`verified_at`) を記録する API ができるまで、どの端末にも送らない。トークンを持っていることの確かめは、リリースの前に要る (ADR-0008。push を送る仕組みは APNS-002)。
+- When rebuilding a parent table in D1, drizzle-kit's generated `PRAGMA foreign_keys` has no effect because D1 keeps checking foreign keys inside the transaction. Only in this case, add `PRAGMA defer_foreign_keys = on` at the start of the generated SQL and `PRAGMA defer_foreign_keys = off` at the end. Remove every intervening `PRAGMA foreign_keys` line. SQLite keeps counting deferred violations until deferral is turned off, and `DROP TABLE` counts violations because it deletes parent rows. Omitting the final off causes commit to fail with only `internal error` from D1. NO ACTION foreign keys preserve the rows (AGENTS.md).
+- Tests in `apps/api/test/db/migrations.test.ts` confirm that data inserted under schema 0000 survives later migrations and use `PRAGMA foreign_key_check` to check for orphaned rows.
+- CI runs `drizzle-kit generate` to check that `schema.ts` and migrations stay in sync.
+- Send to no devices until the API can record verification (`verified_at`). Proof of token possession is a release prerequisite (ADR-0008, with push delivery in APNS-002).

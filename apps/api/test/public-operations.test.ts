@@ -43,7 +43,7 @@ async function trialEnrollment() {
   return { body, attest, device };
 }
 
-it("公開実機試験は招待とApp Attestを要求し、期限後は登録と配送を閉じる", async () => {
+it("requires an invitation and App Attest for public device trials and closes enrollment and delivery after expiry", async () => {
   const { body, attest, device } = await trialEnrollment();
   const sendDeviceVerification = vi.fn(async () => true);
   const app = createApp({ appAttestVerifier: attest.verifier, sendDeviceVerification });
@@ -174,7 +174,7 @@ it("公開実機試験は招待とApp Attestを要求し、期限後は登録と
     { method: "POST", headers: { Authorization: `Bearer ${owner.session.token}` } },
     resume,
   );
-  // 配送停止の503ではなく、所有確認を終えていない端末に対する409を返す。
+  // An unverified device should return 409. A 503 would indicate paused delivery.
   expect(resumedTest.status).toBe(409);
   const test = await app.request(
     "https://notification.test/v1/notifications/test",
@@ -184,7 +184,7 @@ it("公開実機試験は招待とApp Attestを要求し、期限後は登録と
   expect(test.status).toBe(503);
 });
 
-it("公開登録とAPNs送信を個別に停止しても、既存のセッション更新、設定、削除を続けられる", async () => {
+it("preserves session renewal, settings, and deletion when public enrollment and APNs delivery are independently paused", async () => {
   const device = await newDeviceKey();
   const key = await challengeKeyFromEnv(env);
   const enrollment = (await issueChallenge(key, "enroll")).challenge;
@@ -308,7 +308,7 @@ it("公開登録とAPNs送信を個別に停止しても、既存のセッショ
   ).toBe(204);
 });
 
-it("公開配送の停止中に受け取った再送はAPNsへ送らず破棄する", async () => {
+it("discards retries received while public delivery is paused without sending to APNs", async () => {
   const id = crypto.randomUUID();
   const batch = createMessageBatch("notification-apns-retries", [
     { id, timestamp: new Date(), attempts: 1, body: {} },
@@ -323,7 +323,7 @@ it("公開配送の停止中に受け取った再送はAPNsへ送らず破棄す
   }
 });
 
-it("公開再試験中はQueueの中継再送を破棄する", async () => {
+it("drops queued relay retries during a public retest", async () => {
   const config = {
     ...production,
     PUBLIC_TRIAL: JSON.stringify({ until: Date.now() + 60_000, resume: true }),

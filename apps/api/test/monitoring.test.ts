@@ -10,19 +10,19 @@ function snapshot() {
   };
 }
 
-describe("5分の通知監視の判定", () => {
-  it("静かな正常な窓では警報を出さない", () => {
+describe("Five-minute notification monitoring", () => {
+  it("raises no alert for a quiet, healthy window", () => {
     const value = snapshot();
     value.http.total = 0;
     value.apns.total = 0;
     expect(evaluateMonitoring(value)).toEqual({ status: "ok", alerts: [] });
   });
-  it.each(["auth_failed", "exhausted"] as const)("APNs の %s は1件で警報にする", (field) => {
+  it.each(["auth_failed", "exhausted"] as const)("alerts on a single APNs %s event", (field) => {
     const value = snapshot();
     value.apns[field] = 1;
     expect(evaluateMonitoring(value).status).toBe("alert");
   });
-  it("HTTP の認証・制限・5xxの件数と割合をそれぞれ検査する", () => {
+  it("checks counts and rates separately for HTTP authentication errors, throttling, and 5xx responses", () => {
     const value = snapshot();
     value.http.unauthorized = 20;
     value.http.throttled = 20;
@@ -34,7 +34,7 @@ describe("5分の通知監視の判定", () => {
     value.http.total = 1000;
     expect(evaluateMonitoring(value)).toEqual({ status: "ok", alerts: [] });
   });
-  it("APNs の429・5xx と、通常の遅延を超えた Queue の停滞を検出する", () => {
+  it("detects APNs 429 and 5xx responses and queue delays beyond the normal retry window", () => {
     const value = snapshot();
     value.apns.throttled = 10;
     value.apns.failed = 5;
@@ -48,7 +48,7 @@ describe("5分の通知監視の判定", () => {
       alerts: expect.arrayContaining(["queue_stalled"]),
     });
   });
-  it("件数0でもbytesが残り3300秒なら停滞を検出する", () => {
+  it("detects a stalled queue after 3,300 seconds if bytes remain despite a zero message count", () => {
     const value = snapshot();
     value.queue = { backlog: 0, backlog_bytes: 559, oldest_age_seconds: 3300 };
     expect(evaluateMonitoring(value)).toEqual({ status: "alert", alerts: ["queue_stalled"] });
@@ -58,7 +58,7 @@ describe("5分の通知監視の判定", () => {
     { ...snapshot(), window_seconds: 60 },
     { ...snapshot(), token: "canary" },
     { ...snapshot(), http: { ...snapshot().http, failed: 101 } },
-  ])("未取得・不正・余分な項目のある集計を正常と判定しない", (value) => {
+  ])("rejects incomplete, invalid, or unexpected metrics as unhealthy", (value) => {
     expect(evaluateMonitoring(value)).toEqual({ status: "invalid" });
   });
 });

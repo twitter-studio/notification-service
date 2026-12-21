@@ -17,8 +17,9 @@ const TOKEN = "a".repeat(64);
 const KEY_1 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 const KEY_2 = "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=";
 const FINGERPRINT_KEY = "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=";
-// 鍵の確かめの値と、決まった鍵とトークンから作った指紋・暗号文は、このコードとは別に (Python と Node.js で) 計算した値。
-// エンコードや小文字にそろえる処理が変わると、DB にある全部の指紋と暗号文が合わなくなるので、決まった値で確かめる。
+// Python and Node.js independently computed these fixed key check values, fingerprints, and
+// ciphertext from known keys and tokens. Changing encoding or case normalization would invalidate
+// stored fingerprints and ciphertext.
 const CHECK_1 = "8242446efc984a7c";
 const CHECK_2 = "5d0c4d5683213666";
 const FINGERPRINT_CHECK = "ded9776b92b0a8e2";
@@ -40,8 +41,8 @@ function keyEnv(keyring: object, checks: object, fingerprintKey = FINGERPRINT_KE
   };
 }
 
-describe("デバイストークンの暗号化", () => {
-  it("暗号文から元のトークンに戻り、暗号文にはトークンも鍵も入らず、毎回違う", async () => {
+describe("Device token encryption", () => {
+  it("round-trips the token with unique ciphertext that contains neither the token nor the key", async () => {
     const keys = await loadDeviceTokenKeys(env);
 
     const first = await sealDeviceToken(keys, TOKEN, binding);
@@ -53,7 +54,7 @@ describe("デバイストークンの暗号化", () => {
     expect(await openDeviceToken(keys, { ...binding, ...first })).toBe(TOKEN);
   });
 
-  it("決まった鍵とトークンから、決まった指紋になり、決まった暗号文から元のトークンに戻る", async () => {
+  it("reproduces a known fingerprint from a fixed key and token and decrypts a known ciphertext", async () => {
     const keys = await loadDeviceTokenKeys(env);
 
     expect(await fingerprintDeviceToken(keys, TOKEN)).toBe(KNOWN_FINGERPRINT);
@@ -63,14 +64,15 @@ describe("デバイストークンの暗号化", () => {
       ciphertext: KNOWN_CIPHERTEXT,
       fingerprint: KNOWN_FINGERPRINT,
     };
-    // この固定ベクトルの追加認証データには旧 topic を含む。新 topic に付け替えても読めない。
+    // This fixed vector uses the legacy topic as additional authenticated data. Changing to the
+    // new topic prevents decryption.
     expect(await openDeviceToken(keys, { ...stored, topic: "com.twitter-studio.Tweetbot" })).toBe(
       TOKEN,
     );
     await expect(openDeviceToken(keys, stored)).rejects.toThrow(DeviceTokenCiphertextError);
   });
 
-  it("ほかの行 (インストール、環境、topic) に写した暗号文と、指紋の合わない暗号文は読まない", async () => {
+  it("rejects ciphertext copied to another installation, environment, or topic and mismatched fingerprints", async () => {
     const keys = await loadDeviceTokenKeys(env);
     const sealed = await sealDeviceToken(keys, TOKEN, binding);
     const other = await sealDeviceToken(keys, "b".repeat(64), binding);
@@ -93,7 +95,7 @@ describe("デバイストークンの暗号化", () => {
     ).rejects.toThrow(DeviceTokenCiphertextError);
   });
 
-  it("用途の違う追加の認証データで作った暗号文は読まない", async () => {
+  it("rejects ciphertext created with additional authenticated data for another purpose", async () => {
     const keys = await loadDeviceTokenKeys(env);
     const key = await crypto.subtle.importKey(
       "raw",
@@ -125,7 +127,7 @@ describe("デバイストークンの暗号化", () => {
     ).rejects.toThrow(DeviceTokenCiphertextError);
   });
 
-  it("形の違う暗号文、書き換えた暗号文、鍵のない暗号文は読まない", async () => {
+  it("rejects malformed or modified ciphertext and ciphertext with a missing key", async () => {
     const keys = await loadDeviceTokenKeys(env);
     const { ciphertext, fingerprint } = await sealDeviceToken(keys, TOKEN, binding);
     const [, keyId, iv = "", body = ""] = ciphertext.split(".");
@@ -150,7 +152,7 @@ describe("デバイストークンの暗号化", () => {
     }
   });
 
-  it("鍵の入れ替えは 2 段で行える。足しただけなら古い鍵で書き、current にすると新しい鍵で書き、どちらも読める", async () => {
+  it("supports two-stage rotation by adding a key before marking it current, then writing with it while retaining reads with both", async () => {
     const checks = { fingerprint: FINGERPRINT_CHECK, keys: { k1: CHECK_1, k2: CHECK_2 } };
     const before = await loadDeviceTokenKeys(
       keyEnv({ current: "k1", keys: { k1: KEY_1 } }, checks),
@@ -181,14 +183,14 @@ describe("デバイストークンの暗号化", () => {
   });
 });
 
-describe("鍵の読み込み", () => {
+describe("Key loading", () => {
   const checks = { fingerprint: FINGERPRINT_CHECK, keys: { k1: CHECK_1 } };
 
-  it("鍵の確かめの値は、このコードとは別に計算した値と合う", async () => {
+  it("matches independently calculated key check values", async () => {
     expect(await keyCheckValue(Uint8Array.from(atob(KEY_1), (c) => c.charCodeAt(0)))).toBe(CHECK_1);
   });
 
-  it("形の違う鍵束、確かめの値の合わない鍵、暗号化と同じ指紋の鍵は拒み、エラーの文に鍵の値を入れない", async () => {
+  it("rejects malformed key rings, KCV mismatches, and fingerprint key reuse for encryption without exposing keys in errors", async () => {
     const short = "c2hvcnQ=";
     for (const [name, keyEnvValue] of [
       ["not json", { ...keyEnv({}, checks), DEVICE_TOKEN_KEYS: "not json" }],
@@ -214,15 +216,15 @@ describe("鍵の読み込み", () => {
     }
   });
 
-  it("エラーの種類は名前で見分けられる", () => {
+  it("distinguishes error types by name", () => {
     expect(new InvalidDeviceTokenError("x").name).toBe("InvalidDeviceTokenError");
     expect(new DeviceTokenKeyError("x").name).toBe("DeviceTokenKeyError");
     expect(new DeviceTokenCiphertextError("x").name).toBe("DeviceTokenCiphertextError");
   });
 });
 
-describe("デバイストークンの指紋と形", () => {
-  it("同じトークン (大文字と小文字の違いを含む) には同じ指紋、違うトークンには違う指紋で、版が付く", async () => {
+describe("Device token formats and fingerprints", () => {
+  it("gives case variants the same versioned fingerprint and different tokens distinct fingerprints", async () => {
     const keys = await loadDeviceTokenKeys(env);
 
     const fingerprint = await fingerprintDeviceToken(keys, TOKEN);
@@ -232,7 +234,7 @@ describe("デバイストークンの指紋と形", () => {
     expect(await fingerprintDeviceToken(keys, "b".repeat(64))).not.toBe(fingerprint);
   });
 
-  it("16 進数で、16〜128 バイトのものだけを受け付け、小文字にそろえる", () => {
+  it("accepts only 16–128 bytes in hexadecimal and normalizes to lowercase", () => {
     expect(normalizeDeviceToken("AB".repeat(32))).toBe("ab".repeat(32));
     expect(normalizeDeviceToken("a".repeat(32))).toBe("a".repeat(32));
     expect(normalizeDeviceToken("a".repeat(256))).toBe("a".repeat(256));
@@ -251,11 +253,11 @@ describe("デバイストークンの指紋と形", () => {
   });
 });
 
-describe("鍵の設定の誤り", () => {
+describe("Key configuration errors", () => {
   const checks = { fingerprint: "ded9776b92b0a8e2", keys: { k1: "8242446efc984a7c" } };
   const keyring = { current: "k1", keys: { k1: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=" } };
 
-  it("秘密を置き忘れたときや、長さの合わない Base64 も、鍵の設定の誤りとして扱う", async () => {
+  it("classifies missing secrets and Base64 of the wrong length as configuration errors", async () => {
     for (const fingerprintKey of [undefined, "AAAAA="]) {
       const error = await loadDeviceTokenKeys({
         DEVICE_TOKEN_KEYS: JSON.stringify(keyring),
@@ -266,7 +268,7 @@ describe("鍵の設定の誤り", () => {
     }
   });
 
-  it("current がオブジェクトの元の名前 (constructor など) でも、鍵がないとして拒む", async () => {
+  it("rejects inherited properties such as constructor as missing current keys", async () => {
     for (const current of ["constructor", "toString", "__proto__"]) {
       const error = await loadDeviceTokenKeys({
         DEVICE_TOKEN_KEYS: JSON.stringify({ ...keyring, current }),

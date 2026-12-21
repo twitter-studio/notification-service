@@ -16,8 +16,8 @@ const request = (
   body,
 });
 
-describe("sandbox APNs の到達確認", () => {
-  it("送信先・topic・payload は固定し、200でも端末への到達やHTTPの版を断定しない", async () => {
+describe("Sandbox APNs delivery probe", () => {
+  it("fixes the destination, topic, and payload and leaves device delivery and HTTP version unconfirmed even on 200", async () => {
     const id = crypto.randomUUID();
     const send = vi.fn<typeof fetch>(
       async () => new Response(null, { status: 200, headers: { "apns-id": id } }),
@@ -50,7 +50,7 @@ describe("sandbox APNs の到達確認", () => {
   });
 
   it.each(["", "Bearer wrong", `Bearer ${"b".repeat(43)}`])(
-    "認証に失敗した要求はAPNsへ送らない",
+    "skips APNs for unauthenticated requests",
     async (authorization) => {
       const send = vi.fn<typeof fetch>();
       const response = await createProbe(send).request(
@@ -63,22 +63,25 @@ describe("sandbox APNs の到達確認", () => {
     },
   );
 
-  it.each([-1, 16 * 60_000])("期限切れと長すぎる検証窓は送らない", async (remaining) => {
-    const send = vi.fn<typeof fetch>();
-    const response = await createProbe(send).request("https://probe.test/probe", request(), {
-      ...config(),
-      PROBE_EXPIRES_AT: new Date(Date.now() + remaining).toISOString(),
-    });
-    expect(response.status).toBe(401);
-    expect(send).not.toHaveBeenCalled();
-  });
+  it.each([-1, 16 * 60_000])(
+    "skips sends for expired or excessive probe windows",
+    async (remaining) => {
+      const send = vi.fn<typeof fetch>();
+      const response = await createProbe(send).request("https://probe.test/probe", request(), {
+        ...config(),
+        PROBE_EXPIRES_AT: new Date(Date.now() + remaining).toISOString(),
+      });
+      expect(response.status).toBe(401);
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     "{}",
     "{",
     JSON.stringify({ device_token: "bad-token" }),
     JSON.stringify({ device_token: token, topic: "another-app" }),
-  ])("不正な本文と任意の送り先は受けない", async (body) => {
+  ])("rejects malformed bodies and arbitrary destinations", async (body) => {
     const send = vi.fn<typeof fetch>();
     const response = await createProbe(send).request(
       "https://probe.test/probe",
@@ -89,7 +92,7 @@ describe("sandbox APNs の到達確認", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("本文の上限を超えたら送らない", async () => {
+  it("skips sending if the body exceeds the limit", async () => {
     const send = vi.fn<typeof fetch>();
     const response = await createProbe(send).request(
       "https://probe.test/probe",
@@ -100,7 +103,7 @@ describe("sandbox APNs の到達確認", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("リダイレクトや未知のAPNsエラーに秘密を写さず、送り直さない", async () => {
+  it("avoids leaking secrets or retrying redirects and unknown APNs errors", async () => {
     const send = vi.fn<typeof fetch>(
       async () =>
         new Response(JSON.stringify({ reason: `private-${token}` }), {
@@ -125,7 +128,7 @@ describe("sandbox APNs の到達確認", () => {
     expect(send).toHaveBeenCalledOnce();
   });
 
-  it("fetch例外にトークンやJWTが含まれても応答に出さない", async () => {
+  it("keeps tokens and JWTs from fetch exceptions out of responses", async () => {
     const send = vi.fn<typeof fetch>(async () => {
       throw new Error(`${token}:test.provider.token`);
     });

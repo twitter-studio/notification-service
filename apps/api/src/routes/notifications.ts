@@ -36,26 +36,29 @@ import { enforceRateLimit } from "../security/rate-limit";
 import { recordTelemetry } from "../telemetry";
 import { commonProblems, problemResponse, retryableProblemResponse } from "./openapi";
 
-// 利用者の Worker からイベントを受け付け、そのアカウントの端末へ送る (設計書 §4、API-003、ADR-0009)。
-// 送り先のアカウントは、中継の資格情報だけで決める。
+// Accept events from the user's Worker and deliver them to that account's devices (design §4,
+// API-003, ADR-0009). Only the relay credential determines the account.
 
-/** 送り手とサーバーの時計のずれとして許す幅。 */
+/** Maximum permitted clock skew between sender and server. */
 export const EVENT_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 /**
- * 受け付けるイベントの古さの上限。受け付けの記録 (重複の除去) が消えた後のやり直し (リプレイ) を受けないよう、記録を残す期間から、
- * 掃除の間隔と時計のずれを引く。
+ * Subtract the cleanup interval and clock skew from the deduplication retention period to prevent
+ * replays after deletion.
  */
 export const MAX_EVENT_AGE_MS =
   ACCEPTED_EVENT_RETENTION_MS - CLEANUP_INTERVAL_MS - EVENT_CLOCK_SKEW_MS;
 
 /**
- * 1 つのアカウントが 1 日に受け付けられるイベントの数。D1 の書き込み (無料のプランで 1 日 10 万行) を、1 つのアカウントで
- * 使い切らせない。受け付けの記録は数として残るので、DB で数える (ADR-0009)。
+ * Count accepted events in the database to cap daily volume per account and prevent a single
+ * account from consuming the Free plan's 100,000 D1 row writes per day (ADR-0009).
  */
 export const MAX_EVENTS_PER_DAY = 1000;
 
-/** 端末へ送る時間の上限。受け付けの記録のリース (2 分) より短くし、引き継がれる前に送り終える。 */
+/**
+ * Stop delivery before the two-minute acceptance lease expires to avoid overlapping with a
+ * takeover.
+ */
 export const SEND_BUDGET_MS = 60 * 1000;
 
 const IN_PROGRESS_RETRY_AFTER_SECONDS = 30;
@@ -65,40 +68,41 @@ const EventSchema = z
   .strictObject({
     event_id: z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/),
     type: z.enum(EVENT_TYPES),
-    // X の ID (64 ビットの整数) は 19 桁まで (19 桁でも int64 を越える値は、アプリで確かめる)。
+    // X IDs are 64-bit integers with up to 19 digits. The app checks 19-digit values for int64
+    // overflow.
     post_id: z
       .string()
       .regex(/^[1-9][0-9]{0,18}$/)
       .optional()
-      .openapi({ description: "ツイートの ID。follow と dm には指定しない" }),
+      .openapi({ description: "Tweet ID. Omit for follow and dm" }),
     route_id: NotificationRouteID.optional().openapi({
-      description: "アプリ内のアカウントを選ぶための識別子。DM では必須。端末への配送先は変えない",
+      description:
+        "Identifies the account to select in the app. Required for DMs. Does not affect device routing",
     }),
     preview: NotificationPreview.optional().openapi({
       description:
-        "メンション・返信・引用ツイート・リツイート・いいねのみ。通知を起こしたアカウントの @ を除いたユーザー名と、X が返した投稿本文の抜粋。任意で、同じアカウントの表示名 (author_name) と、アイコンの URL (author_image。https://pbs.twimg.com/profile_images/ の URL で、クエリとフラグメントなし) を付けられる。アプリの通知拡張が、送った人の Communication Notifications に使う",
+        "For mentions, replies, quotes, retweets, and likes only. Include the actor's username without @ and an excerpt of the post text returned by X. Optionally include the same account's display name (author_name) and profile image URL (author_image, under https://pbs.twimg.com/profile_images/ with no query or fragment). The app extension uses these fields for the sender in Communication Notifications",
     }),
     follower_username: PreviewHandle.optional().openapi({
-      description: "follow 専用。フォロー元の @ を除いたユーザー名。公開・非公開の両方が対象",
+      description:
+        "For follow only. Username of the follower without @, for both public and protected accounts",
     }),
     follower_name: PreviewDisplayName.optional().openapi({
       description:
-        "follow 専用。follower_username と同じアカウントの表示名。follower_username が必須",
+        "For follow only. Display name of the account identified by follower_username. Requires follower_username",
     }),
     follower_image: PreviewImage.optional().openapi({
       description:
-        "follow 専用。follower_username と同じアカウントのプロフィール画像の URL (https://pbs.twimg.com/profile_images/ で始まり、クエリとフラグメントなし)。follower_username が必須",
+        "For follow only. Profile image URL of the account identified by follower_username. Must start with https://pbs.twimg.com/profile_images/ and have no query or fragment. Requires follower_username",
     }),
     dm_preview: SealedDmPreview.optional().openapi({
-      description: "DM 専用の暗号文。アカウントルートとイベント ID に結び付け、端末で復号する",
+      description: "DM ciphertext bound to the account route and event ID. Decrypted on the device",
     }),
-    occurred_at: z.iso
-      .datetime()
-      .openapi({ description: "イベントが起きた時刻。UTC (末尾が Z) で送る" }),
+    occurred_at: z.iso.datetime().openapi({ description: "Event time in UTC with a trailing Z" }),
   })
   .openapi("RelayEvent");
 
-/** 資格情報を確かめた後、本文を確かめる前に数える (形の違う本文も数える)。 */
+/** Count after credential verification and before body validation to include malformed bodies. */
 const relayRateLimit = createMiddleware<RelayEnv>(async (c, next) => {
   await enforceRateLimit(c.env.RELAY_RATE_LIMITER, `relay:${c.get("relayCredential").accountId}`);
   await next();
@@ -110,14 +114,15 @@ const route = createRoute({
   operationId: "relayNotification",
   middleware: [requireRelayCredential, relayRateLimit] as const,
   security: [{ relay: [] }],
-  summary: "利用者の Worker からイベントを受け付け、中継の資格情報のアカウントの端末へ送る",
+  summary:
+    "Accept an event from the user's Worker and deliver it to devices on the account identified by the relay credential",
   request: {
     body: { required: true, content: { "application/json": { schema: EventSchema } } },
   },
   responses: {
     202: {
       description:
-        "受け付けた (端末に出た証明ではない)。`duplicate` は、同じイベントをもう受け付けていた (送り手のやり直し)",
+        "Event accepted. This does not confirm display on a device. `duplicate` indicates a retry of a previously accepted event",
       content: {
         "application/json": {
           schema: z
@@ -126,9 +131,9 @@ const route = createRoute({
         },
       },
     },
-    401: problemResponse("中継の資格情報がない、または使えない (やり直さない)"),
-    409: retryableProblemResponse("同じイベントを送っている途中"),
-    503: retryableProblemResponse("送れなかった"),
+    401: problemResponse("Missing or unusable relay credential. Do not retry"),
+    409: retryableProblemResponse("Delivery of this event is already in progress"),
+    503: retryableProblemResponse("Delivery failed"),
     ...commonProblems,
   },
 });
@@ -217,18 +222,20 @@ export function registerNotifications(
     let start: Awaited<ReturnType<typeof beginEvent>>;
     try {
       devices = await listDeliveryDevices(db, credential.accountId, c.env);
-      // 送り先がなければ、記録を書かずに受け付ける (D1 の書き込みを使わない)。
+      // Accept without recording if there are no destinations to avoid D1 writes.
       if (devices.length === 0) return respond("accepted");
       keys = await loadDeviceTokenKeys(c.env);
       event = {
         accountId: credential.accountId,
         eventKey: await eventKeyOf(keys, credential.accountId, body.event_id),
       };
-      // 済んだ重複と処理中のやり直しは、1 日の上限より先に答える (上限に届いた後も、やり直しの答えを変えない)。
+      // Handle completed and in-flight duplicates before checking the daily limit so retries
+      // receive consistent responses even after the limit is reached.
       const state = await findEventState(db, event, now);
       if (state === "done") return respond("duplicate");
       if (state === "in_progress") throw inProgress();
-      // 新しいイベントのときだけ、1 日の数を 1 行で数える。止まった処理中の記録は、最初に受け付けたときに数えている。
+      // Increment the daily counter only for new events. We already counted stalled events
+      // when we first accepted them.
       if (
         state === "new" &&
         !(await consumeDailyRelayQuota(
@@ -237,7 +244,7 @@ export function registerNotifications(
           now,
         ))
       ) {
-        // 次の UTC の 0 時 (数え直す時刻) まで待ってもらう。
+        // Ask the caller to wait until the next quota reset at midnight UTC.
         const retryAfter = Math.ceil(
           (utcDayStart(now).getTime() + 24 * 60 * 60 * 1000 - now.getTime()) / 1000,
         );
@@ -245,14 +252,14 @@ export function registerNotifications(
           "Retry-After": String(retryAfter),
         });
       }
-      // 受け付けの記録には、サーバーの時刻を渡す (送り手の時刻で、記録を早く消させない)。
+      // Use server time so the sender cannot cause early deletion of the acceptance record.
       start = await beginEvent(db, event, now);
     } catch (error) {
       if (error instanceof ProblemError) throw error;
       logFailure("relay_accept_failed");
       throw unavailable();
     }
-    // 読んだ後に、ほかの要求が先に受け付けた。
+    // Another request accepted the event after our read.
     if (start.kind === "done") return respond("duplicate");
     if (start.kind === "in_progress") throw inProgress();
     const lease = { ...event, leaseId: start.leaseId };
@@ -284,7 +291,8 @@ export function registerNotifications(
       };
       for (const device of devices) {
         const remaining = deadline - Date.now();
-        // 時間の上限を過ぎたら、残りの端末には送らない (リースが切れて、引き継いだ要求と 2 回送らないため)。
+        // Skip remaining devices at the deadline to avoid duplicate delivery by a request that
+        // takes over the expired lease.
         if (remaining <= 0) {
           count("skipped");
           continue;
@@ -299,7 +307,8 @@ export function registerNotifications(
             topic: device.topic,
           });
         } catch {
-          // 読めない暗号文 (鍵を消した、書き換えられた) は送らない。ほかの端末には送る。
+          // Skip unreadable ciphertext, such as after key removal or tampering, and continue with
+          // other devices.
           count("unreadable");
           continue;
         }
@@ -329,17 +338,20 @@ export function registerNotifications(
           });
       }
     } catch {
-      // 送る途中で失敗した (D1、鍵の設定など)。受け付けの記録を消し、送り手のやり直しを受け付ける。
-      // 途中まで送っていたら、やり直しで同じ通知が 2 回届きうる (配信は少なくとも 1 回。ADR-0001 §5)。
+      // On a delivery failure such as a D1 or key configuration error, delete the acceptance
+      // record to allow retries. Partial delivery can produce duplicate notifications on retry
+      // (at-least-once delivery, ADR-0001 §5).
       await releaseEvent(db, lease).catch(() => {});
       logFailure("relay_delivery_failed");
       throw unavailable();
     }
 
-    // 送った後に記録を済みにできなくても、送ったので 202 を返す (503 にすると、やり直しでもう 1 回送る)。
-    // 記録は処理中のまま残り、リースが切れた後のやり直しで、もう 1 回送りうる。
+    // Return 202 after delivery even if finalizing the record fails. A 503 would cause another
+    // send on retry. The record stays in progress, so a retry after lease expiry can still send
+    // again.
     try {
-      // 済みにできなかった (false) のは、時間がかかってリースが切れ、ほかの要求が引き継いだとき。その要求も送るので、2 回届く。
+      // A false result means the lease expired and another request took over. Both requests send,
+      // producing duplicate notifications.
       if (!(await completeEvent(db, lease))) logFailure("relay_lease_lost");
     } catch {
       logFailure("relay_complete_failed");
@@ -347,8 +359,8 @@ export function registerNotifications(
     const incomplete = (
       ["unreadable", "failed", "not_configured", "retry_later", "skipped"] as const
     ).some((outcome) => (outcomes[outcome] ?? 0) > 0);
-    // 送れなかった端末があれば、運営が気づけるよう error で出す (鍵の入れ替えの誤り、APNs の止まりなど)。
-    // APNs の一時障害は、送り手が端末ごとの遅延再送へ渡す (ADR-0011)。
+    // Log failed deliveries at error level to surface key rotation problems or APNs outages. The
+    // sender schedules delayed per-device retries for transient APNs failures (ADR-0011).
     (incomplete ? console.error : console.log)(
       JSON.stringify({ event: "relay_delivered", request_id: c.get("requestId"), outcomes }),
     );

@@ -43,8 +43,8 @@ async function setAccountState(owner: Owner, state: string) {
     .run();
 }
 
-describe("端末の登録", () => {
-  it("トークンを持っていることを確かめるまで、送り先にしない", async () => {
+describe("Device registration", () => {
+  it("withholds delivery until token ownership is verified", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const token = unique("token");
@@ -56,7 +56,7 @@ describe("端末の登録", () => {
     expect((await listActiveDevices(db, alice.accountId)).map((d) => d.id)).toEqual([device]);
   });
 
-  it("アカウントの有効な端末だけを、送り先として返す", async () => {
+  it("returns only the account's eligible devices as destinations", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -66,7 +66,7 @@ describe("端末の登録", () => {
     expect((await listActiveDevices(db, alice.accountId)).map((d) => d.id)).toEqual([aliceDevice]);
   });
 
-  it("同じトークンを登録し直しても、端末は 1 つのままで、確かめも残る", async () => {
+  it("retains one verified device on re-registration with the same token", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const token = unique("token");
@@ -76,7 +76,7 @@ describe("端末の登録", () => {
     expect(await listActiveDevices(db, alice.accountId)).toHaveLength(1);
   });
 
-  it("トークンが変わったら、同じ端末を書き換え、確かめ直すまで送らない", async () => {
+  it("updates the same device on token change and withholds delivery until verified again", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const first = await registerVerified(db, alice, unique("old-token"));
@@ -91,7 +91,7 @@ describe("端末の登録", () => {
     ]);
   });
 
-  it("同じトークンの確かめていない登録は何行あってもよく、どれにも送らない", async () => {
+  it("allows multiple unverified registrations for the same token and excludes them all from delivery", async () => {
     const db = testDb();
     const first = await newAccount(db);
     const second = await newAccount(db);
@@ -113,7 +113,7 @@ describe("端末の登録", () => {
     expect(await listActiveDevices(db, second.accountId)).toEqual([]);
   });
 
-  it("ほかのアカウントが同じトークンを登録しても、自分の行と止めた設定には触れない", async () => {
+  it("preserves a paused device and its row when another account registers the same token", async () => {
     const db = testDb();
     const owner = await newAccount(db);
     const attacker = await newAccount(db);
@@ -129,7 +129,7 @@ describe("端末の登録", () => {
     expect(row?.state).toBe("disabled_by_user");
   });
 
-  it("確かめた行があっても、トークンを確かめた側が引き継ぎ、前の持ち主には送らない", async () => {
+  it("transfers a verified token to the newly verified owner and stops delivery to the previous owner", async () => {
     const db = testDb();
     const before = await newAccount(db);
     const after = await newAccount(db);
@@ -142,7 +142,7 @@ describe("端末の登録", () => {
     expect(await listActiveDevices(db, before.accountId)).toEqual([]);
   });
 
-  it("先取りした登録は送り先にならず、くり返されても本物の端末の確かめを妨げない", async () => {
+  it("excludes preemptive registrations from delivery and allows the legitimate device to verify despite repeated attempts", async () => {
     const db = testDb();
     const owner = await newAccount(db);
     const attacker = await newAccount(db);
@@ -156,7 +156,7 @@ describe("端末の登録", () => {
     expect(await listActiveDevices(db, attacker.accountId)).toEqual([]);
   });
 
-  it("確かめられないとき (ほかのアカウント、今と違うトークン、取り消したインストール、有効でないアカウント) は、何も変えない", async () => {
+  it("leaves data unchanged on verification with a foreign account, stale token, revoked installation, or inactive account", async () => {
     const db = testDb();
     const holder = await newAccount(db);
     const token = unique("token");
@@ -164,7 +164,7 @@ describe("端末の登録", () => {
 
     const stranger = await newAccount(db);
     const strangerDevice = deviceIdOf(await registerToken(db, stranger, token));
-    // ほかのアカウントの端末には、確かめの記録も置けない。
+    // Another account's device cannot even receive a verification record.
     expect(await issueVerification(db, holder, strangerDevice)).toBeUndefined();
     const strangerCode = await issueVerification(db, stranger, strangerDevice);
     expect(
@@ -174,7 +174,7 @@ describe("端末の登録", () => {
         codeHash: strangerCode ?? testHash(),
       }),
     ).toBe(false);
-    // 確かめの記録を置いた後に、トークンが変わった。
+    // The token changed after the verification record was written.
     const changed = await issueVerification(db, stranger, strangerDevice);
     await registerToken(db, stranger, unique("other"));
     expect(
@@ -204,7 +204,7 @@ describe("端末の登録", () => {
     ]);
   });
 
-  it("確かめは、記録を置いたときのトークンの指紋、環境、topic が、今の端末と合うときだけ記録する", async () => {
+  it("verifies only when the recorded token fingerprint, environment, and topic still match the device", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const token = unique("token");
@@ -229,7 +229,7 @@ describe("端末の登録", () => {
     expect(await listActiveDevices(db, alice.accountId)).toEqual([]);
   });
 
-  it("違う code、期限を過ぎた code、使った code では確かめられない", async () => {
+  it("rejects incorrect, expired, and previously used codes", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const device = deviceIdOf(await registerToken(db, alice, unique("token")));
@@ -244,7 +244,7 @@ describe("端末の登録", () => {
     expect(await mark(testHash())).toBe(false);
     const expired = await issueVerification(db, alice, device, new Date(Date.now() - 1));
     expect(await mark(expired)).toBe(false);
-    // 期限を過ぎた code も、合った記録は消す。
+    // Delete a matching record even if the code has expired.
     const left = await env.DB.prepare(
       "SELECT count(*) AS count FROM device_verifications WHERE device_id = ?",
     )
@@ -258,7 +258,7 @@ describe("端末の登録", () => {
     expect(await mark(valid)).toBe(false);
   });
 
-  it("新しく置いた確かめの記録は、前の code を置き換える", async () => {
+  it("replaces the previous code when writing a new verification record", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const device = deviceIdOf(await registerToken(db, alice, unique("token")));
@@ -281,7 +281,7 @@ describe("端末の登録", () => {
     ).toBe(true);
   });
 
-  it("ほかのアカウントのインストール、取り消したインストール、止めたアカウントには登録しない", async () => {
+  it("rejects registration for a foreign installation, revoked installation, or disabled account", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -301,7 +301,7 @@ describe("端末の登録", () => {
     expect(await registerToken(db, disabled, unique("token"))).toEqual({ kind: "rejected" });
   });
 
-  it("同じトークンでも、sandbox と production は別のトークンとして扱う", async () => {
+  it("treats identical tokens in sandbox and production as separate tokens", async () => {
     const db = testDb();
     const sandbox = await newAccount(db);
     const production = await newAccount(db);
@@ -313,8 +313,8 @@ describe("端末の登録", () => {
   });
 });
 
-describe("端末の状態", () => {
-  it("止めたり戻したりできるのは、自分のアカウントの端末だけ", async () => {
+describe("Device status", () => {
+  it("allows pausing and resuming only devices belonging to the caller's account", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -334,7 +334,7 @@ describe("端末の状態", () => {
     expect(await listActiveDevices(db, alice.accountId)).toEqual([]);
   });
 
-  it("利用者が止めた端末は、トークンを登録し直しても止めたまま。利用者が戻すと送る", async () => {
+  it("preserves a user pause across token re-registration and resumes delivery when the user opts in", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const token = unique("token");
@@ -350,7 +350,7 @@ describe("端末の状態", () => {
     expect(await listActiveDevices(db, alice.accountId)).toHaveLength(1);
   });
 
-  it("APNs が無効と返した端末は止め、同じインストールがトークンを登録し直すと送る", async () => {
+  it("disables devices invalidated by APNs and resumes delivery when the same installation re-registers", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const token = unique("token");
@@ -372,7 +372,7 @@ describe("端末の状態", () => {
     expect(await listActiveDevices(db, alice.accountId)).toHaveLength(1);
   });
 
-  it("送った後にトークンが入れ替わっていたら、APNs の無効の応答で新しいトークンを止めない", async () => {
+  it("preserves a replacement token when APNs invalidates the token used for delivery", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const oldToken = unique("old-token");
@@ -395,8 +395,8 @@ describe("端末の状態", () => {
   });
 });
 
-describe("端末の確かめの記録", () => {
-  it("期限を過ぎた記録だけを消す", async () => {
+describe("Device verification records", () => {
+  it("deletes only expired records", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -416,7 +416,7 @@ describe("端末の確かめの記録", () => {
     expect(rows.results.map((row) => row.device_id)).toEqual([pending]);
   });
 
-  it("確かめの途中でも、インストールの取り消しとアカウントの削除で、記録と端末を消せる", async () => {
+  it("removes verification records and devices even during verification on installation revocation or account deletion", async () => {
     const db = testDb();
     const revoked = await newAccount(db);
     const deleted = await newAccount(db);
@@ -441,7 +441,7 @@ describe("端末の確かめの記録", () => {
     }
   });
 
-  it("記録は、送る先のトークンが今の端末のトークンで、まだ確かめていないときだけ置く", async () => {
+  it("records a verification attempt only for the current unverified device token", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const token = unique("token");
@@ -468,7 +468,7 @@ describe("端末の確かめの記録", () => {
   });
 });
 
-describe("使わなくなった端末の掃除", () => {
+describe("Stale device cleanup", () => {
   const before = new Date("2026-10-01T00:00:00.000Z");
   const old = before.getTime() - 1;
   const recent = before.getTime() + 1;
@@ -504,7 +504,7 @@ describe("使わなくなった端末の掃除", () => {
     }
   }
 
-  it("APNs が無効と返した端末と、確かめないまま書き換わっていない端末を、期限で消す。止めた端末と確かめた端末は残す", async () => {
+  it("expires devices invalidated by APNs and stale unverified devices while retaining paused and verified devices", async () => {
     const db = testDb();
     const invalidate = async (owner: Owner, deviceId: string, token: string) => {
       await verifyDevice(db, owner, deviceId);
@@ -544,7 +544,7 @@ describe("使わなくなった端末の掃除", () => {
       (await env.DB.prepare("SELECT id FROM devices WHERE id = ?").bind(id).first()) !== null;
     for (const id of removed) expect(await exists(id), id).toBe(false);
     for (const id of kept) expect(await exists(id), id).toBe(true);
-    // 確かめの途中の記録も、一緒に消える。
+    // Pending verification records are removed as well.
     const verifications = await env.DB.prepare(
       `SELECT count(*) AS count FROM device_verifications WHERE device_id IN (${removed.map(() => "?").join(",")})`,
     )
@@ -553,7 +553,7 @@ describe("使わなくなった端末の掃除", () => {
     expect(verifications?.count).toBe(0);
   });
 
-  it("確かめた後に無効と返された端末を消すと、指紋の一意の索引から外れ、ほかのアカウントが同じトークンを確かめられる", async () => {
+  it("releases the unique fingerprint on removal of an invalidated verified device so another account can verify the same token", async () => {
     const db = testDb();
     const before = await newAccount(db);
     const token = unique("token");
@@ -583,7 +583,7 @@ describe("使わなくなった端末の掃除", () => {
     expect((await listActiveDevices(db, after.accountId)).map((d) => d.id)).toEqual([afterDevice]);
   });
 
-  it("選んでから消すまでに、登録し直す・止める・確かめると、その端末は消さない", async () => {
+  it("preserves devices re-registered, paused, or verified between selection and deletion", async () => {
     const db = testDb();
     const changes: ((owner: Owner, deviceId: string, token: string) => Promise<void>)[] = [
       async (owner, _, token) => {
@@ -601,7 +601,7 @@ describe("使わなくなった端末の掃除", () => {
       const token = unique("token");
       const deviceId = deviceIdOf(await registerToken(db, owner, token));
       await setUpdatedAt(deviceId, old);
-      // 消す文のバッチの直前に、ほかの要求が端末を書き換える。
+      // A concurrent request updates the device just before the deletion batch.
       const racing = new Proxy(env.DB, {
         get(target, property, receiver) {
           if (property === "batch") {
@@ -614,7 +614,7 @@ describe("使わなくなった端末の掃除", () => {
           return typeof value === "function" ? value.bind(target) : value;
         },
       }) as D1Database;
-      // 選ぶ範囲を、この端末だけにする。
+      // Restrict selection to this device.
       const rowid = await env.DB.prepare("SELECT rowid FROM devices WHERE id = ?")
         .bind(deviceId)
         .first<{ rowid: number }>();
@@ -633,7 +633,7 @@ describe("使わなくなった端末の掃除", () => {
     }
   });
 
-  it("区切りの件数まで選び、次の区切りは、最後に見た rowid の続きから探す", async () => {
+  it("selects up to the batch limit and resumes after the last rowid", async () => {
     const db = testDb();
     const at = new Date("2001-01-01T00:00:00.000Z");
     const ids: string[] = [];

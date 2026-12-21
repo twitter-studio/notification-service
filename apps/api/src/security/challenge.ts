@@ -2,27 +2,28 @@ import { z } from "zod";
 import { deviceTokenKeyCheckValues, keyCheckValue } from "./device-token";
 import { decodeKey32, fromBase64Url, toBase64Url } from "./encoding";
 
-// 登録とセッションの作り直しで、端末の鍵に署名させるチャレンジ (ADR-0006)。
-// チャレンジはサーバーの秘密で署名した値で、出すときには DB に書かない。名前を名乗らない呼び出しで、D1 の書き込みを使わせないため。
-// 使ったチャレンジは、使ったときに DB に記録し、2 回目を拒む。
+// The device key signs these challenges during enrollment and session renewal (ADR-0006). Sign
+// each challenge with a server secret without writing to D1 so anonymous callers cannot consume
+// writes. Record the challenge on first use and reject reuse.
 
 const VERSION = "c1";
 export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 /**
- * サーバーどうしの時計のずれとして許す幅。これを越えて先の期限のチャレンジは、作った覚えがないものとして拒む。
- * 使ったチャレンジの記録は、期限からこの幅を待ってから消す (遅れた時計のサーバーが、まだ期限内として受けるため)。
+ * Allow for clock skew between servers. Reject challenges expiring too far in the future to have
+ * been issued. Keep used challenges for this interval past expiry because a slower server may
+ * still accept them.
  */
 export const CLOCK_SKEW_MS = 60 * 1000;
 
 export type ChallengePurpose =
   "enroll" | "session" | "relay_credential" | "device" | "delete_account";
 
-/** チャレンジが壊れている、期限切れ、用途が違う (401)。 */
+/** Malformed, expired, or wrong-purpose challenge (401). */
 export class InvalidChallengeError extends Error {
   override name = "InvalidChallengeError";
 }
 
-/** チャレンジの署名の鍵の設定の誤り (500)。 */
+/** Invalid challenge signing key configuration (500). */
 export class ChallengeKeyError extends Error {
   override name = "ChallengeKeyError";
 }
@@ -35,9 +36,9 @@ const PayloadSchema = z.object({
 });
 
 /**
- * チャレンジの署名の鍵 (秘密 `CHALLENGE_SIGNING_KEY`、32 バイトの Base64) を読む。
- * デバイストークンの鍵 (`DEVICE_TOKEN_KEY_CHECKS` に確かめの値のあるもの) と同じ鍵なら投げる。用途ごとに鍵を分け、
- * 1 つが漏れても、ほかの用途に使わせないため。
+ * Read the challenge signing key from `CHALLENGE_SIGNING_KEY` (32 bytes in Base64). Reject keys
+ * matching any device token key in `DEVICE_TOKEN_KEY_CHECKS` to limit the impact of a compromise
+ * to one purpose.
  */
 export async function loadChallengeKey(
   encoded: string | undefined,
@@ -54,12 +55,12 @@ export async function loadChallengeKey(
   ]);
 }
 
-/** 環境の秘密 (`CHALLENGE_SIGNING_KEY`) から、チャレンジの署名の鍵を読む。 */
+/** Read the challenge signing key from the `CHALLENGE_SIGNING_KEY` environment secret. */
 export function challengeKeyFromEnv(env: Env): Promise<CryptoKey> {
   return loadChallengeKey(env.CHALLENGE_SIGNING_KEY, env.DEVICE_TOKEN_KEY_CHECKS);
 }
 
-/** 用途ごとのチャレンジを作る。形は `c1.<内容>.<HMAC>`。 */
+/** Issue a purpose-specific challenge in the form `c1.<payload>.<HMAC>`. */
 export async function issueChallenge(
   key: CryptoKey,
   purpose: ChallengePurpose,
@@ -79,7 +80,10 @@ export async function issueChallenge(
   return { challenge: `${signed}.${toBase64Url(mac)}`, expiresAt };
 }
 
-/** チャレンジを確かめ、使ったものとして記録するための nonce と期限を返す。壊れている、期限切れ、用途が違えば投げる。 */
+/**
+ * Verify the challenge and return the nonce and expiry to record its use. Throw on malformed,
+ * expired, or wrong-purpose challenges.
+ */
 export async function verifyChallenge(
   key: CryptoKey,
   challenge: string,
@@ -100,7 +104,8 @@ export async function verifyChallenge(
   const payloadBytes = fromBase64Url(payloadText);
   if (mac === undefined || payloadBytes === undefined)
     throw new InvalidChallengeError("invalid challenge");
-  // HMAC は crypto.subtle.verify で比べる (かかる時間で、正しい値を探られないため)。
+  // Use crypto.subtle.verify for HMAC comparison to avoid leaking the expected value through
+  // timing.
   const valid = await crypto.subtle.verify(
     "HMAC",
     key,

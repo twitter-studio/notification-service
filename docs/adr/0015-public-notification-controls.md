@@ -1,28 +1,28 @@
-# ADR-0015 公開版の通知登録と配送を別々に停止する
+# ADR-0015: Pause public notification enrollment and delivery independently
 
-2026-11-05。[RELEASE-001](https://github.com/twitter-studio/notification-docs/issues/3) の公開候補。実環境で有効にするにはオーナーの承認が必要。
+2026-11-05. Release candidate for [RELEASE-001](https://github.com/twitter-studio/notification-docs/issues/3). Enabling this in a live environment requires owner approval.
 
-## 背景
+## Context
 
-App Attestの `required` は共有招待コードなしで登録できる。公開開始前や障害時にこの入口を閉じる必要がある。App Attestのモードを変えると登録だけでなく認証条件も変わる。配送だけを止める場合も、利用者が通知をオフにしたり登録を削除したりできる必要がある。
+App Attest's `required` mode permits enrollment without a shared invitation code. We need to close enrollment before public launch or during incidents. Changing the App Attest mode would also change authentication requirements. During a delivery-only pause, users must still be able to turn notifications off or delete their registrations.
 
-## 決定
+## Decision
 
-`APP_ATTEST_POLICY` の `mode=required` と `environment=production` の組み合わせに限り、登録と配送にそれぞれ明示の `true` を要求する。
+Only when `APP_ATTEST_POLICY` combines `mode=required` and `environment=production`, require an explicit `true` separately for enrollment and delivery.
 
-| 変数                        | 対象                                             | `true` 以外                                                                            |
-| --------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `PUBLIC_ENROLLMENT_ENABLED` | `POST /v1/enrollments`                           | 403。停止中は発行済みのチャレンジを使った要求も拒否する。                              |
-| `PUBLIC_DELIVERY_ENABLED`   | 中継、テスト通知、端末の登録・更新、再送consumer | HTTPは503と `Retry-After`。停止中にconsumerが受け取ったジョブは破棄を記録してackする。 |
+| Variable                    | Scope                                                                      | Any value except `true`                                                                                          |
+| --------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_ENROLLMENT_ENABLED` | `POST /v1/enrollments`                                                     | Return 403. Reject even requests using previously issued challenges during the pause.                            |
+| `PUBLIC_DELIVERY_ENABLED`   | Relay, test notifications, device registration and updates, retry consumer | Return HTTP 503 with `Retry-After`. For jobs received during the pause, record the discard and acknowledge them. |
 
-既存のセッション更新、設定確認、配信オフ、資格情報の取り消し、削除には適用しない。招待制と開発環境は既存の挙動を維持する。スイッチはWorkerの配置単位で反映し、以前の版ですでに始まった処理やAPNs受理済みの通知には効かない。
+Leave existing session renewal, settings retrieval, delivery opt-out, credential revocation and deletion available. Preserve invitation and development behavior. Switches apply per Worker deployment. They cannot affect work already started on a previous version or notifications already accepted by APNs.
 
-## 採らなかった案
+## Alternatives considered
 
-- 招待secretやApp Attestのポリシーを変更する。登録の停止に認証方式の変更が伴い、確認する範囲が広がる。
-- Queueだけをpauseする。HTTP要求からの直接APNs送信が残る。
-- 受信を停止しても再送を待機させ続ける。障害前のジョブが再開後に届く。再開時は両側のQueueと資格情報の状態を確認する。
+- **Change the invitation secret or App Attest policy.** Pausing enrollment would also change authentication and broaden the scope of verification.
+- **Pause only the queue.** Direct APNs sends from HTTP requests would continue.
+- **Retain pending retries while intake is stopped.** Pre-incident jobs could arrive after resumption. Check both sides' queues and credentials when resuming.
 
-## 公開用の配置
+## Public deployment
 
-公開用Worker、D1とQueue、App Attestの設定と許可build番号を、検証環境から分離する。公開用の保護Environmentと配置手順の準備後、対象SHAと設定を承認して操作する。初期状態は両方 `false`。運営側・利用者側の停止と再開の確認は、[公開準備](https://github.com/twitter-studio/notification-docs/blob/main/docs/operations/2026-11-05-release-decision.md)に記録する。
+Isolate the public Worker, D1, queue, App Attest configuration and allowed build numbers from the test environment. Prepare a protected public Environment and deployment procedure, then obtain approval for the target SHA and configuration before proceeding. Start with both switches `false`. Record pause and resume checks for the operator and user sides in the [release preparation record](https://github.com/twitter-studio/notification-docs/blob/main/docs/operations/2026-11-05-release-decision.md).

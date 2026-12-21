@@ -28,7 +28,7 @@ import {
 } from "../src/maintenance";
 import { CLOCK_SKEW_MS } from "../src/security/challenge";
 
-/** wrangler.jsonc の triggers.crons と同じ式。 */
+/** Match triggers.crons in wrangler.jsonc. */
 const CLEANUP_CRON = "17,27,37,47 18 * * *";
 
 import { testHash } from "./db/helpers";
@@ -51,7 +51,7 @@ async function runCleanup(scheduledTime: number) {
   await waitOnExecutionContext(ctx);
 }
 
-it("定期の掃除は、残す期間より古い受け付けの記録だけを消し、ちょうど期限のものは残す", async () => {
+it("deletes only acceptance records older than the retention period and keeps records exactly at the cutoff", async () => {
   const db = createDb(env.DB);
   const account = await newAccount();
   const scheduledTime = Date.parse("2026-11-10T18:17:00.000Z");
@@ -72,7 +72,7 @@ it("定期の掃除は、残す期間より古い受け付けの記録だけを�
   expect((await beginEvent(db, boundary)).kind).toBe("done");
 });
 
-it("消す記録が多くても、件数を区切ってくり返し、全部消す", async () => {
+it("deletes large sets of records across successive batches", async () => {
   const account = await newAccount();
   const scheduledTime = Date.parse("2026-12-10T18:17:00.000Z");
   const old = scheduledTime - ACCEPTED_EVENT_RETENTION_MS - 1;
@@ -93,9 +93,9 @@ it("消す記録が多くても、件数を区切ってくり返し、全部消�
   expect(row?.count).toBe(0);
 });
 
-it("くり返しの上限まで消したら、消し残しがありうることを返し、残りは次の掃除で消す", async () => {
+it("signals possible remaining records at the batch limit and finishes on the next cleanup", async () => {
   const account = await newAccount();
-  // ほかのテストの記録 (2026 年の時刻) を数えないよう、古い時刻で試す。
+  // Use older timestamps to exclude records from other tests dated 2026.
   const scheduledTime = Date.parse("2001-01-01T00:00:00.000Z");
   const old = scheduledTime - ACCEPTED_EVENT_RETENTION_MS - 1;
   await env.DB.batch(
@@ -117,7 +117,7 @@ it("くり返しの上限まで消したら、消し残しがありうること�
   });
 });
 
-it("使ったチャレンジの記録は、期限から時計のずれの幅を過ぎてから消す", async () => {
+it("retains used challenges until the clock skew allowance has elapsed after expiry", async () => {
   const scheduledTime = Date.parse("2001-06-01T00:00:00.000Z");
   const nonces = { recent: `nonce-${crypto.randomUUID()}`, old: `nonce-${crypto.randomUUID()}` };
   await env.DB.batch([
@@ -139,11 +139,12 @@ it("使ったチャレンジの記録は、期限から時計のずれの幅を�
   expect(remaining.results.map((row) => row.nonce)).toEqual([nonces.recent]);
 });
 
-it("チャレンジかセッションのどちらかの表が区切りの件数に届いたら、消し残しがありうることを返す", async () => {
+it("flags possible remaining records if either the challenge or session table fills the batch", async () => {
   const db = createDb(env.DB);
-  // ほかのテストの記録を数えないよう、さらに古い時刻で試す。
+  // Use even earlier timestamps to exclude other tests' records.
   const past = new Date("1980-01-01T00:00:00.000Z");
-  // セッションを作るときに、同じインストールの期限切れのセッションは消えるので、アカウントを分ける。
+  // Use separate accounts because creating a session removes expired sessions for the same
+  // installation.
   for (const account of [await newAccount(), await newAccount()]) {
     await createSession(
       db,
@@ -161,21 +162,23 @@ it("チャレンジかセッションのどちらかの表が区切りの件数�
     .run();
   const scheduledTime = Date.parse("1990-01-01T00:00:00.000Z");
 
-  // チャレンジ 3 件、セッション 2 件。1 回目は両方とも 2 件ずつ消して、上限に届く。
+  // Start with three challenges and two sessions. The first run deletes two of each and reaches
+  // the limit.
   expect(await cleanupExpiredAuthRecords(env, scheduledTime, { batch: 2, maxBatches: 1 })).toEqual({
     deleted: 4,
     capped: true,
   });
-  // 2 回目は、チャレンジの残りの 1 件だけ。
+  // Only one challenge remains for the second run.
   expect(await cleanupExpiredAuthRecords(env, scheduledTime, { batch: 2, maxBatches: 1 })).toEqual({
     deleted: 1,
     capped: false,
   });
 });
 
-it("取り消してから期間を過ぎた中継の資格情報も消し、区切りの件数に届いたら、消し残しがありうることを返す", async () => {
+it("removes revoked relay credentials past retention and signals possible remaining rows at the batch limit", async () => {
   const account = await newAccount();
-  // テストのファイルごとに D1 は分かれる。このファイルのほかのテストの記録と混ざらない、古い時刻で試す。
+  // D1 is isolated per test file. Pick timestamps earlier than records from other tests in this
+  // file.
   const scheduledTime = Date.parse("1965-01-01T00:00:00.000Z");
   const revokedAt = scheduledTime - REVOKED_RELAY_CREDENTIAL_RETENTION_MS - 1;
   const recentRevokedAt = scheduledTime - REVOKED_RELAY_CREDENTIAL_RETENTION_MS + 1;
@@ -211,7 +214,7 @@ it("取り消してから期間を過ぎた中継の資格情報も消し、区�
   expect(remaining.results.map((row) => row.secret_hash)).toEqual([hashes[3]]);
 });
 
-it("APNs が無効と返してから期間を過ぎた端末を、定期の掃除で消す", async () => {
+it("removes devices after the retention period following APNs invalidation", async () => {
   const account = await newAccount();
   const scheduledTime = Date.parse("2026-11-10T18:17:00.000Z");
   const db = createDb(env.DB);
@@ -240,7 +243,7 @@ it("APNs が無効と返してから期間を過ぎた端末を、定期の掃�
   ).toBeNull();
 });
 
-it("掃除が失敗しても、エラーの文 (D1 の文など) は投げ直さない", async () => {
+it("avoids rethrowing error messages such as D1 details on cleanup failure", async () => {
   const ctx = createExecutionContext();
   const broken = {
     ...env,
@@ -263,7 +266,7 @@ it("掃除が失敗しても、エラーの文 (D1 の文など) は投げ直さ
   await expect(waitOnExecutionContext(ctx)).rejects.toThrow(/^cleanup_failed$/);
 });
 
-it("定期の掃除で、使われなくなったアカウントを消し、最近使ったアカウントは残す", async () => {
+it("removes abandoned accounts during scheduled cleanup and keeps recently used accounts", async () => {
   const scheduledTime = Date.now();
   const abandoned = await newAccount();
   const active = await newAccount();
@@ -285,7 +288,7 @@ it("定期の掃除で、使われなくなったアカウントを消し、最�
   });
 });
 
-it("Cron の発火した分ごとに、決まった掃除だけを動かす。知らない式と分は失敗にする", async () => {
+it("runs only the cleanup for the scheduled minute and rejects unknown cron expressions and minutes", async () => {
   const logs = vi.spyOn(console, "log").mockImplementation(() => {});
   for (const [minute, name] of [
     [17, "accepted_events"],
@@ -327,7 +330,7 @@ it("Cron の発火した分ごとに、決まった掃除だけを動かす。�
   errors.mockRestore();
 });
 
-it("使われなくなったアカウントの掃除は、1 つのアカウントで失敗しても、次のアカウントへ進み、上限まで消したら知らせる", async () => {
+it("continues abandoned account cleanup past individual failures and reports reaching the deletion limit", async () => {
   const scheduledTime = Date.now();
   const accounts = [await newAccount(), await newAccount(), await newAccount()];
   for (const account of accounts) {

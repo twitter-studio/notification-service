@@ -57,7 +57,7 @@ function remote(change = () => {}) {
     },
   };
 }
-test("mainの同じSHAのCI成功・本人reviewer・main限定Environmentを確認する", async () => {
+test("checks successful CI for the same main SHA, the designated reviewer, and an environment restricted to main", async () => {
   const r = remote();
   const result = await checkDeploymentGate(environment(), r);
   assert.equal(result.environment, "sandbox");
@@ -77,71 +77,71 @@ for (const [key, value] of Object.entries({
   SCHEMA_CONFIRMED: "false",
   DEPLOY_OPERATION: "migrate",
 }))
-  test(`${key}の条件違いでは通信前に拒否する`, async () => {
+  test(`rejects a mismatched ${key} before making any requests`, async () => {
     const r = remote();
     await assert.rejects(checkDeploymentGate(environment({ [key]: value }), r), DeploymentFailure);
     assert.equal(r.count(), 0);
   });
 for (const [name, change] of [
   [
-    "reviewerなし",
+    "no reviewer",
     (r) => {
       r[0].protection_rules = [];
     },
   ],
   [
-    "別reviewer",
+    "the wrong reviewer",
     (r) => {
       r[0].protection_rules[0].reviewers[0].reviewer.login = "other";
     },
   ],
   [
-    "全branch許可",
+    "all branches allowed",
     (r) => {
       r[0].deployment_branch_policy = null;
     },
   ],
   [
-    "ワイルドカード",
+    "a wildcard",
     (r) => {
       r[1].branch_policies[0].name = "*";
     },
   ],
   [
-    "追加branch",
+    "an extra branch",
     (r) => {
       r[1].total_count = 2;
     },
   ],
   [
-    "mainと同名tag",
+    "a tag named main",
     (r) => {
       r[1].branch_policies[0].type = "tag";
     },
   ],
   [
-    "別SHA",
+    "the wrong SHA",
     (r) => {
       r[2].workflow_runs[0].head_sha = "b".repeat(40);
     },
   ],
   [
-    "CI失敗",
+    "failed CI",
     (r) => {
       r[2].workflow_runs[0].conclusion = "failure";
     },
   ],
   [
-    "PRのCI",
+    "CI from a pull request",
     (r) => {
       r[2].workflow_runs[0].event = "pull_request";
     },
   ],
 ])
-  test(`${name}では配置を許可しない`, async () => {
+  test(`blocks deployment with ${name}`, async () => {
     await assert.rejects(checkDeploymentGate(environment(), remote(change)), DeploymentFailure);
   });
-test("GitHub API失敗で保護ありと扱わない", async () => {
+test("treats a failed GitHub API call as missing protection", async () => {
   await assert.rejects(
     checkDeploymentGate(environment(), {
       fetchImpl: async () => new Response(null, { status: 403 }),
@@ -149,7 +149,7 @@ test("GitHub API失敗で保護ありと扱わない", async () => {
     DeploymentFailure,
   );
 });
-test("migrationは別Environmentとbackup確認を要求する", () => {
+test("requires a separate environment and backup confirmation for migrations", () => {
   const env = environment({ DEPLOY_OPERATION: "migrate", DEPLOY_CONFIRMATION: `migrate:${sha}` });
   assert.throws(() => deploymentRequest(env, true), DeploymentFailure);
   assert.equal(
@@ -159,7 +159,7 @@ test("migrationは別Environmentとbackup確認を要求する", () => {
 });
 
 for (const type of ["User", "Team"])
-  test(`追加${type}の承認だけで通過できるEnvironmentを拒否する`, async () => {
+  test(`rejects environments where an additional ${type} can approve alone`, async () => {
     await assert.rejects(
       checkDeploymentGate(
         environment(),
@@ -171,19 +171,19 @@ for (const type of ["User", "Team"])
     );
   });
 
-test("実操作では当該runの本人承認履歴も要求する", async () => {
+test("requires the designated reviewer's approval for this run before applying changes", async () => {
   const r = remote();
   await assert.rejects(
     checkDeploymentGate(environment(), { ...r, requireApproval: true }),
     DeploymentFailure,
   );
 });
-test("承認履歴のないbypassや再runを許可しない", async () => {
+test("rejects bypasses and reruns without approval records", async () => {
   const env = environment({ GITHUB_RUN_ATTEMPT: "2" });
   await assert.rejects(checkDeploymentGate(env, remote()), DeploymentFailure);
 });
 
-test("本人が当該Environmentを承認した履歴を受ける", async () => {
+test("accepts the designated reviewer's approval of this environment", async () => {
   const r = remote((values) =>
     values.push([
       { state: "approved", user: { login: "owner" }, environments: [{ name: "sandbox" }] },
@@ -197,7 +197,7 @@ for (const entry of [
   { state: "approved", user: { login: "owner" }, environments: [{ name: "other" }] },
   { state: "rejected", user: { login: "owner" }, environments: [{ name: "sandbox" }] },
 ])
-  test(`別本人・別Environment・拒否の承認履歴を使わない ${JSON.stringify(entry)}`, async () => {
+  test(`rejects a different reviewer, a different environment, or a rejection in ${JSON.stringify(entry)}`, async () => {
     const r = remote((values) => values.push([entry]));
     await assert.rejects(
       checkDeploymentGate(environment(), { ...r, requireApproval: true }),
@@ -205,7 +205,7 @@ for (const entry of [
     );
   });
 
-test("公開productionのEnvironmentは管理者bypassを明示的に禁止する", async () => {
+test("requires an explicit ban on administrator bypass for public production environments", async () => {
   for (const bypass of [undefined, true, false]) {
     const r = remote((responses) => {
       responses[0].name = "production";
@@ -220,7 +220,7 @@ test("公開productionのEnvironmentは管理者bypassを明示的に禁止す�
   }
 });
 
-test("公開の有効化と緊急停止には対象SHAと操作名を含む確認が必要", () => {
+test("requires confirmation including the target SHA and operation when opening production or stopping it in an emergency", () => {
   const enabled = { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true" };
   for (const mode of ["open", "stop"]) {
     const env = environment({

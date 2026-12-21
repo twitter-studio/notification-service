@@ -20,13 +20,13 @@ function request(): ApnsRequest {
   };
 }
 
-describe("APNs の直接送信", () => {
-  it("本物の Workers fetch で APNs の応答を受け取れる", async () => {
+describe("Direct APNs delivery", () => {
+  it("receives APNs responses through the real Workers fetch implementation", async () => {
     const config = await signingConfiguration();
     expect(await new ApnsClient(config.json).deliver(request())).toEqual({ kind: "sent" });
   });
 
-  it("P-256 の実署名を検証できる ES256 JWT と固定 endpoint の要求を送る", async () => {
+  it("sends a verifiable ES256 JWT signed with P-256 to a fixed endpoint", async () => {
     const config = await signingConfiguration();
     const received: { url: string; init: RequestInit | undefined }[] = [];
     const now = Date.now();
@@ -69,7 +69,7 @@ describe("APNs の直接送信", () => {
     ).toBe(true);
   });
 
-  it("並行要求と50分未満の再送は同じ JWT を使い、50分後に更新する", async () => {
+  it("shares a JWT across concurrent requests and retries under 50 minutes and refreshes it after 50 minutes", async () => {
     const config = await signingConfiguration();
     let now = Date.now();
     const tokens: (string | null)[] = [];
@@ -100,7 +100,7 @@ describe("APNs の直接送信", () => {
     [429, "TooManyRequests", "retry"],
     [500, "InternalServerError", "retry"],
     [503, "Shutdown", "retry"],
-  ])("status %i / %s を %s とし、その場で再送しない", async (status, reason, kind) => {
+  ])("classifies status %i / %s as %s without an immediate retry", async (status, reason, kind) => {
     const config = await signingConfiguration();
     const send = vi.fn<typeof fetch>(
       async () => new Response(JSON.stringify({ reason, timestamp: Date.now() }), { status }),
@@ -111,7 +111,7 @@ describe("APNs の直接送信", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it("sandbox 専用の鍵を production や違う topic へ送らない", async () => {
+  it("never uses a sandbox-only key in production or for another topic", async () => {
     const config = await signingConfiguration();
     const send = vi.fn<typeof fetch>();
     const client = new ApnsClient(config.json, { send });
@@ -124,7 +124,7 @@ describe("APNs の直接送信", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("background push の priority は5にする", async () => {
+  it("sets background push priority to 5", async () => {
     const config = await signingConfiguration();
     const send = vi.fn<typeof fetch>(async (_url, init) => {
       expect(new Headers(init?.headers).get("apns-priority")).toBe("5");
@@ -135,7 +135,7 @@ describe("APNs の直接送信", () => {
     expect((await new ApnsClient(config.json, { send }).deliver(input)).kind).toBe("sent");
   });
 
-  it("中止済みの要求を送らず、秘密を含む fetch の例外を外へ出さない", async () => {
+  it("skips aborted requests and suppresses fetch exceptions containing secrets", async () => {
     const config = await signingConfiguration();
     const send = vi.fn<typeof fetch>(async () => {
       throw new Error("private-url-and-token");
@@ -148,7 +148,7 @@ describe("APNs の直接送信", () => {
     expect(await client.deliver(request())).toEqual({ kind: "retry", delaySeconds: 60 });
   });
 
-  it("壊れた設定のエラーに入力を含めず、壊れた署名鍵で送らない", async () => {
+  it("omits inputs from configuration errors and skips sending with invalid signing keys", async () => {
     expect(await new ApnsClient("private-input").deliver(request())).toEqual({ kind: "failed" });
     const config = await signingConfiguration();
     const send = vi.fn<typeof fetch>();
@@ -165,7 +165,7 @@ describe("APNs の直接送信", () => {
     ).toEqual({ kind: "failed" });
   });
 
-  it("大きすぎる APNs の本文で端末を無効にせず、reader を閉じる", async () => {
+  it("closes the reader without invalidating the device for an oversized APNs response body", async () => {
     const config = await signingConfiguration();
     const cancel = vi.fn();
     const send = vi.fn<typeof fetch>(

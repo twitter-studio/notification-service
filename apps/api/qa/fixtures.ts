@@ -94,7 +94,7 @@ export function gateway(env: LabEnv) {
 }
 
 export async function startCampaign(env: LabEnv) {
-  // 本物の鍵の設定を誤って渡しても、QA用topicとラベルが違えば試験を始めない。
+  // Require the QA topic and label to prevent accidental tests with live key settings.
   const keys = z
     .array(
       z.object({

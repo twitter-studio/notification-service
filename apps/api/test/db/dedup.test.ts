@@ -14,14 +14,14 @@ import {
 import { describe, expect, it } from "vitest";
 import { newAccount, testDb } from "./helpers";
 
-/** 受け付けたときのリースの ID。受け付けなかったらテストを失敗にする。 */
+/** Return the lease ID assigned at acceptance. Fail the test if the event was rejected. */
 function leaseOf(start: EventStart): string {
   if (start.kind !== "accepted") throw new Error(`expected accepted, got ${start.kind}`);
   return start.leaseId;
 }
 
-describe("イベントの重複の除去", () => {
-  it("同じアカウントの同じイベントは 1 回だけ受け付け、送り終えたら済んだ重複、送る途中なら処理中と答える", async () => {
+describe("Event deduplication", () => {
+  it("accepts each event once per account and distinguishes completed duplicates from deliveries in progress", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const event = { accountId: alice.accountId, eventKey: "e1" };
@@ -32,7 +32,7 @@ describe("イベントの重複の除去", () => {
     expect(await beginEvent(db, event)).toEqual({ kind: "done" });
   });
 
-  it("同時に 20 回届いても、受け付けるのは 1 回だけ", async () => {
+  it("accepts only one of 20 concurrent submissions", async () => {
     const db = testDb();
     const alice = await newAccount(db);
 
@@ -45,7 +45,7 @@ describe("イベントの重複の除去", () => {
     expect(results.filter((result) => result.kind === "accepted")).toHaveLength(1);
   });
 
-  it("イベントが同じでも、アカウントが違えば別のイベント", async () => {
+  it("treats identical events on different accounts independently", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -58,7 +58,7 @@ describe("イベントの重複の除去", () => {
     );
   });
 
-  it("送れなかったイベントは、記録を消すと、やり直しを受け付ける", async () => {
+  it("accepts a retry after removing the record of a failed delivery", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const event = { accountId: alice.accountId, eventKey: "e1" };
@@ -69,7 +69,7 @@ describe("イベントの重複の除去", () => {
     expect((await beginEvent(db, event)).kind).toBe("accepted");
   });
 
-  it("処理中のまま止まった記録は、期間を過ぎたやり直しで引き継ぐ。済んだ記録は引き継がない", async () => {
+  it("takes over stalled processing records after lease expiry and leaves completed records untouched", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const stuck = { accountId: alice.accountId, eventKey: "stuck" };
@@ -83,12 +83,12 @@ describe("イベントの重複の除去", () => {
     const afterLease = new Date(start.getTime() + EVENT_PROCESSING_LEASE_MS + 1);
     expect((await beginEvent(db, stuck, withinLease)).kind).toBe("in_progress");
     expect((await beginEvent(db, stuck, afterLease)).kind).toBe("accepted");
-    // 引き継いだら、また期間のあいだは処理中。
+    // A takeover starts a new processing lease.
     expect((await beginEvent(db, stuck, afterLease)).kind).toBe("in_progress");
     expect((await beginEvent(db, finished, afterLease)).kind).toBe("done");
   });
 
-  it("引き継がれた後の前の要求は、記録を消すことも、済みにすることもできない", async () => {
+  it("prevents a previous request from deleting or completing a record after takeover", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const event = { accountId: alice.accountId, eventKey: "taken-over" };
@@ -102,13 +102,14 @@ describe("イベントの重複の除去", () => {
     expect(await completeEvent(db, { ...event, leaseId: first })).toBe(false);
     expect((await beginEvent(db, event, start)).kind).toBe("in_progress");
 
-    // 引き継いだ要求が済みにしたら、前の要求は消せない (消すと、もう 1 回送ってしまう)。
+    // After the new request completes the record, deletion by the original request could cause
+    // another delivery.
     expect(await completeEvent(db, { ...event, leaseId: second })).toBe(true);
     expect(await releaseEvent(db, { ...event, leaseId: second })).toBe(false);
     expect((await beginEvent(db, event)).kind).toBe("done");
   });
 
-  it("状態は processing と done だけ", async () => {
+  it("allows only processing and done states", async () => {
     const db = testDb();
     const alice = await newAccount(db);
 
@@ -121,7 +122,7 @@ describe("イベントの重複の除去", () => {
     ).rejects.toThrow(/CHECK/);
   });
 
-  it("記録の状態は、ないなら new、止まった処理中なら stale、済みなら done、処理中なら in_progress", async () => {
+  it("reports missing records as new, stalled ones as stale, completed ones as done, and active ones as in_progress", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const event = { accountId: alice.accountId, eventKey: "state" };
@@ -137,7 +138,7 @@ describe("イベントの重複の除去", () => {
     expect(await findEventState(db, event, start)).toBe("done");
   });
 
-  it("1 日の数は、UTC の 0 時から上限まで数え、日が変わったら数え直す。アカウントごとに分ける", async () => {
+  it("counts each account up to its daily limit and resets at midnight UTC", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -151,7 +152,7 @@ describe("イベントの重複の除去", () => {
     }
     expect(results).toEqual([true, true, true, false]);
     expect(await consume(bob.accountId, lateNight)).toBe(true);
-    // 日が変わったら (UTC の 0 時)、数え始めから 1 日たっていなくても数え直す。
+    // Reset at midnight UTC even if fewer than 24 hours have passed since counting began.
     expect(await consume(alice.accountId, new Date("2026-11-05T00:00:00.000Z"))).toBe(true);
     expect(utcDayStart(new Date("2026-11-05T12:34:56.789Z"))).toEqual(
       new Date("2026-11-05T00:00:00.000Z"),
@@ -159,7 +160,7 @@ describe("イベントの重複の除去", () => {
     expect(await consumeDailyRelayQuota(db, { accountId: bob.accountId, limit: 0 })).toBe(false);
   });
 
-  it("同時に数えても、上限を越えない", async () => {
+  it("respects the limit under concurrent updates", async () => {
     const db = testDb();
     const alice = await newAccount(db);
 
@@ -172,12 +173,13 @@ describe("イベントの重複の除去", () => {
     expect(results.filter(Boolean)).toHaveLength(3);
   });
 
-  it("掃除は、古い行を受け付けた順に探し、ほかのアカウントの新しい行を読み直さない", async () => {
+  it("finds old rows in acceptance order without rescanning newer rows on other accounts", async () => {
     const before = new Date("2026-11-01T00:00:00.000Z");
     const [first, second] = [await newAccount(testDb()), await newAccount(testDb())].sort((a, b) =>
       a.accountId.localeCompare(b.accountId),
     );
-    // 索引の順 (アカウントの順) では先に来るアカウントに新しい行を、後のアカウントに古い行を、古い行から先に置く。
+    // Insert old rows first for the account sorted later in the index and new rows for the account
+    // sorted first.
     const insert = (accountId: string, prefix: string, at: number, count: number) =>
       env.DB.prepare(`
         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?4)
@@ -214,11 +216,11 @@ describe("イベントの重複の除去", () => {
 
     expect(await deleteAcceptedEventsBefore(createDb(counting), before, 100)).toBe(100);
 
-    // 古い行 100 件を探すのに、新しい 2,000 行は読まない。
+    // Finding 100 old rows should skip the 2,000 newer rows.
     expect(rowsRead).toBeLessThan(500);
   });
 
-  it("古い記録だけを消す", async () => {
+  it("deletes only old records", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const old = { accountId: alice.accountId, eventKey: "old" };

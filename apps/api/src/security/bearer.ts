@@ -1,10 +1,14 @@
 import type { BearerTokenHash } from "@notification-service/db";
 import { toBase64Url } from "./encoding";
 
-// セッションと中継の資格情報 (高エントロピーの bearer)。DB にはハッシュだけを置き、平文は作ったときに 1 回だけ返す (ADR-0006)。
-// 32 バイトの乱数なので、鍵のない SHA-256 で十分 (総当たりで探せない)。秘密の走査で見つけやすいよう、頭に用途の印を付ける。
+// Session and relay credentials are high-entropy bearer tokens. Store only their hashes and return
+// plaintext once at issuance (ADR-0006). With 32 random bytes, unkeyed SHA-256 suffices to resist
+// guessing. Prefix each token by purpose to help secret scanning.
 
-/** session と relay は bearer、verification は端末のトークンを持っていることの確かめの code (push で送る)。 */
+/**
+ * Session and relay tokens are bearer credentials. Verification codes travel by push to prove
+ * ownership of the device token.
+ */
 export type BearerKind = "session" | "relay" | "verification";
 
 const PREFIX: Record<BearerKind, string> = { session: "tss_", relay: "tsr_", verification: "tsv_" };
@@ -13,14 +17,14 @@ export function newBearerToken(kind: BearerKind): string {
   return `${PREFIX[kind]}${toBase64Url(crypto.getRandomValues(new Uint8Array(32)))}`;
 }
 
-/** トークンのハッシュ (SHA-256 の Base64URL、43 文字)。DB に置くのは、これだけ。 */
+/** Token hash (SHA-256, 43 Base64URL characters). Store only this value. */
 export async function hashBearerToken(token: string): Promise<BearerTokenHash> {
   return toBase64Url(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))),
   ) as BearerTokenHash;
 }
 
-/** 2 つの文字列が同じか、かかる時間で中身を探られない形で比べる (ハッシュにそろえてから比べる)。 */
+/** Hash both strings before comparing them to avoid revealing their contents through timing. */
 export async function constantTimeEquals(a: string, b: string): Promise<boolean> {
   const [left, right] = await Promise.all(
     [a, b].map(

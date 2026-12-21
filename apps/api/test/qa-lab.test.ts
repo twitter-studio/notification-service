@@ -43,8 +43,8 @@ async function setup() {
   return { configuration, request, jobs };
 }
 
-describe("隔離した障害試験", () => {
-  it("認証と期限を確認し、一度の開始だけで8ケースを作り、再送停止と打ち切りを検証できる", async () => {
+describe("Isolated fault tests", () => {
+  it("verifies authentication and expiry, creates eight cases on one start, and checks retry suppression and exhaustion", async () => {
     const { configuration, request, jobs } = await setup();
     expect((await lab.fetch(new Request("https://qa.invalid/results"), configuration)).status).toBe(
       401,
@@ -98,7 +98,7 @@ describe("隔離した障害試験", () => {
     for (const name of ["disabled", "revoked", "rotated"])
       expect(first.results.find((row) => row.name === name)?.count).toBe(1);
     expect(first.results.find((row) => row.name === "recover429")?.count).toBe(2);
-    // Queue自体の再配信はローカルでは待たず、実物のバッチのattemptsだけを進める。
+    // Advance only the real batch's attempts locally to avoid waiting for queue redelivery.
     await consume(jobs[1], 2);
     const result = await lab.fetch(request("/results"), configuration);
     expect(result.status).toBe(200);

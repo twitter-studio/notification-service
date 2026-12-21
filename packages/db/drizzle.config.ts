@@ -1,6 +1,7 @@
 import { defineConfig } from "drizzle-kit";
 
-// migration は drizzle-kit で schema.ts から作り、wrangler の d1 migrations で当てる。手で書いた SQL と schema.ts がずれないようにするため。
+// Generate migrations from schema.ts with drizzle-kit and apply them with wrangler d1 migrations
+// to avoid drift between handwritten SQL and the schema.
 export default defineConfig({
   dialect: "sqlite",
   schema: "./src/schema.ts",

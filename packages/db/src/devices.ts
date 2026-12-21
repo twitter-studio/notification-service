@@ -17,7 +17,10 @@ export type DeviceRegistration = {
 
 export type DeviceRegistrationResult =
   | { kind: "registered"; deviceId: string }
-  /** インストールがそのアカウントのものでない、取り消し済み、アカウントが有効でない。 */
+  /**
+   * The installation belongs to another account, has been revoked, or belongs to an inactive
+   * account.
+   */
   | { kind: "rejected" };
 
 export type ActiveDevice = {
@@ -29,17 +32,18 @@ export type ActiveDevice = {
   topic: string;
 };
 
-/** 有効なインストール (取り消しておらず、アカウントが有効) の ID を返す SQL。?1 にアカウントの ID を渡す。 */
+/** SQL for unrevoked installation IDs on an active account. Bind the account ID to ?1. */
 const ACTIVE_INSTALLATIONS_OF_ACCOUNT = `
   SELECT installations.id FROM installations
   INNER JOIN notification_accounts ON notification_accounts.id = installations.account_id
   WHERE installations.account_id = ?1 AND installations.revoked_at IS NULL AND notification_accounts.state = 'active'`;
 
 /**
- * インストールの端末 (APNs のトークン) を登録する。インストールに端末は 1 つで、トークンが変わったら同じ行を書き換え、
- * トークンを持っていることの確かめ (`verified_at`) をやり直す。利用者が止めた端末は止めたまま、APNs が無効と返した端末は有効に戻す。
- * ほかのインストールの行には触れない。同じトークンをほかの行が持っていても登録でき、確かめたときに引き継ぐ (`markDeviceVerified`)。
- * 署名に使ったチャレンジを、同じバッチの先頭で使ったものとして記録する (2 回目は UNIQUE で失敗する)。
+ * Register the installation's APNs device token. Each installation has one row. Token changes
+ * update it and reset ownership verification (`verified_at`). Preserve user pauses and reactivate
+ * devices invalidated by APNs. Allow the same token on other installations without changing them
+ * until verification transfers ownership (`markDeviceVerified`). Record the signed challenge first
+ * in the same batch so UNIQUE prevents reuse.
  */
 export async function registerDeviceToken(
   db: Db,
@@ -49,7 +53,8 @@ export async function registerDeviceToken(
   const consume = db.$client
     .prepare("INSERT INTO used_challenges (nonce, expires_at) VALUES (?1, ?2)")
     .bind(input.challenge.nonce, input.challenge.expiresAt.getTime());
-  // インストールの持ち主と状態の確かめは、書き込みと同じ文の中で行い、確かめてから書くまでの間に取り消されても書かないようにする。
+  // Check installation ownership and status in the write statement to prevent concurrent
+  // revocation between validation and update.
   const upsert = db.$client
     .prepare(`
       INSERT INTO devices (id, installation_id, apns_token_ciphertext, token_fingerprint, apns_environment, topic, state, verified_at, updated_at)
@@ -93,7 +98,10 @@ export type InstallationDevice = {
   verified: boolean;
 };
 
-/** アカウントの有効なインストールの端末を探す。ほかのアカウントのインストール、取り消したインストールなら undefined。 */
+/**
+ * Look up the device for the account's active installation. Return undefined for a foreign or
+ * revoked installation.
+ */
 export async function findInstallationDevice(
   db: Db,
   input: { accountId: string; installationId: string },
@@ -110,12 +118,13 @@ export async function findInstallationDevice(
 }
 
 /**
- * 端末に、トークンを持っていることの確かめの code (のハッシュ) を置く。記録には、code を push で送るトークン (指紋、環境、
- * topic) を残す。端末の行が今そのトークンで、まだ確かめていないときだけ置く (前の code は置き換える)。置けたら true で、
- * 呼ぶ側はそのときだけ push を送る。自分のアカウントの有効なインストールの端末でなければ false。
+ * Store the verification code hash with the destination token's fingerprint, environment, and
+ * topic. Replace any previous code only for the current unverified token of an active installation
+ * on this account. Return true only if the record was written. The caller may send the push only
+ * on success.
  *
- * 行のトークンではなく、送る先のトークンを残す。行から写すと、同じインストールの登録が並んだとき、ほかのトークン (B) の行の値で
- * 記録を作り、その code を自分のトークン (A) へ送ってしまい、B を確かめたことにできる (トークン B を奪える) ため。
+ * Bind the code to its actual destination. Copying the row's token during concurrent registration
+ * could record token B while delivering the code to token A, allowing A to claim B.
  */
 export async function createDeviceVerification(
   db: Db,
@@ -160,8 +169,9 @@ export async function createDeviceVerification(
 }
 
 /**
- * 端末の行が今このトークン (指紋、環境、topic) で、まだ確かめていないか。確かめの push を送る前に、回数の枠を使うかを決めるのに
- * 使う (送らないときに、枠を使わず、届いている code の記録も置き換えない)。置くときは `createDeviceVerification` が見直す。
+ * Check that the fingerprint, environment, and topic still match an unverified device before using
+ * push quota. Skip both quota and code replacement if no push is needed.
+ * `createDeviceVerification` rechecks on write.
  */
 export async function deviceAwaitsVerification(
   db: Db,
@@ -189,7 +199,7 @@ export async function deviceAwaitsVerification(
   return row !== null;
 }
 
-/** 期限を過ぎた確かめの記録を、`limit` 件まで消し、消した数を返す (定期の掃除で使う)。 */
+/** Delete up to `limit` expired verification records and return the count for scheduled cleanup. */
 export async function deleteExpiredDeviceVerifications(
   db: Db,
   now: Date,
@@ -205,17 +215,18 @@ export async function deleteExpiredDeviceVerifications(
 }
 
 /**
- * 端末がこのトークンを持っていることを確かめた。アプリが返した確かめの code (のハッシュ) が、期限内の確かめの記録と合い、
- * 記録を作ったときのトークン (指紋、環境、topic) が今の端末と合い、自分のアカウントの有効なインストールの端末のときだけ記録する。
- * 同じトークンを確かめていたほかの行は、確かめを外す (トークンを持っていると証明した側が引き継ぐ。ADR-0004)。
- * 使った確かめの記録は消す。記録したら true。
+ * Verify token ownership only for this account's active installation, with a matching unexpired
+ * code hash and unchanged token fingerprint, environment, and topic. Clear verification from any
+ * previous owner of the same token to transfer ownership (ADR-0004). Delete the consumed record
+ * and return true on success.
  */
 export async function markDeviceVerified(
   db: Db,
   input: { accountId: string; deviceId: string; codeHash: BearerTokenHash },
   now = new Date(),
 ): Promise<boolean> {
-  // 確かめの記録との突き合わせを、書き込みと同じ文の中で行う。記録がなければ (証明がなければ)、引き継ぎは起きない。
+  // Check the verification record within the write statement. Without proof, ownership cannot
+  // transfer.
   const target = `
     SELECT devices.id FROM devices
     INNER JOIN device_verifications ON device_verifications.device_id = devices.id
@@ -224,7 +235,8 @@ export async function markDeviceVerified(
       AND device_verifications.apns_environment = devices.apns_environment
       AND device_verifications.topic = devices.topic
       AND devices.installation_id IN (${ACTIVE_INSTALLATIONS_OF_ACCOUNT})`;
-  // 引き継ぎと記録の 2 つの文は同じ条件 (target) で守り、記録できないときは、ほかの行の確かめも外さない。1 つのバッチで行う。
+  // Run both transfer and verification writes in one batch with identical target conditions. If
+  // verification cannot succeed, leave the other rows verified.
   const release = db.$client
     .prepare(`
       UPDATE devices SET verified_at = NULL, updated_at = ?4
@@ -238,7 +250,7 @@ export async function markDeviceVerified(
       WHERE id IN (${target})
       RETURNING id`)
     .bind(input.accountId, input.deviceId, input.codeHash, now.getTime());
-  // code は 1 回だけ使える。合った記録は、確かめられたかに関わらず消す (期限切れ、トークンが変わったものも使えない)。
+  // Codes are single-use. Delete matching records even if they expired or the token changed.
   const consume = db.$client
     .prepare("DELETE FROM device_verifications WHERE device_id = ?1 AND code_hash = ?2")
     .bind(input.deviceId, input.codeHash);
@@ -246,7 +258,7 @@ export async function markDeviceVerified(
   return (verified?.results.length ?? 0) > 0;
 }
 
-/** そのアカウントのインストールの ID を返す副問い合わせ。端末を、アカウントをまたいで書き換えないための条件に使う。 */
+/** Subquery for this account's installation IDs. Restrict device updates to the same account. */
 export function installationsOf(db: Db, accountId: string) {
   return db
     .select({ id: installations.id })
@@ -254,7 +266,7 @@ export function installationsOf(db: Db, accountId: string) {
     .where(eq(installations.accountId, accountId));
 }
 
-/** 利用者が通知を止める。ほかのアカウントの端末なら false。 */
+/** Pause notifications at the user's request. Return false for another account's device. */
 export async function disableDeviceByUser(
   db: Db,
   input: { accountId: string; deviceId: string },
@@ -273,7 +285,10 @@ export async function disableDeviceByUser(
   return rows.length > 0;
 }
 
-/** 利用者が止めた通知を、また受け取るようにする。ほかのアカウントの端末、止めていない端末なら false。 */
+/**
+ * Resume user-paused notifications. Return false for a foreign device or one the user never
+ * paused.
+ */
 export async function enableDeviceByUser(
   db: Db,
   input: { accountId: string; deviceId: string },
@@ -294,8 +309,9 @@ export async function enableDeviceByUser(
 }
 
 /**
- * APNs がトークンを無効と返した端末を止める (410 Unregistered など)。送ってから応答までの間にトークンが入れ替わっていたら、
- * 新しい登録を止めないよう、暗号文・指紋・環境・topic と無効になった時刻も照合する (ADR-0011)。
+ * Disable a device after APNs invalidates the token (e.g. 410 Unregistered). Compare ciphertext,
+ * fingerprint, environment, topic, and invalidation time to preserve registrations changed since
+ * delivery (ADR-0011).
  */
 export async function invalidateDevice(
   db: Db,
@@ -327,7 +343,9 @@ export async function invalidateDevice(
   return rows.length > 0;
 }
 
-/** 通知を送る先: 有効なアカウントの、取り消していないインストールの、有効で、トークンを持っていることを確かめた端末。 */
+/**
+ * Eligible recipients are active, verified devices on unrevoked installations of active accounts.
+ */
 export async function listActiveDevices(db: Db, accountId: string): Promise<ActiveDevice[]> {
   const rows = await db
     .select({
@@ -350,7 +368,7 @@ export async function listActiveDevices(db: Db, accountId: string): Promise<Acti
         isNotNull(devices.verifiedAt),
       ),
     );
-  // DB の列は、DB の CHECK で形を確かめた暗号文と指紋だけが入る (schema.ts)。
+  // Database CHECK constraints enforce the ciphertext and fingerprint formats (schema.ts).
   return rows.map((row) => ({
     ...row,
     apnsTokenCiphertext: row.apnsTokenCiphertext as DeviceTokenCiphertext,
@@ -359,16 +377,17 @@ export async function listActiveDevices(db: Db, accountId: string): Promise<Acti
 }
 
 /**
- * 使わなくなった端末の行 (暗号化したトークンと指紋) を、`limit` 件まで消す (定期の掃除で使う)。
- * - APNs が無効と返した端末 (`invalidated`) で、`invalidatedBefore` より前から書き換えていないもの。
- * - トークンを持っていることを確かめていない有効な端末で、`unverifiedBefore` より前から書き換えていないもの (確かめの push が
- *   届かなかった、ほかのインストールに引き継がれた、トークンを知っているだけの人の登録など)。アプリは起動のたびに登録し直すので、
- *   使っている端末なら書き換わる。
- * 利用者が止めた端末 (`disabled_by_user`) は消さない。消すと、次の起動の登録で、止めた設定が戻ってしまう (ADR-0004)。
- * 確かめの記録も一緒に消す (外部キーは CASCADE にしていない)。
+ * Delete up to `limit` stale device rows and their encrypted tokens and fingerprints during
+ * scheduled cleanup. Include APNs-invalidated devices last updated before `invalidatedBefore` and
+ * active unverified devices last updated before `unverifiedBefore`. Failed verification pushes,
+ * token transfers, or registrations without ownership can leave such rows. Active devices refresh
+ * at each app launch. Preserve `disabled_by_user` rows so registration at launch cannot undo the
+ * user's opt-out (ADR-0004). Delete verification records explicitly because foreign keys do not
+ * cascade.
  *
- * `afterRowid` より後ろ (rowid の順) から探し、選んだ数と、最後に見た rowid を返す。呼ぶ側は、次の区切りに `lastRowid` を渡す。
- * 区切りのたびに表の先頭から読み直すと、使っている行を何度も読むため (状態や時刻の索引は、起動のたびの登録の書き込みを増やすので置かない)。
+ * Scan in rowid order after `afterRowid` and return the selected count and last rowid. Pass
+ * `lastRowid` to the next batch to avoid rescanning active rows. Indexes on status or timestamps
+ * would increase writes on every app launch.
  */
 export async function deleteStaleDevices(
   db: Db,
@@ -387,7 +406,8 @@ export async function deleteStaleDevices(
   const lastRowid = rows.at(-1)?.rowid ?? afterRowid;
   if (rows.length === 0) return { selected: 0, deleted: 0, lastRowid };
   const ids = JSON.stringify(rows.map((row) => row.id));
-  // 選んでから消すまでに登録し直された行 (書き換わった) は、消さない (消す文でも同じ条件を見る)。
+  // Repeat the selection criteria in the delete statement to preserve devices re-registered since
+  // selection.
   const [, deleted] = await db.$client.batch([
     db.$client
       .prepare(`

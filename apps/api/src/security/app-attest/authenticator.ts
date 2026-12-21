@@ -20,7 +20,8 @@ export async function authenticator(
   requireValid(data.length >= 37 && data.length <= 4096);
   requireValid(equal(data.slice(0, 32), await sha256(new TextEncoder().encode(policy.appId))));
   const flags = data[32];
-  // Apple公開例と実機ではflagsと格納内容が一致しないため、構造は用途で決め、拡張は必ず検証する (ADR-0014)。
+  // Apple's examples and physical devices have flags that differ from their contents. Choose the
+  // structure by operation and always verify extensions (ADR-0014).
   const allowedFlags = kind === "attestation" ? [0x40, 0xc0] : [0x00, 0x80, 0xc0];
   requireValid(flags !== undefined && allowedFlags.includes(flags));
   const counter = new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(33, false);

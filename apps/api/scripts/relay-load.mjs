@@ -106,10 +106,11 @@ export async function runRelayLoad({
 
   if (!(await batch("rejected", 1))) return false;
   if (!(await batch("accepted", 1))) return false;
-  // 202 accepted だけでは、重複の記録が完了したか分からない。
+  // A 202 response alone does not confirm that deduplication has finished.
   if (!(await batch("duplicate", 1))) return false;
   if (freshEvents) {
-    // 受理 10 件、重複 1 件、拒否 1 件。新規イベントごとの DB と配送の処理を測る。
+    // Measure database and delivery work per new event with 10 accepted requests, one duplicate,
+    // and one rejection.
     for (let index = 0; index < 9; index++) {
       await wait(signal);
       if (!(await batch("accepted", 1))) return false;

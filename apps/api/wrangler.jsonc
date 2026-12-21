@@ -3,68 +3,74 @@
   "name": "notification-service",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-29",
-  // Wrangler の利用状況を Cloudflare に送らない。
+  // Disable Wrangler usage reporting to Cloudflare.
   "send_metrics": false,
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "notification-service",
-      // オーナーが承認した sandbox 検証用の D1 (2026-11-04)。
+      // D1 database approved by the owner for sandbox verification on 2026-11-04.
       "database_id": "b19c69b6-066d-4cf0-a0c0-8274ae6f2d3d",
       "migrations_dir": "../../packages/db/migrations"
     }
   ],
-  // 登録とセッションの回数の制限 (src/security/rate-limit.ts、ADR-0006)。数は Cloudflare の場所ごとのおおよその数。
-  // namespace_id は、Cloudflare のアカウントの中で制限を見分ける数。ほかの Worker と同じ数にすると、数を分け合う
-  // (使っている番号は ADR-0006 に書く)。
+  // Enrollment and session limits (src/security/rate-limit.ts, ADR-0006). Counts are approximate
+  // per Cloudflare location. Each namespace_id identifies a limit within the Cloudflare account.
+  // Workers reusing a number share counters. Record allocated IDs in ADR-0006.
   "ratelimits": [
     {
-      // 認証用の D1 検索の前。セッションと中継を、接続元ごとに合わせて数える。
+      // Count session and relay requests together by source before authentication queries reach
+      // D1.
       "name": "AUTH_RATE_LIMITER",
       "namespace_id": "1005",
       "simple": { "limit": 120, "period": 60 }
     },
     {
-      // 接続元の IP (IPv6 は /64) ごと。チャレンジ、登録、セッションの作り直しを合わせて数える (1 回の登録で 2 回)。
+      // Count challenges, enrollment, and session renewal together by source IP (IPv6 /64). One
+      // enrollment consumes two attempts.
       "name": "CLIENT_RATE_LIMITER",
       "namespace_id": "1001",
       "simple": { "limit": 20, "period": 60 }
     },
     {
-      // インストールごと。用途ごとに単位を分けて数える: セッションを作るもの (作り直し、同じ鍵での登録し直し)、
-      // 中継の資格情報の入れ替え (署名を確かめた後)、取り消し (ADR-0006、ADR-0007)。
+      // Separate per-installation limits for session creation (renewal and re-enrollment with the
+      // same key), credential rotation after signature verification, and revocation (ADR-0006,
+      // ADR-0007).
       "name": "INSTALLATION_RATE_LIMITER",
       "namespace_id": "1002",
       "simple": { "limit": 5, "period": 60 }
     },
     {
-      // APNs のトークンごと。アカウントをまたいで、確かめの push を送る回数を数える (ADR-0008)。
-      // 1 つのインストールが 1 つのトークンへ送れるのは INSTALLATION_RATE_LIMITER の 5 回までなので、1 つでは使い切れない。
+      // Count verification pushes by APNs token across all accounts (ADR-0008).
+      // INSTALLATION_RATE_LIMITER allows only five pushes per installation to a token, so one
+      // installation cannot exhaust this quota.
       "name": "TOKEN_RATE_LIMITER",
       "namespace_id": "1003",
       "simple": { "limit": 10, "period": 60 }
     },
     {
-      // アカウントごと。中継の資格情報を確かめた後の、イベントの受け付けを数える (ADR-0009)。1 日の上限は DB で数える。
+      // Count incoming events by account after verifying relay credentials (ADR-0009). The
+      // database tracks daily usage.
       "name": "RELAY_RATE_LIMITER",
       "namespace_id": "1004",
       "simple": { "limit": 30, "period": 60 }
     }
   ],
-  // 定期の掃除 (src/maintenance.ts、src/index.ts の CLEANUP_CRON と CLEANUPS)。どれも 1 日 1 回。Cron は UTC なので、日本時間の
-  // 3:17〜3:47。1 回の呼び出しで D1 に投げる問い合わせの数に上限があるので (無料のプランで 50)、発火する分ごとに掃除を分ける。
-  // 掃除は式1つにまとめる。別の5分Cronは、Queueの待機と観測失敗だけを監視する。
+  // Daily cleanup (src/maintenance.ts and CLEANUP_CRON and CLEANUPS in src/index.ts) runs at
+  // 03:17–03:47 JST using a single UTC expression. Split tasks across minutes to keep each
+  // invocation within D1's query budget (50 on the Free plan). A separate five-minute cron
+  // monitors only queue delays and observation failures.
   "triggers": {
     "crons": ["17,27,37,47 18 * * *", "*/5 * * * *"]
   },
   "vars": {
     "APP_ATTEST_POLICY": "{\"mode\":\"invite_only\",\"appId\":\"PU5HXZ4FZ2.com.twitter-studio.Tweetbox\",\"environment\":\"development\"}",
-    // 端末の登録と通知の送信で許可する topic (Bundle ID)。カンマ区切り (ADR-0008)。
+    // Comma-separated APNs topics (bundle IDs) allowed for registration and delivery (ADR-0008).
     "APNS_TOPICS": "com.twitter-studio.Tweetbox",
-    // sandbox の鍵の確かめの値 (秘密ではない。ADR-0005)。鍵の値は Cloudflare secret に置く。
+    // Nonsecret sandbox key check values (ADR-0005). Store keys in Cloudflare secrets.
     "DEVICE_TOKEN_KEY_CHECKS": "{\"fingerprint\":\"a0060dbb57486aa9\",\"keys\":{\"sandbox-20261104\":\"54a78f72b1bcee14\"}}"
   },
-  // オーナーが承認した sandbox 検証用の再送 Queue。保存は24時間に制限する。
+  // Owner-approved sandbox retry queue. Limit retention to 24 hours.
   "queues": {
     "producers": [{ "binding": "APNS_RETRIES", "queue": "notification-apns-retries" }],
     "consumers": [{ "queue": "notification-apns-retries", "max_batch_size": 1, "max_retries": 1 }]

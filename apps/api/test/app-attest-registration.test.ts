@@ -48,8 +48,8 @@ async function setup() {
 }
 type Enrolled = { account_id: string; installation_id: string; session: { token: string } };
 
-describe("App Attestを必要とする登録とセッション", () => {
-  it("招待コードなしで実署名を検証し、receiptは暗号文だけを保存する", async () => {
+describe("Enrollment and sessions requiring App Attest", () => {
+  it("verifies a real signature without an invite code and stores only the encrypted receipt", async () => {
     const t = await setup();
     const response = await t.post("/v1/enrollments", t.enrollment);
     expect(response.status).toBe(201);
@@ -75,7 +75,7 @@ describe("App Attestを必要とする登録とセッション", () => {
         .first(),
     ).toBeNull();
   });
-  it("証明を省略した登録と、不正な証明の招待コードへのfallbackを拒む", async () => {
+  it("rejects missing attestation and disallows falling back to an invite code after invalid attestation", async () => {
     const t = await setup();
     expect(
       (await t.post("/v1/enrollments", { ...t.enrollment, app_attest: undefined })).status,
@@ -94,7 +94,7 @@ describe("App Attestを必要とする登録とセッション", () => {
       ).status,
     ).toBe(401);
   });
-  it("招待制で証明を必須にしたときは、両方がそろった登録だけを受ける", async () => {
+  it("requires both the invite code and attestation when both checks are enabled", async () => {
     const t = await setup();
     const inviteCode = "test-invite-code-0123456789";
     const bindings = {
@@ -116,7 +116,7 @@ describe("App Attestを必要とする登録とセッション", () => {
         .status,
     ).toBe(201);
   });
-  it("セッション更新にはassertionを必要とし、同じcounterの並行要求は1件だけ成功する", async () => {
+  it("requires an assertion for session renewal and accepts only one concurrent request per counter", async () => {
     const t = await setup();
     const response = await t.post("/v1/enrollments", t.enrollment);
     expect(response.status).toBe(201);
@@ -155,7 +155,7 @@ describe("App Attestを必要とする登録とセッション", () => {
     );
     expect(outcomes.filter(Boolean)).toHaveLength(1);
   });
-  it("招待で作った登録を確認済みに昇格し、昇格前のセッションを失効させる", async () => {
+  it("promotes an invited installation to verified status and invalidates earlier sessions", async () => {
     const t = await setup();
     const invited = await t.post(
       "/v1/enrollments",
@@ -220,7 +220,7 @@ describe("App Attestを必要とする登録とセッション", () => {
   });
 });
 
-it("assertion検証中に削除が競合しても、新しい未確認アカウントを作らない", async () => {
+it("avoids creating an unverified account if deletion races assertion verification", async () => {
   const t = await setup();
   const created = await t.post("/v1/enrollments", t.enrollment);
   const account = await created.json<Enrolled>();
@@ -258,7 +258,7 @@ it("assertion検証中に削除が競合しても、新しい未確認アカウ�
       .first(),
   ).toBeNull();
 });
-it("端末鍵の署名が正しくても、未登録のApp Attest鍵のassertionは428で初回証明を求める", async () => {
+it("requests initial attestation with 428 for an unregistered App Attest key even with a valid device signature", async () => {
   const t = await setup();
   const response = await t.post("/v1/enrollments", {
     ...t.enrollment,
@@ -267,7 +267,7 @@ it("端末鍵の署名が正しくても、未登録のApp Attest鍵のassertion
   expect(response.status).toBe(428);
 });
 
-it("失ったApp Attest鍵を新しい初回証明で置き換え、旧セッションと旧鍵を無効にする", async () => {
+it("replaces a lost App Attest key with fresh attestation and invalidates old sessions and the previous key", async () => {
   const t = await setup();
   const response = await t.post("/v1/enrollments", t.enrollment);
   const account = await response.json<Enrolled>();
@@ -305,7 +305,7 @@ it("失ったApp Attest鍵を新しい初回証明で置き換え、旧セッシ
   ).toBeUndefined();
 });
 
-it("鍵の置換がサーバーへ届く前に切断した場合は428で初回証明の再取得を求める", async () => {
+it("requests fresh attestation with 428 if the connection drops before the key replacement reaches the server", async () => {
   const t = await setup();
   const enrolled = await t.post("/v1/enrollments", t.enrollment);
   expect(enrolled.status).toBe(201);

@@ -2,8 +2,8 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { newAccount, testDb, testHash, unique } from "./helpers";
 
-describe("D1 のスキーマ", () => {
-  it("migrationを当てると、通知と認証に必要な表がある", async () => {
+describe("D1 schema", () => {
+  it("includes the notification and authentication tables after migration", async () => {
     const { results } = await env.DB.prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name != 'd1_migrations' ORDER BY name",
     ).all<{ name: string }>();
@@ -22,7 +22,7 @@ describe("D1 のスキーマ", () => {
     ]);
   });
 
-  it("ないアカウントやインストールを指す行は、外部キーで拒む", async () => {
+  it("enforces foreign keys for references to missing accounts and installations", async () => {
     const missing = unique("missing");
     const statements = [
       env.DB.prepare(
@@ -44,7 +44,7 @@ describe("D1 のスキーマ", () => {
     }
   });
 
-  it("アカウントの状態、APNs の環境、端末の状態、確かめの状態は、決めた値しか入らない", async () => {
+  it("restricts account status, APNs environment, device status, and verification status to allowed values", async () => {
     const account = await newAccount(testDb());
     const insertDevice = (
       environment: string,
@@ -70,14 +70,14 @@ describe("D1 のスキーマ", () => {
     ).rejects.toThrow(/CHECK/);
     await expect(insertDevice("staging", "active")).rejects.toThrow(/CHECK/);
     await expect(insertDevice("sandbox", "paused")).rejects.toThrow(/CHECK/);
-    // 平文のトークンや、版の付いていない指紋は置けない。
+    // Reject plaintext tokens and unversioned fingerprints.
     await expect(insertDevice("sandbox", "active", "a".repeat(64))).rejects.toThrow(/CHECK/);
     await expect(insertDevice("sandbox", "active", "v1.c", "plain-fingerprint")).rejects.toThrow(
       /CHECK/,
     );
   });
 
-  it("時刻の既定の値は、UNIX 時間のミリ秒の整数で入る", async () => {
+  it("defaults timestamps to integer Unix milliseconds", async () => {
     const before = Date.now();
     const account = unique("account");
     await env.DB.prepare("INSERT INTO notification_accounts (id) VALUES (?)").bind(account).run();

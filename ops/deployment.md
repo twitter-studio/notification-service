@@ -1,108 +1,108 @@
-# 運営sandboxを承認付きで更新する
+# Update the operator's sandbox with approval
 
-対象は停止中の既存sandbox。`.github/workflows/deploy-sandbox.yml` はmainの手動実行専用で、リソース作成・secret登録・X API操作・productionへの切替は行わない。
+This procedure targets the existing, paused sandbox. Run `.github/workflows/deploy-sandbox.yml` manually from main only. It creates no resources, registers no secrets, makes no X API calls and cannot switch to production.
 
-## 有効化前の設定
+## Setup before enabling deployment
 
-実Environment・限定token・有効化・配置は所有者が対象と費用を確認して承認する。リポジトリを公開しただけでは配置を開始しない。公開前のFree/privateでは必要な保護を使えなかったため、実設定とEnvironment経由の配置検証は未完。
+The owner must check scope and cost before approving live Environments, scoped tokens, activation and deployment. Publishing the repository alone never starts a deployment. Before publication the private repository on the Free plan lacked the required protections, so live configuration and verification through Environments remained incomplete.
 
-1. `sandbox` Environmentを作る。D1 migration用には別の `sandbox-migrations` も作る。
-2. Required reviewersは承認する本人のUserを1人だけにする。repo variable `DEPLOY_REVIEWER` に同じloginを設定する。mainのbranchルールだけを1件登録し、tagや追加branchを許可しない。
-3. 管理者の保護ルールbypassを無効にする。本人が起動と承認を行う場合はPrevent self-reviewをオフにする。実操作前に当該runの本人承認履歴も検査する。
-4. repo variable `SANDBOX_DEPLOY_ENABLED` は未設定またはfalseで準備し、保護と資格情報を確認してから所有者が有効化する。秘密はEnvironment secretへだけ保存する。
+1. Create the `sandbox` Environment. Create a separate `sandbox-migrations` Environment for D1 migrations.
+2. Set Required reviewers to exactly one User, the person who will approve. Set the repository variable `DEPLOY_REVIEWER` to that login. Add exactly one branch rule for main. Allow no tags or additional branches.
+3. Disable administrator bypass of protection rules. If the same person starts and approves the run, turn off Prevent self-review. Before making changes, also check that person's approval history for this run.
+4. Leave the repository variable `SANDBOX_DEPLOY_ENABLED` unset or false during setup. The owner enables it only after checking protections and credentials. Store secrets only as Environment secrets.
 
-## Environment variablesと資格情報
+## Environment variables and credentials
 
-| Variable                | 内容                                               |
-| ----------------------- | -------------------------------------------------- |
-| `CLOUDFLARE_ACCOUNT_ID` | 承認したアカウントID、32桁hex                      |
-| `WORKER_NAME`           | 対象の既存Worker名                                 |
-| `CF_WORKER_SUBDOMAIN`   | workers.devのアカウント部分。独自ドメインは対象外  |
-| `CF_QUEUE_ID`           | 既存Queueの32桁hex ID。名前とbindingも照合する     |
-| `D1_DATABASE_ID`        | 既存D1のUUID。2つのEnvironmentに同じ対象を設定する |
+| Variable                | Value                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID` | Approved account ID in 32 hexadecimal digits                                  |
+| `WORKER_NAME`           | Name of the existing target Worker                                            |
+| `CF_WORKER_SUBDOMAIN`   | Account portion of workers.dev. Custom domains are outside scope.             |
+| `CF_QUEUE_ID`           | Existing queue ID in 32 hexadecimal digits. Also verify its name and binding. |
+| `D1_DATABASE_ID`        | UUID of the existing D1 database. Use the same target in both Environments.   |
 
-運営のWorker名とD1名は `notification-service`、Queue名は `notification-apns-retries`。招待制・developmentを維持する。App Attest の `bundleVersions` は PR #75 で廃止した設定で、現行 runtime は受け付けない。sandbox の通常更新では、同じ mode・environment・App ID と妥当な旧許可版を確認してから、廃止済みの欄を外した現行設定を配置する。旧許可版をそのまま引き継がない (#88)。配置前は既存KCVを保った追加だけを認め、配置後は対象設定との完全一致を求める。
+The operator's Worker and D1 database are named `notification-service`. The queue is `notification-apns-retries`. Keep invitation-only enrollment and the development environment. PR #75 retired the App Attest `bundleVersions` setting, which the current runtime rejects. For a regular sandbox update, check that mode, environment and App ID match and any legacy allowed versions are valid. Then deploy the current configuration without the retired field. Do not carry legacy allowed versions forward (#88). Before deployment permit only additions that preserve existing KCVs. After deployment require an exact match with the target configuration.
 
-`sandbox` tokenは対象アカウント・WorkerのEditorと既存Queue consumer更新、必要なD1 Readに絞る。`sandbox-migrations` tokenは対象D1のEditだけとし、WorkersやQueuesの書き込み権限を加えない。個別リソースへのscopeが使える場合は限定し、実際の発行画面で確認する。
+Limit the `sandbox` token to Worker Editor access for the target account and Worker, updates to the existing queue consumer and necessary D1 Read access. Grant the `sandbox-migrations` token only Edit access to the target D1 database. Give it no write access to Workers or Queues. Restrict scopes to individual resources where supported and confirm them on the actual token issuance screen.
 
-Cloudflare tokenだけを `CLOUDFLARE_API_TOKEN` というEnvironment secretに保存する。運営と利用者、配置とmigrationで共有しない。APNs鍵・Xの資格情報・中継資格情報・暗号鍵はCloudflare側に保持し、GitHubへ複製しない。権限不足やプラン変更が必要なら止め、勝手に範囲を広げない。
+Store only the Cloudflare token in the `CLOUDFLARE_API_TOKEN` Environment secret. Use separate tokens for operator and user deployments and for deployments and migrations. Keep APNs keys, X credentials, relay credentials and encryption keys on Cloudflare. Never duplicate them in GitHub. If permissions are insufficient or a plan change is necessary, stop without widening the scope.
 
-## Tweetbox への切り替え
+## Switching to Tweetbox
 
-このリポジトリを更新しても、稼働中の通知サービスは切り替わらない。初回配置には従来の手順を使う。以下は旧版が稼働している環境の [App ID と APNs topic](../docs/adr/0016-tweetbox.md) を一緒に切り替えるときに限る。
+Updating this repository leaves the running notification service unchanged. Use the existing procedure for initial deployments. Follow these steps only to switch the [App ID and APNs topic](../docs/adr/0016-tweetbox.md) together in an environment running the previous app.
 
-1. オーナーの承認を得て、旧版で各端末の接続を解除し、対象の購読の片付けと通知登録の解除を確認する。旧版で使っていた購読タグを照合できるうちに行う。利用者の Worker は配送を止めたままにする。本番は先に `public_mode=stop`、`confirmation=deploy-stop:完全SHA` で旧 ID のまま登録と配送を停止し、試験枠も解除する。中継と利用者の Queue が空であることを確かめる。
-2. Apple Developer と署名済みのアプリで App ID を照合する。環境ごとに Tweetbox の topic に対応する APNs の署名設定を用意し、承認された手段で Cloudflare の `APNS_PROVIDER_KEYS` を更新する。Workflow は秘密の有無だけを検査する。値はログや GitHub へ転記しない。
-3. sandbox、本番の順に環境ごとの承認を得る。通常更新と同じ保守・スキーマ確認を行い、`operation=deploy`、`confirmation=deploy-tweetbox:完全SHA` で手動実行する。本番は `public_mode=closed` とし、試験用の入力は空にする。初期配置、登録・配送の開始、緊急停止、D1 migration と同時には行わない。
-4. 配置前の Worker 設定と単独で 100% 稼働する版の両方で旧 App ID と旧 topic を照合する。配置後は両方に新しい設定が必要。失敗したら稼働版・設定と Queue を調べ、変更済みの環境に切り替え操作を繰り返さない。通常の配置は設定・稼働版ともに新 ID を求める。新 ID から旧 ID への切り戻しはできない。
-5. sandbox での確認を経て本番を閉鎖状態で配置し、別途承認を得て通常運用を開始する。利用者側の Worker を更新し、Tweetbox で再登録・再接続して、新しいアプリだけに通知が届くことを確かめる。
+1. Obtain owner approval. Disconnect each device in the previous app and confirm cleanup of the relevant subscriptions and notification registrations while you can still match the old subscription tags. Keep delivery paused on the user's Worker. In production, first use `public_mode=stop` and `confirmation=deploy-stop:<full SHA>` to stop enrollment and delivery with the old IDs and clear the trial. Verify that both relay and user queues are empty.
+2. Match the App ID in Apple Developer and the signed app. Prepare APNs signing settings for the Tweetbox topic in each environment. Update Cloudflare's `APNS_PROVIDER_KEYS` using an approved method. The workflow checks only that the secret exists. Never copy values into logs or GitHub.
+3. Obtain separate approvals for the sandbox and then production. Perform the same maintenance and schema checks as for a regular update. Start a manual run with `operation=deploy` and `confirmation=deploy-tweetbox:<full SHA>`. In production set `public_mode=closed` and leave trial inputs blank. Keep this operation separate from initial deployment, starting enrollment or delivery, emergency shutdown and D1 migration.
+4. Before deployment, verify the old App ID and topic both in Worker settings and in the single active version serving 100% of traffic. After deployment, require the new settings in both. On failure, inspect the active version, settings and queue. Never repeat cutover in an environment that already switched. Regular deployments require the new IDs in both settings and active version. Switching back from the new IDs to the old ones is unsupported.
+5. After sandbox verification, deploy to production with enrollment and delivery closed. Obtain separate approval to start normal operation. Update the user's Worker, re-enroll and reconnect in Tweetbox, and verify that only the new app receives notifications.
 
-## 通常更新
+## Regular updates
 
-mainの対象SHAのpush CI成功を待ち、購読解除・送信停止・Queue件数とbytesが0を確認する。purgeで空にしない。mainから手動実行し、`target_sha` に完全SHA、`confirmation` に `deploy:完全SHA` を指定し、保守確認にチェックする。operationはdeployにし、schema確認にもチェックする。本人が対象SHAと設定・停止範囲を確認してEnvironmentを承認する。
+Wait for successful push CI on the target SHA on main. Confirm unsubscription, stopped sends and queue count and bytes both at zero. Never purge the queue to empty it. Start a manual run from main with the full SHA in `target_sha` and `deploy:<full SHA>` in `confirmation`. Check the maintenance confirmation, select deploy as the operation and check the schema confirmation. The designated reviewer checks the SHA, settings and scope of the pause before personally approving the Environment.
 
-成功時は `sandbox_deployed` と稼働版が出る。Workflowはvars・secret名・binding、稼働版100%、Queue空、Cron、healthを確認する。別途、heartbeatと警報の保持を確認する。healthを通知到達の証明にしない。
+Success reports `sandbox_deployed` and the active version. The workflow verifies vars, secret names, bindings, one version serving 100%, an empty queue, Cron and health. Separately check that heartbeat and alerts remain in place. Health alone cannot prove notification delivery.
 
-失敗runのRe-run jobsは拒否する。実際の稼働版・設定・Queueを確認し、新しい手動runと承認で行う。失敗しても未配置とは限らない。自動rollbackはしない。
+Re-run jobs is rejected for failed runs. Check the actual active version, settings and queue, then start a new manual run with fresh approval. A failed run may already have deployed. There is no automatic rollback.
 
-### フォロー通知のプロフィールに対応する順序
+### Rollout order for follower profiles
 
-各環境で、[表示名とプロフィール画像に対応した中継 API](../docs/adr/0009-relay-notifications.md) と再送用の consumer を先に更新し、稼働版を確認してから利用者の Worker を更新する。従来の中継 API が 422 を返すと、新しい Worker は同じイベント ID のまま `follower_name` と `follower_image` を省いて送り直す。さらに 422 が返れば、送信回数の上限内でユーザー名も省く。旧版の中継では表示名と画像は届かない。旧版の Worker から届くユーザー名だけの通知は引き続き受け付ける。接続テストは従来と同じ定型文を返すため、プロフィール表示の確認には使えない。
+In each environment, update the [relay API with display name and profile image support](../docs/adr/0009-relay-notifications.md) and the retry consumer first. Verify the running version before updating the user's Worker. If the older relay API returns 422, the new Worker retries with the same event ID and omits `follower_name` and `follower_image`. On another 422 it also omits the username, within the attempt limit. The older relay cannot deliver display names or images. Username-only notifications from older Workers remain supported. The connection test uses the same stock text as before, so it cannot verify profile display.
 
 ## D1 migration
 
-SQL・対象D1・旧コード互換性をレビューし、アプリ・中継・Cron・consumerを含む書き込み停止と復旧地点を確認する。DB内容やbackupをCIログへ出さない。別runでoperation=migrate、`migrate:完全SHA`、保守とbackupの確認を指定し、本人が `sandbox-migrations` を承認する。
+Review SQL, the target D1 database and compatibility with the previous code. Confirm the recovery point and that all writes have stopped, including those from the app, relay, Cron and consumer. Keep database contents and backups out of CI logs. In a separate run select operation=migrate, enter `migrate:<full SHA>` and confirm maintenance and backup. The designated reviewer personally approves `sandbox-migrations`.
 
-`migration_applied` 後も適用状態と整合性を保護した管理経路で確認し、その後に別runでWorkerを更新する。停止とbackupのチェックは本人が確認する前提条件で、Workflowが全書き込み元や復旧内容を証明するものではない。DBの復元は正しい更新や削除・失効状態も巻き戻すため、影響を別途承認して行う。
+After `migration_applied`, verify migration status and integrity through a protected administrative channel. Then update the Worker in a separate run. The reviewer must check write suspension and backups as prerequisites. The workflow cannot verify every writer or recovery contents. Database restoration can also reverse valid updates, deletions and revocations, so obtain separate approval for its impact before restoring.
 
-## 追加の運用資料
+## Additional operations documentation
 
-詳細な障害・鍵更新・削除の運営用手順は [notification-docs](https://github.com/twitter-studio/notification-docs/blob/main/docs/operations/recovery.md) にある。非公開資料のため、アクセスできる管理者だけが参照する。公開コードの提供と、実際の運営サービスの利用登録・公開運用の承認は分ける。
+[notification-docs](https://github.com/twitter-studio/notification-docs/blob/main/docs/operations/recovery.md) contains detailed operator procedures for incidents, key rotation and deletion. These private materials are available only to administrators with access. Publishing code is separate from approving live service enrollment and public operation.
 
-仕様の根拠: [GitHub Environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)、[Cloudflare権限](https://developers.cloudflare.com/workers/authorization/workers/)。
+See [GitHub Environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) and [Cloudflare permissions](https://developers.cloudflare.com/workers/authorization/workers/) for the underlying requirements.
 
-## 公開用productionを閉じた状態で準備する
+## Prepare public production with enrollment and delivery closed
 
-対象は `notification-service-production` のWorkerとD1、`notification-apns-production` Queue。sandboxの資源を再利用しない。最初のmigrationとWorkerの配置は登録・配送を閉じた状態で別々に行う。通常運用への切り替えは、初期配置後に別runで行う。
+Target the `notification-service-production` Worker and D1 database and the `notification-apns-production` queue. Never reuse sandbox resources. Run the initial migration and Worker deployment separately with enrollment and delivery closed. Start normal operation in a separate run after initial deployment.
 
-1. オーナーの承認後、専用D1とQueueを作り、外部の入口を持たず404だけを返す[初期Worker](../apps/api/public-bootstrap/wrangler.jsonc)を用意する。初期Workerの平文変数は `PUBLIC_PRODUCTION_BOOTSTRAP=true` のみ。APNs provider鍵、チャレンジ署名鍵、端末トークンの暗号鍵束と指紋鍵を、対象Workerのsecretに置く。公開用の端末トークン鍵とチャレンジ鍵は別途生成する。APNs鍵の選定と運用対象は承認記録に残す。
-2. GitHubの `production` と `production-migrations` を本人1名のrequired reviewer、main限定、管理者bypass禁止で設定する。配置とmigrationの資格情報を分ける。必要な権限は配置先Workerだけの編集、D1参照、Queue管理と、migration先D1の編集。migrationの停止照合には、公開WorkerとQueueを参照できる別の読み取り専用トークンを使い、`production-migrations` Environmentの `PUBLIC_WORKER_READ_TOKEN` に保存する。トークンの発行は対象と権限を確定してから別途承認する。配置前にCloudflareのWorker情報から公開URLを照合する。個別に絞れない権限は、発行前に許可範囲を記録する。
-3. 両Environmentの変数に `CLOUDFLARE_ACCOUNT_ID`、`CF_WORKER_SUBDOMAIN`、`CF_QUEUE_ID`、`WORKER_NAME`、`D1_DATABASE_ID`、`PROD_DEVICE_TOKEN_KEY_CHECKS` と `VERIFICATION_DEVICE_TOKEN_KEY_CHECKS` を指定する。公開用のKCVの鍵IDは `production`。`VERIFICATION_DEVICE_TOKEN_KEY_CHECKS` は、2026-11-12に廃止したproductionの実機検証用の鍵のKCV（鍵ID `prod-verification`）。配置のたびに、公開用の鍵がsandboxの鍵や廃止した検証用の鍵と重ならないことを照合するため、検証用の環境を消した後も残し、値を変えない。KCVだけを変数に保存し、鍵をコピーしない。
-4. リポジトリの `PUBLIC_PRODUCTION_DEPLOY_ENABLED` は通常false。作業中だけtrueにし、`Public production deployment` をmainのCI成功SHAで起動する。専用D1に初期migrationを適用した後、別runでWorkerを配置する。既存の公開環境にmigrationを当てる前には、別runで登録・配送を停止し、書き込み元とQueueの停止を照合する。Workflowも100%稼働中の単一版の両スイッチがfalseで試験枠がなく、専用Queueが空であることを読み取り確認する。停止構成でもセッション更新、削除、資格情報の操作、CronはD1へ書き込む。これらと互換性のないmigrationでは個別の停止手順と承認を先に用意する。初期migrationでは、初期Workerとproducer・consumerのない専用Queueを照合する。各runはオーナー本人がEnvironment承認を行う。
-5. `public_production_closed_deployed`、health 200、登録403、専用のbindingとQueue空を確認する。公開用のApp Attestは `required` と `production`、招待secretは存在しない。両スイッチはfalse。完了後は配置有効化変数をfalseに戻し、migration用の資格情報を整理する。
+1. After owner approval, create a dedicated D1 database and queue. Prepare a [bootstrap Worker](../apps/api/public-bootstrap/wrangler.jsonc) with no external endpoints that returns only 404. Its only plaintext variable is `PUBLIC_PRODUCTION_BOOTSTRAP=true`. Set the APNs provider key, challenge signing key, device token encryption keyring and fingerprint key as secrets on the target Worker. Generate separate device token and challenge keys for public production. Record the APNs key selection and operating scope in the approval record.
+2. Configure GitHub's `production` and `production-migrations` Environments with one designated required reviewer, main only and no administrator bypass. Separate deployment and migration credentials. Deployment needs edit access to the target Worker only, D1 read access and queue management. Migration needs edit access to the target D1 database. To verify suspension before migration, use a separate read-only token for the public Worker and queue. Store it as `PUBLIC_WORKER_READ_TOKEN` in `production-migrations`. Confirm targets and permissions before obtaining separate approval to issue tokens. Before deployment, check the public URL against Cloudflare's Worker information. Where permissions cannot be scoped to individual resources, document the permitted scope before issuance.
+3. Set `CLOUDFLARE_ACCOUNT_ID`, `CF_WORKER_SUBDOMAIN`, `CF_QUEUE_ID`, `WORKER_NAME`, `D1_DATABASE_ID`, `PROD_DEVICE_TOKEN_KEY_CHECKS` and `VERIFICATION_DEVICE_TOKEN_KEY_CHECKS` as variables in both Environments. The public KCV key ID is `production`. `VERIFICATION_DEVICE_TOKEN_KEY_CHECKS` holds the KCV for the production device verification key retired on 2026-11-12 (key ID `prod-verification`). Keep this value unchanged even after removing the verification environment. Each deployment checks that public keys are distinct from sandbox and retired verification keys. Store only KCVs in variables. Never copy keys.
+4. Normally leave the repository variable `PUBLIC_PRODUCTION_DEPLOY_ENABLED` false. Set it true only during the operation and launch `Public production deployment` with a SHA that passed CI on main. Apply the initial migration to the dedicated D1 database, then deploy the Worker in a separate run. Before migrating an existing public environment, stop enrollment and delivery in a separate run and verify that writers and the queue have stopped. The workflow also reads the single version serving 100% to verify that both switches are false and no trial remains, and checks that the dedicated queue is empty. Session renewal, deletion, credential operations and Cron still write to D1 in the stopped configuration. For incompatible migrations, prepare and approve a separate shutdown procedure first. For the initial migration, verify the bootstrap Worker and a dedicated queue without producers or consumers. The owner must personally approve the Environment for each run.
+5. Confirm `public_production_closed_deployed`, health 200, enrollment 403, dedicated bindings and an empty queue. Public App Attest uses `required` and `production`, with no invitation secret. Both switches are false. After completion, reset the deployment enablement variable to false and clean up migration credentials.
 
-対応する配布候補と利用条件は [RELEASE-001](https://github.com/twitter-studio/notification-docs/issues/3) で確認する。
+Check [RELEASE-001](https://github.com/twitter-studio/notification-docs/issues/3) for the matching distribution candidate and conditions of use.
 
-### 内部TestFlightの実機試験
+### Internal TestFlight device test
 
-1. オーナーと対象ビルド、端末、終了時刻を確定する。32バイトの乱数をパディングなしBase64URLにした招待コードを保護ファイルに保存し、試験端末の操作者に渡す。
-2. `Public production deployment` の `deploy` を `public_mode=closed` で起動し、`trial_until` に2時間以内のUTC終了時刻を指定する。`trial_invite_hash` には招待コードの文字列をSHA-256でハッシュし、パディングなしBase64URLにした値を渡す。オーナーが `production` Environment を承認する。Workflowは通常の登録・配送が閉じ、D1に登録がなく、Queueが空であることを確認してから配置する。
-3. `public_production_trial_deployed` を確認する。実機で招待コードを入力し、App Attest登録、端末所有確認、テスト通知を確認する。新規登録は1件だけ受け付ける。終了時刻を過ぎると、新規登録とAPNsへの新規送信は停止する。APNsが既に受理した通知は端末に届く場合がある。
-4. 試験が終わったらQueueが空であることを確認し、試験入力を空欄にして閉鎖配置を起動する。本人承認後、登録403、`PUBLIC_TRIAL` の解除、`PUBLIC_PRODUCTION_DEPLOY_ENABLED=false` を確認する。
+1. Agree with the owner on the build, device and end time. Generate an invitation code from 32 random bytes encoded as unpadded Base64URL. Save it in a protected file and give it to the test device operator.
+2. Start `deploy` in `Public production deployment` with `public_mode=closed`. Set `trial_until` to a UTC end time within two hours. Set `trial_invite_hash` to the unpadded Base64URL encoding of the SHA-256 digest of the invitation code string. The owner approves the `production` Environment. Before deploying, the workflow checks that regular enrollment and delivery are closed, D1 has no registrations and the queue is empty.
+3. Confirm `public_production_trial_deployed`. Enter the invitation code on the device and check App Attest enrollment, proof of device possession and a test notification. Only one new enrollment is allowed. After the deadline, new enrollment and new APNs sends stop. Notifications APNs has already accepted may still reach the device.
+4. After testing, confirm the queue is empty and launch a closed deployment with blank trial inputs. After personal approval, verify enrollment 403, removal of `PUBLIC_TRIAL` and `PUBLIC_PRODUCTION_DEPLOY_ENABLED=false`.
 
-前回の試験で登録が済み、所有確認やテスト通知を再試行する場合は、同じビルドと端末を使う。`trial_resume=true` と `trial_until` を指定し、`trial_invite_hash` は空欄にする。Workflowは前回の登録1件と、productionのApp AttestのApp IDと端末のAPNs topicがどちらもTweetboxのものかを照合する。再試験の配送は登録済みのAPNsトークンへの所有確認とアプリ内のテスト通知に限る。中継はHTTP入口で拒否し、Queueに届いた中継の再送も破棄する。
+If enrollment completed in the previous trial and you need to retry verification or test notifications, use the same build and device. Set `trial_resume=true` and `trial_until` and leave `trial_invite_hash` blank. The workflow verifies one prior enrollment and checks that both the production App Attest App ID and the device's APNs topic belong to Tweetbox. Retest delivery is limited to verification for the registered APNs token and in-app test notifications. The HTTP endpoint rejects relay requests and the queue discards relay retries.
 
-実 X のメンションと返信を確認するときは、同じ再試験入力に `trial_relay_credential_id` を加える。Workflowは指定した資格情報が登録済みのアカウントに属し、端末の所有確認が済んでいることを照合する。指定資格情報のメンションと返信だけを中継し、HTTPとQueueの両方で照合する。試験後は通常の閉鎖配置に戻し、試験で使用した中継資格情報をアプリから取り消す。
+To test live X mentions and replies, add `trial_relay_credential_id` to the same retest inputs. The workflow verifies that the credential belongs to the enrolled account and the device has completed verification. Relay only mentions and replies for that credential. Enforce this in both HTTP and queue handling. After testing, restore the regular closed configuration and revoke the trial relay credential from the app.
 
-### 登録の確認で切り替え前の応答が返ったとき
+### When the enrollment check returns the previous state
 
-[本番再開時の事例](https://github.com/twitter-studio/notification-service/issues/123)では、管理APIで新しい稼働版を確認した直後も、登録の確認に旧版が応答した。配置前の設定と稼働版がともに切り替え前の登録状態を示し、試験枠がない場合に限り、旧状態を示す正しいアプリの応答を受けたら `public_enrollment_previous_state_retry` を記録する。無効なチャレンジを使う登録確認だけを再度行う。配置や migration は繰り返さない。
+In a [production restart incident](https://github.com/twitter-studio/notification-service/issues/123), the old version answered an enrollment check immediately after the management API showed the new active version. Record `public_enrollment_previous_state_retry` for a valid application response indicating the previous state only when the pre-deployment settings and active version both indicated that previous enrollment state and there was no trial. Repeat only the enrollment check using an invalid challenge. Never repeat the deployment or migration.
 
-- 再開と緊急停止では5秒後、まだ旧状態ならさらに30秒後に確認する。閉鎖配置では配置後にも Queue の残量を調べるため、16回の要求上限内で35秒後に1回だけ確認する。
-- 再開時はアプリの401、閉鎖・停止時はアプリの403を確認する。Cloudflare 側の403、応答形式の不一致や通信失敗では再確認しない。
-- `public_enrollment_check_failed` が出たら、公開入口を確認できていない。再配置の前に設定と稼働版を照合し、Workers Logs で実行時刻の `/v1/enrollments` のステータスと応答した版を確認する。ログの原文やリクエストの内容を転載しない。
+- For a restart or emergency shutdown, check after 5 seconds. If the old state persists, wait another 30 seconds and check again. A closed deployment also checks the queue backlog after deployment, so retry just once after 35 seconds to stay within the 16-request limit.
+- Expect an application 401 on restart and an application 403 on closure or shutdown. Do not retry for a Cloudflare 403, an unexpected response format or a network failure.
+- `public_enrollment_check_failed` means the public endpoint remains unverified. Before redeploying, compare settings with the active version. Check Workers Logs for the status and responding version of `/v1/enrollments` at run time. Never reproduce raw logs or request contents.
 
-### 通常運用を開始する
+### Start normal operation
 
-1. オーナーと対象ビルド、登録と配送を開始する範囲、停止担当を確定する。専用Queueが空で、以前の中継イベントが再送されないことを確認する。必要に応じて旧中継資格情報を取り消し、利用者側の購読とQueueも照合する。[利用開始と停止の手順](https://github.com/twitter-studio/notification-docs/blob/main/docs/operations/public-notification-lifecycle.md)
-2. `Public production deployment` を `operation=deploy`、`public_mode=open`、`confirmation=deploy-open:完全SHA` で起動する。試験用の入力は空にする。オーナー本人が `production` Environment を承認する。
-3. `public_production_open_deployed` を確認する。Workflowは配置後に登録・配送の設定が両方trueで、healthが200であることを照合する。登録入口には無効なチャレンジを送り、アプリから401が返ることを確認する。実際の登録、所有確認、配送は対象端末で別途確認する。終了後は `PUBLIC_PRODUCTION_DEPLOY_ENABLED=false` に戻す。
+1. Agree with the owner on the target build, scope of enrollment and delivery, and person responsible for stopping the service. Verify that the dedicated queue is empty and earlier relay events will not retry. Revoke old relay credentials as needed and check user-side subscriptions and queues. See the [start and stop procedure](https://github.com/twitter-studio/notification-docs/blob/main/docs/operations/public-notification-lifecycle.md).
+2. Launch `Public production deployment` with `operation=deploy`, `public_mode=open` and `confirmation=deploy-open:<full SHA>`. Leave trial inputs blank. The owner personally approves the `production` Environment.
+3. Confirm `public_production_open_deployed`. After deployment, the workflow checks that enrollment and delivery are both true and health returns 200. It sends an invalid challenge to the enrollment endpoint and checks for an application 401. Separately check actual enrollment, verification and delivery on the target device. Restore `PUBLIC_PRODUCTION_DEPLOY_ENABLED=false` afterward.
 
-ビルド許可リストを外した後、旧版の Workflow は稼働中の設定を事前照合できない。切り戻す場合は、現在の設定を照合できる保護付き配置を準備する。
+After removal of the build allowlist, older workflows cannot validate the running configuration before deployment. For rollback, prepare a protected deployment that can verify the current settings.
 
-通常運用への配置runが失敗した場合は、稼働版と両スイッチを確認する。通常運用が反映されていて停止が必要なら、次の手順で緊急停止する。
+If a run to start normal operation fails, check the active version and both switches. If normal operation took effect and must stop, use the emergency shutdown below.
 
-### 登録と配送を緊急停止する
+### Emergency shutdown of enrollment and delivery
 
-1. 同じWorkflowを `operation=deploy`、`public_mode=stop`、`confirmation=deploy-stop:完全SHA` で起動する。試験用の入力は空にする。Queueに待機ジョブがある状態でも、オーナーが `production` Environment を承認すると停止構成を配置できる。Worker 設定と単独稼働版の両方に同じ既知の App ID と topic の組が必要。切り替え前は旧 ID、切り替え後は新 ID のまま停止する。
-2. `public_production_stop_deployed`、登録403、登録と配送の設定が両方false、試験枠の解除を確認する。停止したWorkerが受け取る再送ジョブは破棄される。切り替え前に始まった処理や、APNsが受理済みの通知は端末へ届く場合がある。Queueの件数と利用者側の状態を確認し、配置有効化変数をfalseに戻す。
+1. Launch the same workflow with `operation=deploy`, `public_mode=stop` and `confirmation=deploy-stop:<full SHA>`. Leave trial inputs blank. With owner approval of the `production` Environment, the stopped configuration can deploy even with jobs pending. Both the Worker settings and the sole active version must have the same known App ID and topic pair. Preserve the old IDs before cutover or the new IDs afterward.
+2. Confirm `public_production_stop_deployed`, enrollment 403, both enrollment and delivery set to false and removal of any trial. The stopped Worker discards retry jobs it receives. Work started before the switch and notifications already accepted by APNs may still reach devices. Check queue counts and the user-side state. Reset the deployment enablement variable to false.

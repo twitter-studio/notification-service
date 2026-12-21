@@ -1,108 +1,108 @@
-# ADR-0009: 中継の受け付けと、端末へ送る流れ
+# ADR-0009: Relay intake and device delivery
 
 Status: Accepted / 2026-11-04
 
-## 背景
+## Context
 
-設計書 v1.1 の §4 は、利用者の Worker が中継の資格情報で `POST /v1/notifications` を呼び、運営の API が資格情報のアカウントの端末へ送る形を求めている。本文の大きさの上限、イベントの種類の許可リスト、UTC の時刻、アカウントごとの回数の制限、`event_id` による重複の除去が要る。DB-001 からは、処理中のやり直しの扱いと、受け付けの記録が消えた後のやり直し (リプレイ) を、イベントの時刻の新しさで拒むことが引き継がれている (ADR-0004、ADR-0005)。
+Section 4 of design v1.1 requires the user's Worker to call `POST /v1/notifications` with a relay credential. The operator's API delivers to devices on the credential's account. Requirements include a body size limit, an event type allowlist, UTC timestamps, per-account rate limits and deduplication by `event_id`. DB-001 also left us to define retries during processing and to reject replays after acceptance records expire by checking event freshness (ADR-0004 and ADR-0005).
 
-## 決定
+## Decision
 
-### 受け付ける本文
+### Accepted request body
 
-- 送り先のアカウントは、中継の資格情報 (`requireRelayCredential`、ADR-0007) だけで決める。
-- 本文は次の項目と任意の `route_id` だけを受ける。ほかのキーがあれば 422 にする。
-  - `event_id`: `[A-Za-z0-9._:-]` の 1〜128 文字。
-  - `type`: 許可リスト (`mention`、`reply`、`quote`、`retweet`、`like`、`follow`、`dm`)。
-  - `post_id`: 数字だけ (先頭は 0 でない、19 桁まで。X の ID は 64 ビットの整数)。`follow` と `dm` 以外では要る。
-  - `occurred_at`: UTC (末尾が `Z`) の RFC 3339 の時刻。
-  - `preview`: メンション・返信・引用ツイート・リツイート・いいねのみ、任意。通知を起こしたアカウントの `author` は @ を除いた X ユーザー名、`excerpt` は 1〜280 UTF-16 コード単位のプレーンテキスト。制御文字と双方向テキストの方向制御文字は受けない。2026-11-12 から、同じアカウントの `author_name` (表示名、1〜100 UTF-16 コード単位、同じ文字の制限) と `author_image` (`https://pbs.twimg.com/profile_images/` の URL、512 文字まで、クエリなし) も任意で受ける。
-  - `follow` では、公開・非公開を問わず、フォロー元の @ を除いたユーザー名を `follower_username` に指定できる。ユーザー名があるときだけ、同じ人の表示名 `follower_name` とプロフィール画像の URL `follower_image` を片方ずつでも受け付ける。投稿の `author_name`、`author_image` と同じ制限を適用し、画像 URL にフラグメントも認めない。利用者の Worker はプレビューを有効にしたときだけ表示名と画像 URL を付ける。
-  - `dm` では `route_id` が必須。DM の内容は受け付けず、APNs には受信を知らせる固定の文とアプリ内の経路を渡す。
-- `occurred_at` は、5 分より先のもの (時計のずれを越えるもの) と、受け付けの記録を残す期間 (7 日) から掃除の間隔 (1 日) と時計のずれ (5 分) を引いたものより古いものを、422 で拒む。記録が消えた後のやり直しを、記録では防げないため。
-- 本文の大きさの上限 (4 KiB) は、ほかの入口と同じ (ADR-0006)。
+- Determine the destination account solely from the relay credential (`requireRelayCredential`, ADR-0007).
+- Accept only the following fields and an optional `route_id`. Return 422 for unknown keys.
+  - `event_id` contains 1–128 characters from `[A-Za-z0-9._:-]`.
+  - `type` must be on the allowlist (`mention`, `reply`, `quote`, `retweet`, `like`, `follow` or `dm`).
+  - `post_id` contains up to 19 digits with no leading zero. X IDs are 64-bit integers. Require it for all types except `follow` and `dm`.
+  - `occurred_at` is an RFC 3339 timestamp in UTC ending in `Z`.
+  - `preview` is optional and valid only for mentions, replies, quote tweets, retweets and likes. The `author` is the X username of the account that triggered the notification, without @. The `excerpt` contains 1–280 UTF-16 code units of plain text. Reject control characters and bidirectional text controls. Since 2026-11-12, the same account's `author_name` (display name, 1–100 UTF-16 code units with the same character restrictions) and `author_image` (a URL under `https://pbs.twimg.com/profile_images/`, up to 512 characters without a query) are also optional.
+  - For `follow`, `follower_username` can identify a public or private follower without the @. Only when a username is present, accept either or both of that person's display name (`follower_name`) and profile image URL (`follower_image`). Apply the same restrictions as `author_name` and `author_image` on posts, and also disallow URL fragments. The user's Worker includes the display name and image URL only when previews are enabled.
+  - For `dm`, require `route_id`. Reject DM contents. Send APNs a fixed message announcing receipt and a route inside the app.
+- Return 422 if `occurred_at` is more than 5 minutes in the future (beyond clock skew) or older than the acceptance retention period (7 days) minus the cleanup interval (1 day) and clock skew (5 minutes). Deleted records can no longer prevent replays.
+- Limit the body to 4 KiB, as on other endpoints (ADR-0006).
 
-### 重複の除去と処理中のやり直し
+### Deduplication and retries during processing
 
-- 受け付けの記録 (`delivery_dedup`) の鍵 (`event_key`) は、アカウントと `event_id` の HMAC-SHA256。
-  - `event_id` に X の ID などが入りうるので、生の値も、鍵のないハッシュも DB に置かない。`mention:<ツイートの ID>` のような推しやすい値は、鍵のないハッシュでは、候補をハッシュにして確かめられる。
-  - アカウントを入れ、同じ `event_id` でもアカウントごとに違う鍵にする (アカウントどうしを結び付けさせない)。
-  - 鍵は、デバイストークンの指紋の鍵 (入れ替えない。ADR-0005) を使い、頭の文 (`twitter-studio/event-key/v1`) で用途を分ける。
-  - 長さが決まるので、APNs の `apns-collapse-id` (64 バイトまで) にも使える。
-- 記録には、状態 (`processing`、`done`)、最後に書いた時刻、リースの印 (`lease_id`) を持たせる。時刻はサーバーの時刻を書く (送り手の時刻で、記録を早く消させない)。
-- 先に記録の状態を 1 行だけ読み、済んだ重複と処理中のやり直しには、1 日の上限より先に答える (上限に届いた後も、やり直しの答えを変えない)。受け付けるかは、記録を書く 1 文で決め直す (読んだ後にほかの要求が先に受け付けたとき)。
-- 初めてのイベント: 1 日の数を数え、記録を `processing` で置き、端末へ送り、`done` にして 202 (`status: "accepted"`)。
-- 送り終えたイベント (`done`) のやり直し: 送らずに 202 (`status: "duplicate"`)。
-- 送っている途中 (`processing`) のやり直し: 409 と `Retry-After: 30`。
-- `processing` のまま 2 分を過ぎた記録は、Worker が途中で落ちたものとみなし、やり直しで引き継いで送る。
-- 受け付けと引き継ぎのたびに、リースの印を変える。済みにする (`completeEvent`) のと、消す (`releaseEvent`) のは、今の印を持つ `processing` の記録だけ。引き継がれた後の前の要求は、記録を消すことも済みにすることもできない (消すと、3 回目の要求も受け付けて、もう 1 回送ってしまう)。
-- 端末へ送る時間は 60 秒まで (リースの 2 分より短い)。送り手 (`PushGateway`) には、残りの時間の `AbortSignal` を渡す。時間を過ぎたら、残りの端末には送らない。
-- 受け付けの記録を書けないとき (D1 など): 503 と `Retry-After: 60`。
-- 送る途中で失敗したとき (D1、鍵の設定など): 今の印の記録を消し、503 と `Retry-After: 60` を返す。途中まで送っていたら、やり直しで同じ通知が 2 回届きうる (配信は少なくとも 1 回。ADR-0001 §5)。
-- 送った後に記録を済みにできないとき: 送ったので 202 を返し、ログに出す。記録は処理中のまま残り、リースが切れた後のやり直しで、もう 1 回送りうる。
-- 済みにしようとしたら、リースが切れてほかの要求に引き継がれていたとき: 済みにせず (引き継いだ要求が送って済みにする)、`relay_lease_lost` をログに出す。同じ通知が 2 回届く。
+- Compute the key (`event_key`) for acceptance records (`delivery_dedup`) as the HMAC-SHA256 of the account and `event_id`.
+  - An `event_id` may contain an X ID. Store neither the raw value nor an unkeyed hash in the database. Predictable values such as `mention:<tweet ID>` could be identified by hashing candidates and comparing them to an unkeyed hash.
+  - Including the account produces different keys across accounts for the same `event_id` and prevents linking accounts.
+  - Use the device token fingerprint key, which stays fixed (ADR-0005). Separate this purpose with the prefix `twitter-studio/event-key/v1`.
+  - The fixed length also fits the APNs `apns-collapse-id` limit of 64 bytes.
+- Store the state (`processing` or `done`), last update time and lease marker (`lease_id`). Use server time to prevent senders from expiring records early.
+- First read the state of a single record. Answer completed duplicates and in-flight retries before checking the daily cap so responses stay consistent even at the cap. Recheck acceptance in the single write statement in case another request won the race after the read.
+- For a new event, count it toward daily usage, insert a `processing` record, deliver to devices, mark `done` and return 202 (`status: "accepted"`).
+- For a completed event (`done`), return 202 (`status: "duplicate"`) without resending.
+- For an in-flight event (`processing`), return 409 with `Retry-After: 30`.
+- After 2 minutes in `processing`, assume the Worker stopped mid-delivery. Allow a retry to take over and send.
+- Change the lease marker on each acceptance or takeover. Only a `processing` record with the current marker can be completed (`completeEvent`) or deleted (`releaseEvent`). The previous request loses both rights after takeover. If it could delete the record, a third request could be accepted and send yet again.
+- Cap device delivery at 60 seconds, below the 2-minute lease. Pass `PushGateway` an `AbortSignal` for the remaining time. Stop sending to remaining devices at timeout.
+- If writing the acceptance record fails (for example, in D1), return 503 with `Retry-After: 60`.
+- On mid-delivery failure (D1, key configuration or similar), delete the record matching the current marker and return 503 with `Retry-After: 60`. If some sends already succeeded, a retry can deliver twice (at-least-once delivery, ADR-0001 §5).
+- If marking a record complete fails after sending, log the failure and return 202 because delivery already ran. The record remains in progress. A retry after lease expiration may resend.
+- If another request has taken over an expired lease by completion time, leave completion to that request and log `relay_lease_lost`. The new holder sends and completes the record, resulting in duplicate delivery.
 
-### 端末へ送る
+### Device delivery
 
-- 送り先は、アカウントの、有効で、トークンを持っていることを確かめた端末 (`listActiveDevices`、ADR-0004、ADR-0008)。暗号文を読めない端末は飛ばし、ほかの端末には送る。
-- 送り先の端末がなければ、受け付けの記録を書かずに 202 を返す (D1 の書き込みを使わない)。
-- 送るのは `PushGateway` (設計書 §5)。APNs へ送る部分は APNS-002 で作る。それまでは送らない (確かめた端末もない)。
-- 端末ごとの結果:
-  - `invalid_token` (APNs の 410、BadDeviceToken): 端末を止める (`invalidateDevice`)。
-  - `retry_later`、`failed`: 今は中継の入口ではやり直さず、イベントは `done` にする (その通知は届かない)。やり直しの仕組み (Queues か、限りのあるやり直し) は APNS-002 で決める。
-  - 結果の数だけをログに出す (トークン、端末の ID は出さない)。送れなかった端末 (読めない暗号文、`failed`、`retry_later`、時間切れ) があれば error で出し、運営が気づけるようにする (鍵の入れ替えの誤りなど)。
-- プレビューのない通知は、アプリの訳 (`loc-key`) で定型文を出す。
-  - 形: `{"aps":{"alert":{"loc-key":"You have a new notification."},"sound":"default"},"event_type":"mention","post_id":"…"}`。
-  - 送信元が端末のアプリで発行した経路の UUID を `route_id` として指定できる。運営 API は通知と再送にそのまま渡す。送り先は中継の資格情報から決める。既存の送信元は引き続き `route_id` を省略できる。
-  - プレビューがある場合、API が見出しを `@ユーザー名` に組み立て、抜粋を本文にする。任意の見出しやタップ先 URL を受けない。プレビューは APNs と遅延再送用 Queue に渡り、D1 とログには保存しない。
-  - プレビューがある場合、`mutable-content` を付け、`actor` (`username`、任意の `name` と `image`) を入れる。アプリの通知拡張が、送った人の Communication Notifications として作り直す (2026-11-12、オーナーの判断。ツイートのプレビューの決まりは notification-docs の ADR-0005、DM は ADR-0006)。見出しと本文は残すので、通知拡張が動かないときは今までどおりに出る。表示名とアイコンは `author` と同じアカウントのものを使う。D1 とログには保存しない。
-  - アプリは `loc-key` の訳を持ち、`post_id` を確かめてから、X の決まった画面だけを開く (IOS-001)。iOS は `loc-key` をアプリ本体の bundle から引くので、訳はアプリのターゲットに置く (Tweetbox の画面の訳がある TweetboxUI パッケージではない)。
-- フォロー通知には `mutable-content` を付け、受け取った `follower_username` を残す。表示名か画像 URL もあるときは、投稿と同じ `actor` にユーザー名と受け取った情報を入れる。通知拡張はフォローした人の情報を使い、プロフィールがないときは従来どおりユーザー名付きの文言かフォロー専用の定型文を表示する。通知拡張が動かない場合は汎用の定型文を表示する。
-  - ユーザー名・表示名・画像 URL は APNs と遅延再送用 Queue に渡し、D1 とログには保存しない。再送でも `actor` があるときは `username` と `follower_username` が大文字・小文字まで一致し、表示名か画像 URL を含むことを確かめる。
-  - 接続テスト用の `pairing_test_<UUIDv4>` は Worker が `follow` として送る。フォロー元の情報も `mutable-content` も付けず、汎用の定型文で届ける。
+- Target active devices on the account with verified token possession (`listActiveDevices`, ADR-0004 and ADR-0008). Skip devices with unreadable ciphertext and continue with the others.
+- With no destination devices, return 202 without writing an acceptance record to conserve D1 writes.
+- Use `PushGateway` (design §5). APNS-002 will implement APNs delivery. Until then, send nothing. There are no verified devices yet.
+- Handle per-device results as follows.
+  - On `invalid_token` (APNs 410 or BadDeviceToken), disable the device (`invalidateDevice`).
+  - For `retry_later` and `failed`, the relay endpoint initially skips retries and marks the event `done`, losing that notification. APNS-002 will choose a retry mechanism (Queues or bounded retries).
+  - Log only counts per result. Omit tokens and device IDs. If any device misses delivery due to unreadable ciphertext, `failed`, `retry_later` or timeout, log at error level to alert operators to problems such as a key rotation error.
+- For notifications without a preview, use the app's localized stock message (`loc-key`).
+  - The format is `{"aps":{"alert":{"loc-key":"You have a new notification."},"sound":"default"},"event_type":"mention","post_id":"…"}`.
+  - The sender may supply a route UUID issued by the app on the device as `route_id`. The operator's API passes it through unchanged for delivery and retries. The relay credential determines the destination. Existing senders can continue to omit `route_id`.
+  - When a preview is present, the API builds the title as `@username` and uses the excerpt as the body. Reject arbitrary titles and tap destination URLs. Pass previews to APNs and the delayed retry queue. Keep them out of D1 and logs.
+  - For previews, set `mutable-content` and include `actor` (`username` and optional `name` and `image`). The app's notification extension rebuilds the notification as a Communication Notification from the sender (owner decision, 2026-11-12. See notification-docs ADR-0005 for tweet previews and ADR-0006 for DMs). Preserve the title and body for display if the extension does not run. Use the display name and icon of the same account as `author`. Keep them out of D1 and logs.
+  - The app supplies the `loc-key` translation, validates `post_id` and opens only predefined X screens (IOS-001). iOS resolves `loc-key` from the main app bundle, so put translations in the app target. Tweetbox's screen translations live separately in the TweetboxUI package.
+- Set `mutable-content` for follow notifications and preserve any `follower_username`. When a display name or image URL is available, include the username and supplied details in the same `actor` format used for posts. The notification extension uses the follower's details. Without profile information, it retains the previous username-based message or fixed follow message. If the extension does not run, display the generic stock message.
+  - Pass usernames, display names and image URLs to APNs and the delayed retry queue. Keep them out of D1 and logs. On retry, when `actor` exists, verify that `username` exactly matches `follower_username` including case and that a display name or image URL is present.
+  - The Worker sends the connection test `pairing_test_<UUIDv4>` as `follow`. Omit follower information and `mutable-content` and deliver the generic stock message.
 
-### 回数の制限
+### Rate limits
 
-- アカウントごと (`RELAY_RATE_LIMITER`、`relay:<アカウントの ID>`、1 分に 30 回)。中継の資格情報を確かめた後、本文を確かめる前に数える (形の違う本文も数える)。namespace は 1004 (ADR-0006 の台帳)。
-- アカウントごとの 1 日の上限 (1,000 件)。新しいイベント (記録がないもの) のときだけ、アカウントごとに 1 行の数え役 (`relay_usage`) を 1 文で増やし、超えたら 429 と、次の UTC の 0 時までの秒数の `Retry-After` を返す。
-  - 数える日は UTC の 0 時から。D1 の無料のプランの枠が戻る時刻にそろえ、1 つの日に上限の 2 日分が入らないようにする。
-  - 止まった処理中の記録の引き継ぎは数えない (最初に受け付けたときに数えている)。上限の後でも引き継いで送る。
-  - 送れずに記録を消したイベントのやり直しは、もう 1 回数える (数を戻さない)。多めに数えるだけで、上限を越えることはない。
-  - Rate Limiting のバインディングで選べる期間は 10 秒か 60 秒だけなので、1 日の上限は DB で持つ。
-  - 受け付けの記録の数を数えると、上限に近いアカウントの要求のたびに、上限の数だけ行を読み、D1 の読み込みの枠を使い切る (再レビューで分かった)。数え役なら、読むのも書くのも 1 行で、数えてから書くまでの隙間もない。
-- D1 の書き込みの見積もり: 1 件の受け付けで、数え役 (1 行)、記録の挿入 (表と主キーの索引で 2 行)、済みにする (1 行)、7 日後の掃除 (2 行) の、およそ 6 行を書く。1 つのアカウントが上限まで使うと 1 日に約 6,000 行で、無料のプランの枠 (1 日 10 万行) は、上限まで使うアカウントが 16 ほどで尽きる。
-- D1 の読み込みの見積もり: 端末のあるアカウントの 1 回の要求で、およそ 10 行を読む (受け付け 11〜12 行、重複 8 行、1 日の上限の 429 で 9 行、端末なしで 5 行)。1 分の上限 (30 回) で送り続けると、1 日に約 40 万行で、無料のプランの枠 (1 日 500 万行) は、上限で送り続けるアカウントが 12 ほどで尽きる。
-  - 1 分の上限を越えた要求も、資格情報を確かめてから 429 になるので、1 回に約 4 行を読む。この要求の数は 1 分の上限では縛られず、Workers の要求の数の枠でしか縛られない。
-  - 定期の掃除は、使わなくなった端末を探すのに毎日、端末の行をほぼすべて 1 回読み (ADR-0004)、使われなくなったアカウントを探すのに、アカウントごとに 2〜6 行を読む (ADR-0010)。
-- どちらかの枠が尽きると、UTC の 0 時まで、すべてのアカウントの登録と中継が止まる。招待制のあいだは足りるとし、テストをする人が増える前か、登録を開く前 (AUTH-003) に、有料のプランか、全体の上限を決める。
-- 定期の掃除は、1 つの Cron の式 (`17,27,37,47 18 * * *`) の、発火する分ごとに分ける (1 回の呼び出しで D1 に投げる問い合わせは、無料のプランで 50 まで。バッチは 1 回と数える)。どれも 45 問い合わせまでにする。1 日に消せる数は次のとおり。
-  - 受け付けの記録: 4.5 万件 (アカウントごとの上限の 45 アカウント分)。
-  - 使ったチャレンジ、セッション、取り消した資格情報、端末の確かめの記録: 表ごとに 1.5 万件。セッションはインストールごとに 5 つまでしか残らず、チャレンジは 1 人で 1 日に数十件。鍵を持つ人がわざと増やしても、D1 の書き込みの枠の方が先に尽きる。
-  - 端末: 2.2 万件。使われなくなったアカウント: 40。
-  - Cron の 1 回の CPU の時間は、無料のプランで 10 ms まで。溜まった行が多いときに超えうるが、区切りごとに確定するので、次の日に続きから進む (確かめていない)。受け付けの記録は、索引を使わず rowid の順 (ほぼ受け付けた順) に読んで探す。アカウントの順の索引で読むと、区切りごとに、前のアカウントの新しい行を読み直す。受け付けた時刻の索引は置かない (受け付けのたびの書き込みが増えるため)。
-- 資格情報を確かめる前 (偽のトークンで D1 を引かせる要求) は、まだ数えない。利用者の Worker からの要求は Cloudflare の IP から届き、多くの利用者で同じ IP になりうると考えている。そのため、IP ごとの制限 (`CLIENT_RATE_LIMITER`) はそのままでは付けない。実際にどの IP が `CF-Connecting-IP` に入るかを、デプロイした Worker どうしで確かめてから決める (APNS-001 でデプロイするときに確かめる)。それまでの危険は、D1 の読み込み (無料のプランで 1 日 500 万行) と Workers の要求の数を使われること。
+- Allow 30 requests per account per minute (`RELAY_RATE_LIMITER`, `relay:<account ID>`). Count after validating the relay credential and before validating the body so malformed bodies count too. Use namespace 1004 (registry in ADR-0006).
+- Cap each account at 1,000 events per day. Only for new events with no record, increment a single per-account counter row (`relay_usage`) in one statement. Above the cap return 429 and a `Retry-After` giving seconds until the next UTC midnight.
+  - Start each day at midnight UTC, matching the D1 free plan's reset to prevent two days of allowed usage in one quota window.
+  - Exclude takeovers of stalled in-progress records. Initial acceptance already counted them. Allow takeover and delivery even at the cap.
+  - Count retries again if delivery failed and the record was deleted. Never decrement the counter. This may overcount but cannot exceed the cap.
+  - The Rate Limiting binding supports only 10- or 60-second periods, so store the daily cap in the database.
+  - Counting acceptance records on each request near the cap would read roughly the cap's worth of rows each time and exhaust D1 reads, as a follow-up review found. A counter reads and writes one row and closes the gap between counting and writing.
+- **Estimated D1 writes.** Each accepted event writes roughly 6 rows. The counter costs 1, inserting the record costs 2 (table and primary key index), completion costs 1 and cleanup after 7 days costs 2. An account at its cap writes around 6,000 rows daily. About 16 such accounts exhaust the free plan's 100,000 daily writes.
+- **Estimated D1 reads.** A request for an account with a device reads roughly 10 rows (11–12 on acceptance, 8 for duplicates, 9 for a daily-cap 429 and 5 without a device). Sustained requests at the per-minute limit of 30 read about 400,000 rows per day. Around 12 such accounts exhaust the free plan's 5 million daily reads.
+  - Even requests over the per-minute limit read about 4 rows because credential validation precedes the 429. Only the Workers request quota limits the volume of these requests.
+  - Daily cleanup reads nearly every device row once to find unused devices (ADR-0004) and 2–6 rows per account to find abandoned accounts (ADR-0010).
+- Exhausting either quota stops enrollment and relaying for all accounts until midnight UTC. This capacity should suffice during invitation-only testing. Before expanding testing or opening enrollment (AUTH-003), choose a paid plan or an overall cap.
+- Divide periodic cleanup by the firing minute of one Cron expression (`17,27,37,47 18 * * *`). The free plan allows 50 D1 queries per invocation, counting a batch as one. Limit each run to 45 queries. Daily cleanup capacity follows.
+  - 45,000 acceptance records, equivalent to 45 accounts at their daily cap.
+  - 15,000 rows per table for used challenges, sessions, revoked credentials and device verification records. Each installation retains only 5 sessions, and users typically consume a few dozen challenges daily. A key holder deliberately generating more would exhaust D1 writes first.
+  - 22,000 devices and 40 abandoned accounts.
+  - The free plan limits CPU time per Cron invocation to 10 ms. A large backlog may exceed that, but each batch commits separately, so cleanup should resume the next day (unverified). Scan acceptance records by rowid, roughly in acceptance order, without an index. An account-ordered index would repeatedly read recent records of earlier accounts in every batch. Omit an acceptance-time index to avoid extra writes per event.
+- We initially omit counting before credential validation, including fake tokens that trigger D1 lookups. We expect requests from users' Workers to share Cloudflare IPs and therefore avoid applying `CLIENT_RATE_LIMITER` unchanged. Decide after checking `CF-Connecting-IP` between deployed Workers during APNS-001 deployment. Until then, the risk is exhaustion of D1 reads (5 million daily on the free plan) and Workers requests.
 
-### 送り手 (利用者の Worker) との約束
+### Contract with the sender (user's Worker)
 
-- 409、429、503、500 は、`Retry-After` の秒数 (なければ 60 秒) を待ってやり直す。
-- 401、403、413、415、422 は同じ内容でやり直さない (401 は資格情報を入れ替えたときなので、利用者に知らせる。ADR-0007)。旧版の中継との互換性のため、フォローで 422 が返った場合は、送信回数の上限内で表示名と画像 URL、次にユーザー名を省き、同じイベント ID で送り直せる。
-- やり直しは、イベントの時刻から 1 日以内に終える (受け付けの記録を残す期間と、イベントの古さの上限の内側にするため)。
+- For 409, 429, 503 or 500, wait the number of seconds in `Retry-After` (default 60) before retrying.
+- For 401, 403, 413, 415 or 422, never retry the same content. Notify the user on 401 because the credential may have rotated (ADR-0007). For compatibility with older relays, after a follow 422 the sender may retry the same event ID without the display name and image URL, then without the username, within the attempt limit.
+- Finish retries within 1 day of the event time to stay inside both the acceptance retention window and the maximum event age.
 
-## 採らなかった案
+## Alternatives considered
 
-- **送り手の題や本文を、そのまま通知に出す**: 送り手が、ほかのアプリや運営を装った文や、外部の URL を送れる。中身を運ばない文を既定にする設計書の決定とも合わない。
-- **受け付けの記録に、送り手の `occurred_at` を書く**: 送り手が記録を過去の日付にして、早く消させ、やり直しで 2 回送らせられる。
-- **処理中のやり直しに 202 を返す**: 1 回目が失敗して記録を消したとき、もう誰もやり直さず、通知が届かない。
-- **処理中のやり直しに 503 を返す**: やり直す点は同じだが、送れなかった (503) と、送っている途中 (409) を、送り手のログで分けられるようにする。
-- **漏れた中継の資格情報で、使われそうな `event_id` を先に送って、正規の通知を重複として止める**: 防げない (送り手が決める ID なので)。資格情報を入れ替えれば止まる (ADR-0007)。`event_id` を推しにくくするのは、送り手 (USER-001) の作り方で行う。
-- **端末ごとの `retry_later` で、イベント全体を 503 にする**: 送れた端末にも、やり直しで 2 回届く。端末ごとのやり直しは、APNs へ送る部分 (APNS-002) で持つ。
+- **Display the sender's title or body verbatim.** Senders could impersonate another app or the operator or include external URLs. This also conflicts with the design's default of messages without content.
+- **Use the sender's `occurred_at` in acceptance records.** A sender could backdate records to trigger early deletion and duplicate delivery on retry.
+- **Return 202 for retries in progress.** If the first attempt failed and deleted its record, nobody would retry and the notification would be lost.
+- **Return 503 for retries in progress.** Both statuses trigger retries, but sender logs should distinguish failed delivery (503) from delivery in progress (409).
+- **Prevent preemption using a leaked relay credential and predictable `event_id` values.** A holder can submit likely IDs first and suppress genuine notifications as duplicates. Sender-chosen IDs make this unavoidable. Credential rotation stops it (ADR-0007). The sender (USER-001) should make `event_id` hard to predict.
+- **Return 503 for the whole event on a device's `retry_later`.** Retries would duplicate delivery to successful devices. APNs delivery (APNS-002) will handle retries per device.
 
-## 影響
+## Consequences
 
-- APNs へ送る部分 (APNS-002) は、`PushGateway` を作り、`createApp` に渡す。端末ごとのやり直しと、`apns-collapse-id` (`event_id` を 64 バイトに収める) も決める。
-- 利用者の Worker (USER-001) は、上の約束のとおりにやり直す。
-- アプリ (IOS-001) は、`You have a new notification.` の訳を持ち、`event_type` と `post_id` を確かめてから開く。
+- APNs delivery (APNS-002) implements `PushGateway` and passes it to `createApp`. It also defines per-device retries and `apns-collapse-id` (fit `event_id` within 64 bytes).
+- The user's Worker (USER-001) follows the retry contract above.
+- The app (IOS-001) localizes `You have a new notification.` and validates `event_type` and `post_id` before opening the destination.
 
-## APNS-002 での具体化
+## APNS-002 implementation
 
-[ADR-0011](0011-apns-delivery.md) で直接送信と遅延再送を定めた。一時障害は端末ごとに Queue へ渡し、渡せた結果を `queued` として受け付けを完了する。受理した中継の資格情報の取り消し・入れ替えも、待機中の再送に反映する。古い応答で新しい登録を止めないよう、無効化では登録時の暗号文と APNs の時刻も照合する。
+[ADR-0011](0011-apns-delivery.md) defines direct delivery and delayed retries. For transient failures, enqueue per-device jobs and complete acceptance with the result `queued` when enqueueing succeeds. Apply revocation or rotation of the credential used at intake to pending retries too. Before invalidation, compare both the registration ciphertext and the APNs timestamp so stale responses cannot disable a new registration.

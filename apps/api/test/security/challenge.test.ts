@@ -11,8 +11,8 @@ import {
 
 const now = new Date("2026-11-04T00:00:00.000Z");
 
-describe("チャレンジ", () => {
-  it("出したチャレンジは、同じ用途で期限内なら確かめられ、使ったものとして記録する nonce と期限を返す", async () => {
+describe("Challenges", () => {
+  it("verifies an unexpired challenge for its intended purpose and returns the nonce and expiry for recording its use", async () => {
     const key = await loadChallengeKey(env.CHALLENGE_SIGNING_KEY, env.DEVICE_TOKEN_KEY_CHECKS);
     const issued = await issueChallenge(key, "enroll", now);
 
@@ -22,7 +22,7 @@ describe("チャレンジ", () => {
     expect(verified.expiresAt).toEqual(new Date(now.getTime() + CHALLENGE_TTL_MS));
   });
 
-  it("毎回違うチャレンジになる", async () => {
+  it("issues a different challenge each time", async () => {
     const key = await loadChallengeKey(env.CHALLENGE_SIGNING_KEY, env.DEVICE_TOKEN_KEY_CHECKS);
 
     expect((await issueChallenge(key, "enroll", now)).challenge).not.toBe(
@@ -30,7 +30,7 @@ describe("チャレンジ", () => {
     );
   });
 
-  it("用途の違うもの、期限を過ぎたもの、作った覚えのない先の期限のものは拒む", async () => {
+  it("rejects wrong-purpose, expired, and implausibly long-lived challenges", async () => {
     const key = await loadChallengeKey(env.CHALLENGE_SIGNING_KEY, env.DEVICE_TOKEN_KEY_CHECKS);
     const issued = await issueChallenge(key, "enroll", now);
     const future = await issueChallenge(key, "enroll", new Date(now.getTime() + 60 * 60 * 1000));
@@ -46,7 +46,7 @@ describe("チャレンジ", () => {
     );
   });
 
-  it("書き換えたもの、ほかの鍵で署名したもの、形の違うものは拒む", async () => {
+  it("rejects altered challenges, signatures by a different key, and malformed challenges", async () => {
     const key = await loadChallengeKey(env.CHALLENGE_SIGNING_KEY, env.DEVICE_TOKEN_KEY_CHECKS);
     const otherKey = await loadChallengeKey(
       "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=",
@@ -74,7 +74,7 @@ describe("チャレンジ", () => {
     }
   });
 
-  it("署名の鍵がない、形が違う、デバイストークンの鍵と同じときは、鍵の設定の誤りとして扱う", async () => {
+  it("reports missing, malformed, or reused device token keys as signing key configuration errors", async () => {
     const deviceTokenKeys = JSON.parse(env.DEVICE_TOKEN_KEYS) as { keys: Record<string, string> };
     for (const encoded of [
       undefined,

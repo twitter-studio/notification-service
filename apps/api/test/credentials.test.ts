@@ -44,8 +44,8 @@ async function activeAccountOf(secret: string | undefined) {
     ?.accountId;
 }
 
-describe("中継の資格情報の入れ替え", () => {
-  it("セッションと端末の鍵の署名で入れ替えると、新しい秘密を返し、前のものは使えなくなる", async () => {
+describe("Relay credential rotation", () => {
+  it("returns a new secret and invalidates the old one on rotation with a session and device signature", async () => {
     const { device, enrolled } = await enrollNewDevice();
 
     const response = await rotate(device, enrolled);
@@ -59,7 +59,7 @@ describe("中継の資格情報の入れ替え", () => {
     expect(await activeAccountOf(enrolled.relay_secret)).toBeUndefined();
   });
 
-  it("続けて入れ替えると、使えるのは最後のものだけ", async () => {
+  it("leaves only the most recent credential active after successive rotations", async () => {
     const { device, enrolled } = await enrollNewDevice();
 
     const first = await (await rotate(device, enrolled)).json<Rotated>();
@@ -75,7 +75,7 @@ describe("中継の資格情報の入れ替え", () => {
     expect(rows?.count).toBe(1);
   });
 
-  it("セッションだけ、ほかの鍵の署名、ほかの用途のチャレンジや文では、入れ替えられない", async () => {
+  it("rejects a session alone, a different signing key, and a challenge or message for another purpose", async () => {
     const { device, enrolled } = await enrollNewDevice();
     const other = await newDeviceKey();
 
@@ -108,11 +108,11 @@ describe("中継の資格情報の入れ替え", () => {
       }),
       401,
     );
-    // どれも、前の資格情報を取り消していない。
+    // None of these attempts revoked the previous credential.
     expect(await activeAccountOf(enrolled.relay_secret)).toBe(enrolled.account_id);
   });
 
-  it("同じチャレンジでは 2 回入れ替えられない", async () => {
+  it("prevents rotating twice with the same challenge", async () => {
     const { device, enrolled } = await enrollNewDevice();
     const challenge = await issueTestChallenge("relay_credential");
     const signature = await device.sign(
@@ -123,7 +123,7 @@ describe("中継の資格情報の入れ替え", () => {
     await expectProblem(await rotate(device, enrolled, { challenge, signature }), 409);
   });
 
-  it("ほかのアカウントのセッションでは、そのアカウントの資格情報を入れ替えるだけで、ほかのアカウントには触れない", async () => {
+  it("rotates credentials only for the account identified by the session", async () => {
     const alice = await enrollNewDevice();
     const bob = await enrollNewDevice();
 
@@ -133,7 +133,7 @@ describe("中継の資格情報の入れ替え", () => {
     expect(await activeAccountOf(bob.enrolled.relay_secret)).toBe(bob.enrolled.account_id);
   });
 
-  it("同時に入れ替えても、使える資格情報は 1 つだけ", async () => {
+  it("leaves just one active credential after concurrent rotations", async () => {
     const { device, enrolled } = await enrollNewDevice();
 
     const responses = await Promise.all([rotate(device, enrolled), rotate(device, enrolled)]);
@@ -147,7 +147,7 @@ describe("中継の資格情報の入れ替え", () => {
     expect(rows?.count).toBe(1);
   });
 
-  it("署名が違うときはチャレンジを使ったことにせず、正しい署名なら同じチャレンジで入れ替えられる", async () => {
+  it("preserves the challenge after an invalid signature so a valid signature can authorize rotation", async () => {
     const { device, enrolled } = await enrollNewDevice();
     const challenge = await issueTestChallenge("relay_credential");
     await expectProblem(
@@ -158,7 +158,7 @@ describe("中継の資格情報の入れ替え", () => {
     expect((await rotate(device, enrolled, { challenge })).status).toBe(201);
   });
 
-  it("中継の資格情報をセッションとして出しても、入れ替えられない", async () => {
+  it("rejects a relay credential supplied in place of a session", async () => {
     const { device, enrolled } = await enrollNewDevice();
 
     await expectProblem(
@@ -167,7 +167,7 @@ describe("中継の資格情報の入れ替え", () => {
     );
   });
 
-  it("DB には新しい秘密の平文を置かない", async () => {
+  it("never stores the new plaintext secret in the database", async () => {
     const { device, enrolled } = await enrollNewDevice();
     const body = await (await rotate(device, enrolled)).json<Rotated>();
 
@@ -180,9 +180,9 @@ describe("中継の資格情報の入れ替え", () => {
     expect(await activeAccountOf(body.relay_secret)).toBe(enrolled.account_id);
   });
 
-  it("1 時間に作れる数を超えると 429 で、前の資格情報を残す", async () => {
+  it("returns 429 above the hourly issuance limit and preserves the previous credential", async () => {
     const { device, enrolled } = await enrollNewDevice();
-    // 登録の 1 つと合わせて、上限の 1 つ手前まで作った形にする。
+    // Including the credential issued at enrollment, leave one slot below the limit.
     const filler = Array.from({ length: MAX_RELAY_CREDENTIALS_PER_HOUR - 2 }, () =>
       env.DB.prepare(
         "INSERT INTO relay_credentials (id, account_id, secret_hash, created_at, revoked_at) VALUES (?, ?, ?, ?, ?)",
@@ -198,7 +198,7 @@ describe("中継の資格情報の入れ替え", () => {
     expect(await activeAccountOf(last.relay_secret)).toBe(enrolled.account_id);
   });
 
-  it("取り消しの入口を使い切られても、入れ替えはできる", async () => {
+  it("allows rotation even when the revocation quota is exhausted", async () => {
     const { device, enrolled } = await enrollNewDevice();
     await expectLimitReached(5, async () => {
       const response = await call("DELETE", `/v1/relay-credentials/${crypto.randomUUID()}`, {
@@ -209,7 +209,7 @@ describe("中継の資格情報の入れ替え", () => {
     expect((await rotate(device, enrolled)).status).toBe(201);
   });
 
-  it("入れ替えすぎると 429", async () => {
+  it("returns 429 for excessive rotations", async () => {
     const { device, enrolled } = await enrollNewDevice();
     await expectLimitReached(5, async () =>
       outcomeOf((await rotate(device, enrolled)).status, 201),
@@ -217,8 +217,8 @@ describe("中継の資格情報の入れ替え", () => {
   });
 });
 
-describe("中継の資格情報の取り消し", () => {
-  it("自分のアカウントの資格情報を取り消すと 204 で、もう使えない", async () => {
+describe("Relay credential revocation", () => {
+  it("returns 204 and disables the account's own credential", async () => {
     const { enrolled } = await enrollNewDevice();
 
     const response = await call("DELETE", `/v1/relay-credentials/${enrolled.relay_credential_id}`, {
@@ -229,7 +229,7 @@ describe("中継の資格情報の取り消し", () => {
     expect(await activeAccountOf(enrolled.relay_secret)).toBeUndefined();
   });
 
-  it("ほかのアカウントのもの、取り消し済み、ないものは 404 で、ほかのアカウントのものは取り消さない", async () => {
+  it("returns 404 for foreign, revoked, or missing credentials without affecting another account", async () => {
     const alice = await enrollNewDevice();
     const bob = await enrollNewDevice();
     const revoke = (id: string | undefined) =>
@@ -243,7 +243,7 @@ describe("中継の資格情報の取り消し", () => {
     await expectProblem(await revoke("not-a-uuid"), 422);
   });
 
-  it("セッションがない、取り消したインストールのセッションでは、取り消せない", async () => {
+  it("denies revocation without a session or with a session for a revoked installation", async () => {
     const { enrolled } = await enrollNewDevice();
     const path = `/v1/relay-credentials/${enrolled.relay_credential_id}`;
 

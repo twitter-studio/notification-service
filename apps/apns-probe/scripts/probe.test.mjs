@@ -21,7 +21,7 @@ const result = {
   reason: null,
 };
 
-test("APNs JWT は ES256 の64バイト署名で、秘密鍵を含まず、検証窓は10分", () => {
+test("uses a 64-byte ES256 signature for APNs JWTs, excludes the private key, and limits probes to ten minutes", () => {
   const now = Date.now();
   const value = prepareCredentials({
     privateKey: pem,
@@ -52,7 +52,7 @@ test("APNs JWT は ES256 の64バイト署名で、秘密鍵を含まず、検�
   assert.equal(JSON.stringify(value).includes("PRIVATE KEY"), false);
 });
 
-test("秘密は0600で新規保存し、既存ファイルとGit管理内には書かない", async () => {
+test("creates secrets with mode 0600 without overwriting files or writing inside a Git repository", async () => {
   const folder = await mkdtemp(join(tmpdir(), "apns-probe-test-"));
   try {
     const path = join(folder, "credentials.json");
@@ -68,7 +68,7 @@ test("秘密は0600で新規保存し、既存ファイルとGit管理内には�
   }
 });
 
-test("CLI はリダイレクトを拒否し、応答の未知の項目を捨てる", async () => {
+test("rejects CLI redirects and drops unknown response fields", async () => {
   const value = await sendProbe({
     origin: "https://notification-apns-probe.example.workers.dev",
     credentials: credentials(),
@@ -81,7 +81,7 @@ test("CLI はリダイレクトを拒否し、応答の未知の項目を捨て�
   assert.deepEqual(value, result);
 });
 
-test("送り先のpath・query・HTTPと、不正な応答を受けない", async () => {
+test("rejects destination paths, queries, plain HTTP, and invalid responses", async () => {
   for (const origin of [
     "http://test.workers.dev",
     "https://test.workers.dev/other",
@@ -109,7 +109,7 @@ test("送り先のpath・query・HTTPと、不正な応答を受けない", asyn
   );
 });
 
-test("Git外のsymlinkからGit内の保存先を指しても秘密を書き出さない", async () => {
+test("prevents secret writes through symlinks pointing into a Git repository", async () => {
   const folder = await mkdtemp(join(tmpdir(), "apns-probe-symlink-"));
   try {
     const repository = join(folder, "repository");

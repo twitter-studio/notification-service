@@ -19,8 +19,8 @@ async function requestWith(authorization?: string) {
   );
 }
 
-describe("中継の資格情報の確かめ", () => {
-  it("使える資格情報なら、そのアカウントと資格情報を置いて通し、使った時刻を残す", async () => {
+describe("Relay credential verification", () => {
+  it("accepts a valid credential, sets the account and credential in context, and records last use", async () => {
     const { enrolled } = await enrollNewDevice();
 
     const response = await requestWith(`Bearer ${enrolled.relay_secret}`);
@@ -36,7 +36,7 @@ describe("中継の資格情報の確かめ", () => {
     expect(row?.last_used_at).not.toBeNull();
   });
 
-  it("ない、形が違う、セッションのトークン、知らない、取り消した、期限切れ、取り消したインストール、止めたアカウントのものは 401", async () => {
+  it("returns 401 for missing, malformed, session, unknown, revoked, or expired tokens and for revoked installations or disabled accounts", async () => {
     const valid = await enrollNewDevice();
     const revoked = await enrollNewDevice();
     await revokeRelayCredential(createDb(env.DB), {

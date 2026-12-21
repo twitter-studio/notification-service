@@ -118,7 +118,8 @@ export function createAppAttestVerifier(anchors: {
           false,
           ["verify"],
         );
-        // Appleの手順は合成データのnonceをECDSA-SHA256で署名するため、WebCryptoにもnonceを渡す (ADR-0014)。
+        // Apple's procedure signs the nonce derived from the combined data with ECDSA-SHA256, so
+        // pass that nonce to WebCrypto (ADR-0014).
         const nonce = await sha256(concatenate(authData, await sha256(input.clientData)));
         requireValid(
           await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, raw, buffer(nonce)),

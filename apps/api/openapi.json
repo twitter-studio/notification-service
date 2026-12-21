@@ -3,19 +3,19 @@
   "info": {
     "title": "notification-service",
     "version": "1",
-    "description": "Tweetbox の通知の中継 API (twitter-studio/notification-service)。"
+    "description": "Tweetbox notification relay API (twitter-studio/notification-service)."
   },
   "components": {
     "securitySchemes": {
       "session": {
         "type": "http",
         "scheme": "bearer",
-        "description": "アカウントのセッション (tss_…、1 時間。ADR-0006)"
+        "description": "Account session (tss_…, valid for one hour, ADR-0006)"
       },
       "relay": {
         "type": "http",
         "scheme": "bearer",
-        "description": "中継の資格情報 (tsr_…。利用者の Worker が使う。ADR-0007)"
+        "description": "Relay credential used by the user's Worker (tsr_…, ADR-0007)"
       }
     },
     "schemas": {
@@ -227,7 +227,7 @@
           "installation_id": {
             "type": "string",
             "format": "uuid",
-            "description": "インストールの ID。サーバーが返した文字列 (小文字の UUID) をそのまま送る"
+            "description": "Installation ID. Send the exact lowercase UUID returned by the server"
           },
           "app_attest": {
             "$ref": "#/components/schemas/AppAttestProof"
@@ -494,12 +494,12 @@
           "post_id": {
             "type": "string",
             "pattern": "^[1-9][0-9]{0,18}$",
-            "description": "ツイートの ID。follow と dm には指定しない"
+            "description": "Tweet ID. Omit for follow and dm"
           },
           "route_id": {
             "type": "string",
             "format": "uuid",
-            "description": "アプリ内のアカウントを選ぶための識別子。DM では必須。端末への配送先は変えない"
+            "description": "Identifies the account to select in the app. Required for DMs. Does not affect device routing"
           },
           "preview": {
             "type": "object",
@@ -528,35 +528,35 @@
               "excerpt"
             ],
             "additionalProperties": false,
-            "description": "メンション・返信・引用ツイート・リツイート・いいねのみ。通知を起こしたアカウントの @ を除いたユーザー名と、X が返した投稿本文の抜粋。任意で、同じアカウントの表示名 (author_name) と、アイコンの URL (author_image。https://pbs.twimg.com/profile_images/ の URL で、クエリとフラグメントなし) を付けられる。アプリの通知拡張が、送った人の Communication Notifications に使う"
+            "description": "For mentions, replies, quotes, retweets, and likes only. Include the actor's username without @ and an excerpt of the post text returned by X. Optionally include the same account's display name (author_name) and profile image URL (author_image, under https://pbs.twimg.com/profile_images/ with no query or fragment). The app extension uses these fields for the sender in Communication Notifications"
           },
           "follower_username": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_]{1,15}$",
-            "description": "follow 専用。フォロー元の @ を除いたユーザー名。公開・非公開の両方が対象"
+            "description": "For follow only. Username of the follower without @, for both public and protected accounts"
           },
           "follower_name": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "description": "follow 専用。follower_username と同じアカウントの表示名。follower_username が必須"
+            "description": "For follow only. Display name of the account identified by follower_username. Requires follower_username"
           },
           "follower_image": {
             "type": "string",
             "maxLength": 512,
-            "description": "follow 専用。follower_username と同じアカウントのプロフィール画像の URL (https://pbs.twimg.com/profile_images/ で始まり、クエリとフラグメントなし)。follower_username が必須"
+            "description": "For follow only. Profile image URL of the account identified by follower_username. Must start with https://pbs.twimg.com/profile_images/ and have no query or fragment. Requires follower_username"
           },
           "dm_preview": {
             "type": "string",
             "minLength": 39,
             "maxLength": 3400,
             "pattern": "^[A-Za-z0-9_-]+$",
-            "description": "DM 専用の暗号文。アカウントルートとイベント ID に結び付け、端末で復号する"
+            "description": "DM ciphertext bound to the account route and event ID. Decrypted on the device"
           },
           "occurred_at": {
             "type": "string",
             "format": "date-time",
-            "description": "イベントが起きた時刻。UTC (末尾が Z) で送る"
+            "description": "Event time in UTC with a trailing Z"
           }
         },
         "required": [
@@ -573,10 +573,10 @@
     "/health": {
       "get": {
         "operationId": "getHealth",
-        "summary": "動いているかの確認",
+        "summary": "Check service health",
         "responses": {
           "200": {
-            "description": "動いている",
+            "description": "Service is running",
             "content": {
               "application/json": {
                 "schema": {
@@ -591,7 +591,7 @@
     "/v1/enrollments/challenge": {
       "post": {
         "operationId": "issueChallenge",
-        "summary": "登録、セッションの作り直し、中継の資格情報の入れ替え、端末の登録で、端末の鍵に署名させるチャレンジを出す",
+        "summary": "Issue a challenge for the device key to sign during enrollment, session renewal, relay credential rotation, or device registration",
         "requestBody": {
           "required": true,
           "content": {
@@ -604,7 +604,7 @@
         },
         "responses": {
           "200": {
-            "description": "チャレンジ (5 分で期限切れ。1 回だけ使える)",
+            "description": "Single-use challenge valid for five minutes",
             "content": {
               "application/json": {
                 "schema": {
@@ -614,7 +614,7 @@
             }
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -624,7 +624,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -634,7 +634,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -644,7 +644,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -654,10 +654,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -674,7 +674,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -689,7 +689,7 @@
     "/v1/enrollments": {
       "post": {
         "operationId": "enroll",
-        "summary": "端末を登録し、アカウント、セッション、中継の資格情報を作る",
+        "summary": "Enroll a device and create an account, a session, and a relay credential",
         "requestBody": {
           "required": true,
           "content": {
@@ -702,7 +702,7 @@
         },
         "responses": {
           "200": {
-            "description": "同じ鍵で、すでに登録していた。セッションだけを返す (中継の資格情報は入れ替えで作り直す。AUTH-002)",
+            "description": "Key already enrolled. Returns only a session. Rotate the relay credential to obtain a new one (AUTH-002)",
             "content": {
               "application/json": {
                 "schema": {
@@ -712,7 +712,7 @@
             }
           },
           "201": {
-            "description": "登録した。中継の資格情報 (relay_secret) は、この応答でだけ返す",
+            "description": "Enrollment succeeded. Only this response contains the relay secret (relay_secret)",
             "content": {
               "application/json": {
                 "schema": {
@@ -722,7 +722,7 @@
             }
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -732,7 +732,7 @@
             }
           },
           "401": {
-            "description": "チャレンジか署名が正しくない",
+            "description": "Invalid challenge or signature",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -742,7 +742,7 @@
             }
           },
           "403": {
-            "description": "登録を受け付けていない、招待のコードが違う、または取り消したインストールか止めたアカウントの鍵",
+            "description": "Enrollment closed, incorrect invite code, or key associated with a revoked installation or disabled account",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -752,7 +752,7 @@
             }
           },
           "409": {
-            "description": "チャレンジはもう使われた",
+            "description": "Challenge already used",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -762,7 +762,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -772,7 +772,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -782,7 +782,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -792,7 +792,7 @@
             }
           },
           "428": {
-            "description": "このインストールには初回のApp Attestが必要",
+            "description": "This installation requires initial App Attest verification",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -802,10 +802,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -822,7 +822,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -837,7 +837,7 @@
     "/v1/sessions": {
       "post": {
         "operationId": "createSession",
-        "summary": "端末の鍵の署名で、セッションを作り直す",
+        "summary": "Renew a session with a device key signature",
         "requestBody": {
           "required": true,
           "content": {
@@ -850,7 +850,7 @@
         },
         "responses": {
           "201": {
-            "description": "セッション",
+            "description": "Session",
             "content": {
               "application/json": {
                 "schema": {
@@ -860,7 +860,7 @@
             }
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -870,7 +870,7 @@
             }
           },
           "401": {
-            "description": "チャレンジ、インストール、署名のどれかが正しくない",
+            "description": "Invalid challenge, installation, or signature",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -880,7 +880,7 @@
             }
           },
           "409": {
-            "description": "チャレンジはもう使われた",
+            "description": "Challenge already used",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -890,7 +890,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -900,7 +900,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -910,7 +910,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -920,7 +920,7 @@
             }
           },
           "428": {
-            "description": "このインストールには初回のApp Attestが必要",
+            "description": "This installation requires initial App Attest verification",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -930,10 +930,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -950,7 +950,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -970,7 +970,7 @@
             "session": []
           }
         ],
-        "summary": "中継の資格情報を入れ替える。前のものはすべて取り消し、新しい秘密をこの応答でだけ返す",
+        "summary": "Rotate relay credentials, revoke all previous credentials, and return the new secret only in this response",
         "requestBody": {
           "required": true,
           "content": {
@@ -983,7 +983,7 @@
         },
         "responses": {
           "201": {
-            "description": "新しい中継の資格情報",
+            "description": "New relay credential",
             "content": {
               "application/json": {
                 "schema": {
@@ -993,7 +993,7 @@
             }
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1003,7 +1003,7 @@
             }
           },
           "401": {
-            "description": "セッションがない、または使えない (WWW-Authenticate を付ける。セッションを作り直す)。WWW-Authenticate がなければ、チャレンジか署名が正しくないか、インストールが使えない (セッションを作り直しても直らない)",
+            "description": "Missing or invalid session. The response includes WWW-Authenticate. Renew the session. Without WWW-Authenticate, the challenge or signature is invalid or the installation is unavailable. Renewing the session will not help",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1013,7 +1013,7 @@
             }
           },
           "409": {
-            "description": "チャレンジはもう使われた",
+            "description": "Challenge already used",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1023,7 +1023,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1033,7 +1033,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1043,7 +1043,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1053,10 +1053,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -1073,7 +1073,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1093,26 +1093,26 @@
             "session": []
           }
         ],
-        "summary": "中継の資格情報を取り消す",
+        "summary": "Revoke a relay credential",
         "parameters": [
           {
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "中継の資格情報の ID。サーバーが返した文字列 (小文字の UUID) をそのまま送る"
+              "description": "Relay credential ID. Send the exact lowercase UUID returned by the server"
             },
             "required": true,
-            "description": "中継の資格情報の ID。サーバーが返した文字列 (小文字の UUID) をそのまま送る",
+            "description": "Relay credential ID. Send the exact lowercase UUID returned by the server",
             "name": "id",
             "in": "path"
           }
         ],
         "responses": {
           "204": {
-            "description": "取り消した"
+            "description": "Credential revoked"
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1122,7 +1122,7 @@
             }
           },
           "401": {
-            "description": "セッションがない、または使えない (WWW-Authenticate を付ける。セッションを作り直す)",
+            "description": "Missing or invalid session. The response includes WWW-Authenticate. Renew the session",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1132,7 +1132,7 @@
             }
           },
           "404": {
-            "description": "このアカウントの使える資格情報にない",
+            "description": "No active credential with this ID for the account",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1142,7 +1142,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1152,7 +1152,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1162,7 +1162,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1172,10 +1172,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -1192,7 +1192,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1212,10 +1212,10 @@
             "session": []
           }
         ],
-        "summary": "自分のインストールの通知状態と、中継の資格情報の公開メタデータを返す",
+        "summary": "Get this installation's notification status and public metadata for the account's relay credentials",
         "responses": {
           "200": {
-            "description": "通知の設定 (秘密は含めない)",
+            "description": "Notification settings without secrets",
             "content": {
               "application/json": {
                 "schema": {
@@ -1225,7 +1225,7 @@
             }
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1235,7 +1235,7 @@
             }
           },
           "401": {
-            "description": "セッションがない、または使えない (WWW-Authenticate を付ける。セッションを作り直す)",
+            "description": "Missing or invalid session. The response includes WWW-Authenticate. Renew the session",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1245,7 +1245,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1255,7 +1255,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1265,7 +1265,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1275,10 +1275,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -1295,7 +1295,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1315,7 +1315,7 @@
             "session": []
           }
         ],
-        "summary": "自分の通知アカウントの秘密と端末情報を削除する。削除専用の新しい署名を求める",
+        "summary": "Delete notification account secrets and device information using a fresh signature specific to deletion",
         "requestBody": {
           "required": true,
           "content": {
@@ -1328,10 +1328,10 @@
         },
         "responses": {
           "204": {
-            "description": "削除した。セッションと中継の資格情報はもう使えない"
+            "description": "Account data deleted. Sessions and relay credentials are no longer valid"
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1341,7 +1341,7 @@
             }
           },
           "401": {
-            "description": "セッションがない、または使えない (WWW-Authenticate を付ける。セッションを作り直す)。WWW-Authenticate がなければ、チャレンジか署名が正しくないか、インストールが使えない (セッションを作り直しても直らない)",
+            "description": "Missing or invalid session. The response includes WWW-Authenticate. Renew the session. Without WWW-Authenticate, the challenge or signature is invalid or the installation is unavailable. Renewing the session will not help",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1351,7 +1351,7 @@
             }
           },
           "409": {
-            "description": "チャレンジはもう使われた",
+            "description": "Challenge already used",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1361,7 +1361,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1371,7 +1371,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1381,7 +1381,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1391,10 +1391,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -1411,7 +1411,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1431,10 +1431,10 @@
             "session": []
           }
         ],
-        "summary": "自分の確認済みで通知が有効なインストールに、固定のテスト通知を送る",
+        "summary": "Send a fixed test notification to the current verified installation with notifications enabled",
         "responses": {
           "200": {
-            "description": "APNs への送信または再送の予約 (画面に届いた証明ではない)",
+            "description": "Sent to APNs or scheduled for retry. Device display is unconfirmed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1444,7 +1444,7 @@
             }
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1454,7 +1454,7 @@
             }
           },
           "401": {
-            "description": "セッションがない、または使えない (WWW-Authenticate を付ける。セッションを作り直す)",
+            "description": "Missing or invalid session. The response includes WWW-Authenticate. Renew the session",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1464,7 +1464,7 @@
             }
           },
           "409": {
-            "description": "端末がない、未確認、または通知が停止・無効",
+            "description": "Device missing, unverified, paused, or invalid",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1474,7 +1474,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1484,7 +1484,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1494,7 +1494,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1504,10 +1504,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -1524,7 +1524,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1534,10 +1534,10 @@
             }
           },
           "503": {
-            "description": "送れなかった",
+            "description": "Delivery failed",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -1564,16 +1564,16 @@
             "session": []
           }
         ],
-        "summary": "端末の APNs のトークン、環境、topic を登録する (入れ替えも同じ)。確かめていなければ、確かめの push を送る",
+        "summary": "Register or replace the device's APNs token, environment, and topic. Send a verification push if still unverified",
         "parameters": [
           {
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "インストールの ID。サーバーが返した文字列 (小文字の UUID) をそのまま送る"
+              "description": "Installation ID. Send the exact lowercase UUID returned by the server"
             },
             "required": true,
-            "description": "インストールの ID。サーバーが返した文字列 (小文字の UUID) をそのまま送る",
+            "description": "Installation ID. Send the exact lowercase UUID returned by the server",
             "name": "id",
             "in": "path"
           }
@@ -1590,7 +1590,7 @@
         },
         "responses": {
           "200": {
-            "description": "登録した端末",
+            "description": "Registered device",
             "content": {
               "application/json": {
                 "schema": {
@@ -1600,7 +1600,7 @@
             }
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1610,7 +1610,7 @@
             }
           },
           "401": {
-            "description": "セッションがない、または使えない (WWW-Authenticate を付ける。セッションを作り直す)。WWW-Authenticate がなければ、チャレンジか署名が正しくないか、インストールが使えない (セッションを作り直しても直らない)",
+            "description": "Missing or invalid session. The response includes WWW-Authenticate. Renew the session. Without WWW-Authenticate, the challenge or signature is invalid or the installation is unavailable. Renewing the session will not help",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1620,7 +1620,7 @@
             }
           },
           "404": {
-            "description": "セッションのインストールでない",
+            "description": "Installation does not match the session",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1630,7 +1630,7 @@
             }
           },
           "409": {
-            "description": "チャレンジはもう使われた",
+            "description": "Challenge already used",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1640,7 +1640,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1650,7 +1650,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1660,7 +1660,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1670,10 +1670,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -1690,7 +1690,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1700,10 +1700,10 @@
             }
           },
           "503": {
-            "description": "所有確認の送信を停止中",
+            "description": "Ownership verification delivery is paused",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -1728,26 +1728,26 @@
             "session": []
           }
         ],
-        "summary": "端末への通知を止める",
+        "summary": "Stop notifications for a device",
         "parameters": [
           {
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "インストールの ID。サーバーが返した文字列 (小文字の UUID) をそのまま送る"
+              "description": "Installation ID. Send the exact lowercase UUID returned by the server"
             },
             "required": true,
-            "description": "インストールの ID。サーバーが返した文字列 (小文字の UUID) をそのまま送る",
+            "description": "Installation ID. Send the exact lowercase UUID returned by the server",
             "name": "id",
             "in": "path"
           }
         ],
         "responses": {
           "204": {
-            "description": "止めた"
+            "description": "Notifications stopped"
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1757,7 +1757,7 @@
             }
           },
           "401": {
-            "description": "セッションがない、または使えない (WWW-Authenticate を付ける。セッションを作り直す)",
+            "description": "Missing or invalid session. The response includes WWW-Authenticate. Renew the session",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1767,7 +1767,7 @@
             }
           },
           "404": {
-            "description": "セッションのインストールでない、または端末がない",
+            "description": "Installation does not match the session or device does not exist",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1777,7 +1777,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1787,7 +1787,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1797,7 +1797,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1807,10 +1807,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -1827,7 +1827,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1847,16 +1847,16 @@
             "session": []
           }
         ],
-        "summary": "確かめの push で届いた code を返し、端末がトークンを持っていることを確かめる",
+        "summary": "Verify device token ownership by returning the code from the verification push",
         "parameters": [
           {
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "インストールの ID。サーバーが返した文字列 (小文字の UUID) をそのまま送る"
+              "description": "Installation ID. Send the exact lowercase UUID returned by the server"
             },
             "required": true,
-            "description": "インストールの ID。サーバーが返した文字列 (小文字の UUID) をそのまま送る",
+            "description": "Installation ID. Send the exact lowercase UUID returned by the server",
             "name": "id",
             "in": "path"
           }
@@ -1873,7 +1873,7 @@
         },
         "responses": {
           "200": {
-            "description": "確かめた",
+            "description": "Device verified",
             "content": {
               "application/json": {
                 "schema": {
@@ -1883,7 +1883,7 @@
             }
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1893,7 +1893,7 @@
             }
           },
           "401": {
-            "description": "セッションがない、または使えない (WWW-Authenticate を付ける。セッションを作り直す)",
+            "description": "Missing or invalid session. The response includes WWW-Authenticate. Renew the session",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1903,7 +1903,7 @@
             }
           },
           "404": {
-            "description": "セッションのインストールでない、または端末がない",
+            "description": "Installation does not match the session or device does not exist",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1913,7 +1913,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1923,7 +1923,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1933,7 +1933,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1943,10 +1943,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -1963,7 +1963,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1983,7 +1983,7 @@
             "relay": []
           }
         ],
-        "summary": "利用者の Worker からイベントを受け付け、中継の資格情報のアカウントの端末へ送る",
+        "summary": "Accept an event from the user's Worker and deliver it to devices on the account identified by the relay credential",
         "requestBody": {
           "required": true,
           "content": {
@@ -1996,7 +1996,7 @@
         },
         "responses": {
           "202": {
-            "description": "受け付けた (端末に出た証明ではない)。`duplicate` は、同じイベントをもう受け付けていた (送り手のやり直し)",
+            "description": "Event accepted. This does not confirm display on a device. `duplicate` indicates a retry of a previously accepted event",
             "content": {
               "application/json": {
                 "schema": {
@@ -2006,7 +2006,7 @@
             }
           },
           "400": {
-            "description": "本文が JSON として読めない",
+            "description": "Invalid JSON body",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2016,7 +2016,7 @@
             }
           },
           "401": {
-            "description": "中継の資格情報がない、または使えない (やり直さない)",
+            "description": "Missing or unusable relay credential. Do not retry",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2026,10 +2026,10 @@
             }
           },
           "409": {
-            "description": "同じイベントを送っている途中",
+            "description": "Delivery of this event is already in progress",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -2046,7 +2046,7 @@
             }
           },
           "413": {
-            "description": "本文が 4 KiB を超える",
+            "description": "Request body exceeds 4 KiB",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2056,7 +2056,7 @@
             }
           },
           "415": {
-            "description": "Content-Type が application/json でない",
+            "description": "Content-Type must be application/json",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2066,7 +2066,7 @@
             }
           },
           "422": {
-            "description": "入力の誤り",
+            "description": "Invalid input",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2076,10 +2076,10 @@
             }
           },
           "429": {
-            "description": "回数の制限を超えた",
+            "description": "Rate limit exceeded",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",
@@ -2096,7 +2096,7 @@
             }
           },
           "500": {
-            "description": "サーバーの誤り",
+            "description": "Internal server error",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2106,10 +2106,10 @@
             }
           },
           "503": {
-            "description": "送れなかった",
+            "description": "Delivery failed",
             "headers": {
               "Retry-After": {
-                "description": "やり直すまで待つ秒数",
+                "description": "Seconds to wait before retrying",
                 "required": true,
                 "schema": {
                   "type": "integer",

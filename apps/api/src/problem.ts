@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
-/** RFC 9457 の problem details。エラーの応答は、すべてこの形にする (設計書 §4)。 */
+/** RFC 9457 problem details for all error responses (design §4). */
 export type Problem = {
   type: string;
   title: string;
@@ -31,8 +31,8 @@ export function problem(
 }
 
 /**
- * 型の付いた入口 (zod-openapi) の中から、problem+json の応答を返すための例外。入口が返すのは宣言した成功の応答だけにし、
- * 失敗はこれを投げて、アプリのエラーの処理 (app.ts の onError) で problem+json にする。
+ * Typed zod-openapi routes return only their declared success responses. Throw this error so
+ * onError in app.ts can produce a problem+json response.
  */
 export class ProblemError extends Error {
   override name = "ProblemError";

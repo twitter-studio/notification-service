@@ -1,19 +1,19 @@
-# ADR-0002: テストを Workers の実行環境で動かす
+# ADR-0002: Run tests in the Workers runtime
 
 Status: Accepted / 2026-11-04
 
-## 背景
+## Context
 
-設計書 (§8) では `@cloudflare/vitest-pool-workers` か、そのときの Cloudflare 公式のテストのパッケージを使うことになっている。2026-11 に確かめると、`@cloudflare/vitest-pool-workers` は廃止され、`@cloudflare/vitest-plugin` に名前が変わっていた。
+The design (§8) calls for `@cloudflare/vitest-pool-workers` or Cloudflare's current official testing package. In November 2026 we confirmed that Cloudflare had deprecated `@cloudflare/vitest-pool-workers` and renamed it to `@cloudflare/vitest-plugin`.
 
-## 決定
+## Decision
 
-`@cloudflare/vitest-plugin` の `cloudflareTest` を Vitest のプラグインにし、テストを workerd (Miniflare) で動かす。Worker は `cloudflare:workers` の `exports` から呼ぶ。
+Register `cloudflareTest` from `@cloudflare/vitest-plugin` as a Vitest plugin and run tests on workerd (Miniflare). Invoke the Worker through `exports` from `cloudflare:workers`.
 
-## 採らなかった案
+## Alternatives considered
 
-- Node.js の上で Hono の `app.request()` だけを動かす: 速いが、本番 (workerd) と違う API で通ってしまう。
+- Running only Hono's `app.request()` on Node.js is fast, but tests could pass using APIs that differ from those in production (workerd).
 
-## 影響
+## Consequences
 
-- `wrangler.jsonc` の `compatibility_date` は、プラグインに付く workerd が対応する日付より新しくできない (新しくすると、テストの実行環境が起動しない)。wrangler とプラグインは、同じ頃の版をそろえて上げる。
+- Keep `compatibility_date` in `wrangler.jsonc` at or before the latest date supported by the plugin's bundled workerd. A later date prevents the test runtime from starting. Upgrade Wrangler and the plugin together using releases from around the same time.

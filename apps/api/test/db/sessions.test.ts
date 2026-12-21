@@ -18,8 +18,8 @@ function newChallenge() {
   return { nonce: unique("nonce"), expiresAt: later };
 }
 
-describe("セッション", () => {
-  it("有効なインストールにだけ作れ、トークンのハッシュで探せる", async () => {
+describe("Sessions", () => {
+  it("creates sessions only for active installations and retrieves them by token hash", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -50,7 +50,7 @@ describe("セッション", () => {
     });
   });
 
-  it("同じチャレンジでは、2 つ目のセッションを作れない", async () => {
+  it("prevents a second session with the same challenge", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const challenge = newChallenge();
@@ -69,7 +69,7 @@ describe("セッション", () => {
     ).rejects.toSatisfy((error) => isUniqueViolation(error, "used_challenges.nonce"));
   });
 
-  it("1 つのインストールのセッションは、新しいものから上限の数だけ残し、古いものは消す", async () => {
+  it("keeps only the newest sessions up to the per-installation limit", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -100,11 +100,11 @@ describe("セッション", () => {
       .bind(alice.installationId)
       .first<{ count: number }>();
     expect(rows?.count).toBe(MAX_SESSIONS_PER_INSTALLATION);
-    // ほかのインストールのセッションは消さない。
+    // Keep other installations' sessions intact.
     expect(await findActiveSession(db, bobHash, active)).toBeDefined();
   });
 
-  it("期限切れ、取り消したインストール、消したアカウントのセッションは使えず、取り消しと削除でセッションの行も消える", async () => {
+  it("rejects expired sessions and sessions for revoked installations or deleted accounts, removing rows on revocation or deletion", async () => {
     const db = testDb();
     const expired = await newAccount(db);
     const revoked = await newAccount(db);
@@ -152,7 +152,7 @@ describe("セッション", () => {
     }
   });
 
-  it("期限を過ぎたチャレンジとセッションの記録を、表ごとに数えて消す", async () => {
+  it("deletes expired challenge and session records and counts deletions per table", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const past = new Date("2000-01-01T00:00:00.000Z");

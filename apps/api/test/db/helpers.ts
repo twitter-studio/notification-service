@@ -13,12 +13,15 @@ import {
   registerDeviceToken,
 } from "@notification-service/db";
 
-/** テストごとに違う値。テストの D1 はテストどうしで空にならないので、ID、ハッシュ、トークンがぶつからないようにする。 */
+/**
+ * Use unique values per test because the D1 database retains IDs, hashes, and tokens between
+ * tests.
+ */
 export function unique(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
-/** テストのトークンのハッシュ (DB の CHECK に合う 43 文字の Base64URL)。テストごとに違う値にする。 */
+/** Unique per-test token hash satisfying the database CHECK (43 Base64URL characters). */
 export function testHash(): BearerTokenHash {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes))
@@ -35,7 +38,7 @@ export type Owner = { accountId: string; installationId: string };
 
 export const TOPIC = "com.twitter-studio.Tweetbox";
 
-/** 署名に使ったものとして記録するチャレンジ (DB のテストでは、署名は確かめない)。 */
+/** Record this challenge as used for signing. Database tests skip signature verification. */
 export function consumedChallenge() {
   return { nonce: unique("nonce"), expiresAt: new Date(Date.now() + 5 * 60 * 1000) };
 }
@@ -48,7 +51,10 @@ export async function newAccount(db: Db) {
   });
 }
 
-/** DB のテスト用の指紋と暗号文。DB の CHECK に合う形にする。本物の暗号化は test/security で確かめる。 */
+/**
+ * Test fingerprints and ciphertext satisfy the database CHECK constraints. See test/security for
+ * real encryption tests.
+ */
 export function fingerprintOf(token: string): DeviceTokenFingerprint {
   return `f1.fingerprint-of-${token}` as DeviceTokenFingerprint;
 }
@@ -76,8 +82,9 @@ export async function registerToken(
 }
 
 /**
- * 端末の今のトークンへ code を送ったものとして確かめの記録を置き、その code のハッシュを返す。置けなければ undefined。
- * 送る先のトークンを、端末の行から読む (API は要求のトークンを使う。ここでは DB の関数だけを確かめる)。
+ * Simulate a code sent to the current token and return its hash, or undefined if the record could
+ * not be written. These database tests read the token from the device row. The API uses the token
+ * from the request.
  */
 export async function issueVerification(
   db: Db,
@@ -103,19 +110,19 @@ export async function issueVerification(
   return created ? codeHash : undefined;
 }
 
-/** 確かめの記録を置いて、アプリが code を返したところまで行う。確かめられたら true。 */
+/** Write a verification record and simulate the app returning the code. Return true on success. */
 export async function verifyDevice(db: Db, owner: Owner, deviceId: string): Promise<boolean> {
   const codeHash = (await issueVerification(db, owner, deviceId)) ?? testHash();
   return markDeviceVerified(db, { accountId: owner.accountId, deviceId, codeHash });
 }
 
-/** 登録できたときの端末の ID。できなかったらテストを失敗にする。 */
+/** Return the registered device ID or fail the test if registration failed. */
 export function deviceIdOf(result: DeviceRegistrationResult): string {
   if (result.kind !== "registered") throw new Error(`expected registered, got ${result.kind}`);
   return result.deviceId;
 }
 
-/** 登録して、トークンを持っていることを確かめた端末にする (送り先になる)。 */
+/** Register a device and verify token ownership to make it eligible for delivery. */
 export async function registerVerified(db: Db, owner: Owner, token: string): Promise<string> {
   const deviceId = deviceIdOf(await registerToken(db, owner, token));
   if (!(await verifyDevice(db, owner, deviceId))) throw new Error("verifyDevice failed");

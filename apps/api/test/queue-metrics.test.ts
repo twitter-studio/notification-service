@@ -10,32 +10,35 @@ import { recordQueueMetrics } from "../src/queue-metrics";
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("Queueの定期監視", () => {
-  it.each([0, 3300])("最古の待機秒数%sを識別子なしで記録する", async (age) => {
-    const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    await recordQueueMetrics(
-      {
-        metrics: async () => ({
-          backlogCount: age === 0 ? 0 : 1,
-          backlogBytes: age === 0 ? 0 : 100,
-          ...(age === 0 ? {} : { oldestMessageTimestamp: new Date(1000) }),
-        }),
-      },
-      1000 + age * 1000,
-    );
-    expect(info.mock.calls).toEqual([
-      [
+describe("Scheduled queue monitoring", () => {
+  it.each([0, 3300])(
+    "logs the oldest message age of %s seconds without identifiers",
+    async (age) => {
+      const info = vi.spyOn(console, "info").mockImplementation(() => {});
+      await recordQueueMetrics(
         {
-          event: "queue_state",
-          backlog_count: age === 0 ? 0 : 1,
-          backlog_bytes: age === 0 ? 0 : 100,
-          backlog_present: age === 0 ? 0 : 1,
-          oldest_age_seconds: age,
+          metrics: async () => ({
+            backlogCount: age === 0 ? 0 : 1,
+            backlogBytes: age === 0 ? 0 : 100,
+            ...(age === 0 ? {} : { oldestMessageTimestamp: new Date(1000) }),
+          }),
         },
-      ],
-    ]);
-  });
-  it("件数0でもbytesと最古時刻が残ればageを保持する", async () => {
+        1000 + age * 1000,
+      );
+      expect(info.mock.calls).toEqual([
+        [
+          {
+            event: "queue_state",
+            backlog_count: age === 0 ? 0 : 1,
+            backlog_bytes: age === 0 ? 0 : 100,
+            backlog_present: age === 0 ? 0 : 1,
+            oldest_age_seconds: age,
+          },
+        ],
+      ]);
+    },
+  );
+  it("retains age when bytes and the oldest timestamp remain despite a zero message count", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
     await recordQueueMetrics(
       {
@@ -60,7 +63,7 @@ describe("Queueの定期監視", () => {
     ]);
   });
   it.each(["error", "unknown_oldest", "bytes_unknown_oldest", "invalid_bytes"])(
-    "%sを正常な空のQueueとせず、秘密も記録しない",
+    "avoids reporting %s as a healthy empty queue and keeps secrets out of logs",
     async (kind) => {
       const info = vi.spyOn(console, "info").mockImplementation(() => {});
       const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -82,7 +85,7 @@ describe("Queueの定期監視", () => {
   );
 });
 
-it("5分のCronはQueue監視を実行し、空の状態を記録する", async () => {
+it("runs queue monitoring on the five-minute cron and records an empty queue", async () => {
   const info = vi.spyOn(console, "info").mockImplementation(() => {});
   const metrics = vi.fn(async () => ({ backlogCount: 0, backlogBytes: 0 }));
   const ctx = createExecutionContext();

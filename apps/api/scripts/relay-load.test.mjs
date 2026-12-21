@@ -62,7 +62,7 @@ function fixture(overrides = new Map(), freshEvents = false) {
   return { records, calls, options, counts: () => ({ maxConcurrent, waits }) };
 }
 
-test("通常中継の1イベントだけを使い、63要求・並列2を越えない", async () => {
+test("uses one ordinary relay event with at most 63 requests and two in flight", async () => {
   const { records, calls, options, counts } = fixture();
   assert.equal(await runRelayLoad(options), true);
   assert.deepEqual(counts(), { maxConcurrent: 2, waits: 30 });
@@ -85,7 +85,7 @@ test("通常中継の1イベントだけを使い、63要求・並列2を越え�
 });
 
 for (const status of [401, 409, 429, 503]) {
-  test(`${status} を受けたら並行中の組の後で停止し、再試行しない`, async () => {
+  test(`stops after the current pair on ${status} without retrying`, async () => {
     const { calls, options, counts } = fixture(new Map([[4, new Response(null, { status })]]));
     assert.equal(await runRelayLoad(options), false);
     assert.equal(calls.length, 5);
@@ -93,7 +93,7 @@ for (const status of [401, 409, 429, 503]) {
   });
 }
 
-test("重複確認が異常なら並行要求へ進まない", async () => {
+test("skips concurrent requests if the duplicate check fails", async () => {
   const { calls, options, counts } = fixture(
     new Map([[3, Response.json({ event_id: "different", status: "duplicate" }, { status: 202 })]]),
   );
@@ -102,7 +102,7 @@ test("重複確認が異常なら並行要求へ進まない", async () => {
   assert.equal(counts().waits, 0);
 });
 
-test("タイムアウトなどの通信エラーは値を台帳に残さず停止する", async () => {
+test("stops on timeouts or network errors without recording values in the ledger", async () => {
   const { calls, options, records } = fixture(new Map([[2, new Error(token)]]));
   assert.equal(await runRelayLoad(options), false);
   assert.equal(calls.length, 2);
@@ -110,7 +110,7 @@ test("タイムアウトなどの通信エラーは値を台帳に残さず停�
   assert.ok(!JSON.stringify(records).includes(token));
 });
 
-test("中止済みなら送らず、台帳へ予約できない要求も送らない", async () => {
+test("skips canceled requests and those without a ledger reservation", async () => {
   const { calls, options, records } = fixture();
   await assert.rejects(runRelayLoad({ ...options, signal: AbortSignal.abort() }));
   assert.equal(records.length, 0);
@@ -125,7 +125,7 @@ test("中止済みなら送らず、台帳へ予約できない要求も送ら�
   assert.equal(calls.length, 0);
 });
 
-test("中継資格情報は保護された通常ファイルだけから読む", async () => {
+test("reads relay credentials only from protected regular files", async () => {
   const directory = await mkdtemp(join(tmpdir(), "relay-load-test-"));
   try {
     const path = join(directory, "token");
@@ -141,7 +141,7 @@ test("中継資格情報は保護された通常ファイルだけから読む",
   }
 });
 
-test("正規化した台帳の既存ファイルを守り、共有ディレクトリにも作らない", async () => {
+test("preserves existing files at the normalized ledger path and avoids shared directories", async () => {
   const directory = await mkdtemp(join(await realpath(tmpdir()), "relay-load-ledger-"));
   try {
     const tokenPath = join(directory, "token");
@@ -154,7 +154,8 @@ test("正規化した台帳の既存ファイルを守り、共有ディレク�
     await writeFile(tokenPath, token, { mode: 0o600 });
     await writeFile(ledgerPath, "reserved", { mode: 0o600 });
     const script = fileURLToPath(new URL("./relay-load.mjs", import.meta.url));
-    // HTTP 実装には到達しない。到達しても実ホストへ接続しないよう、通信権限を持たせない。
+    // The test should never reach HTTP. Deny network access so it cannot contact a live host even
+    // if it does.
     for (const path of [`${directory}/link/../ledger`, join(shared, "ledger")]) {
       const result = spawnSync(process.execPath, [
         "--permission",
@@ -175,7 +176,7 @@ test("正規化した台帳の既存ファイルを守り、共有ディレク�
   }
 });
 
-test("新規の測定は受理10件・重複1件・拒否1件で、並列化しない", async () => {
+test("measures new events sequentially with ten accepted requests, one duplicate, and one rejection", async () => {
   const { records, calls, options, counts } = fixture(new Map(), true);
   assert.equal(await runRelayLoad(options), true);
   assert.equal(calls.length, 12);
@@ -189,7 +190,7 @@ test("新規の測定は受理10件・重複1件・拒否1件で、並列化し�
   assert.ok(!JSON.stringify(records).includes(token));
 });
 
-test("新規の測定でも429を受けたら再試行せず停止する", async () => {
+test("stops without retrying on 429 when measuring new events", async () => {
   const { calls, options } = fixture(new Map([[4, new Response(null, { status: 429 })]]), true);
   assert.equal(await runRelayLoad(options), false);
   assert.equal(calls.length, 4);
