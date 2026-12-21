@@ -47,7 +47,7 @@ const ACTIVE_INSTALLATIONS_OF_ACCOUNT = `
  */
 export async function registerDeviceToken(
   db: Db,
-  input: DeviceRegistration & { challenge: ConsumedChallenge; existingTokenOnly?: boolean },
+  input: DeviceRegistration & { challenge: ConsumedChallenge },
   now = new Date(),
 ): Promise<DeviceRegistrationResult> {
   const consume = db.$client
@@ -58,11 +58,8 @@ export async function registerDeviceToken(
   const upsert = db.$client
     .prepare(`
       INSERT INTO devices (id, installation_id, apns_token_ciphertext, token_fingerprint, apns_environment, topic, state, verified_at, updated_at)
-      SELECT ?3, id, ?4, ?5, ?6, ?7, 'active', NULL, ?8 FROM (${ACTIVE_INSTALLATIONS_OF_ACCOUNT} AND installations.id = ?2)
-      WHERE ?9 = 0 OR EXISTS (
-        SELECT 1 FROM devices
-        WHERE installation_id = ?2 AND token_fingerprint = ?5 AND apns_environment = ?6 AND topic = ?7
-      )
+      SELECT ?3, id, ?4, ?5, ?6, ?7, 'active', NULL, ?8 FROM (${ACTIVE_INSTALLATIONS_OF_ACCOUNT})
+      WHERE id = ?2
       ON CONFLICT (installation_id) DO UPDATE SET
         verified_at = CASE
           WHEN devices.token_fingerprint = excluded.token_fingerprint
@@ -85,7 +82,6 @@ export async function registerDeviceToken(
       input.apnsEnvironment,
       input.topic,
       now.getTime(),
-      Number(input.existingTokenOnly === true),
     );
   const [, upserted] = await db.$client.batch<{ id: string }>([consume, upsert]);
   const row = upserted?.results[0];

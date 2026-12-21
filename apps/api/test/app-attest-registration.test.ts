@@ -7,6 +7,7 @@ import {
 } from "@notification-service/db";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
+import { appAttestPolicy } from "../src/security/app-attest/registration";
 import { hashBearerToken, newBearerToken } from "../src/security/bearer";
 import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
 import { toBase64Url } from "../src/security/encoding";
@@ -94,27 +95,12 @@ describe("Enrollment and sessions requiring App Attest", () => {
       ).status,
     ).toBe(401);
   });
-  it("requires both the invite code and attestation when both checks are enabled", async () => {
-    const t = await setup();
-    const inviteCode = "test-invite-code-0123456789";
-    const bindings = {
-      ...t.bindings,
-      APP_ATTEST_POLICY: JSON.stringify({ ...policy, mode: "required_with_invite" }),
-    };
-    expect((await t.post("/v1/enrollments", t.enrollment, bindings)).status).toBe(403);
-    expect(
-      (
-        await t.post(
-          "/v1/enrollments",
-          { ...t.enrollment, app_attest: undefined, invite_code: inviteCode },
-          bindings,
-        )
-      ).status,
-    ).toBe(401);
-    expect(
-      (await t.post("/v1/enrollments", { ...t.enrollment, invite_code: inviteCode }, bindings))
-        .status,
-    ).toBe(201);
+  it("rejects the retired combined policy instead of relaxing enrollment", () => {
+    expect(() =>
+      appAttestPolicy({
+        APP_ATTEST_POLICY: JSON.stringify({ ...policy, mode: "required_with_invite" }),
+      }),
+    ).toThrow("invalid_app_attest_policy");
   });
   it("requires an assertion for session renewal and accepts only one concurrent request per counter", async () => {
     const t = await setup();
@@ -175,14 +161,7 @@ describe("Enrollment and sessions requiring App Attest", () => {
         })
       ).status,
     ).toBe(200);
-    expect(
-      (
-        await t.app.request("/v1/settings", sessionRequest, {
-          ...t.bindings,
-          APP_ATTEST_POLICY: JSON.stringify({ ...policy, mode: "required_with_invite" }),
-        })
-      ).status,
-    ).toBe(401);
+    expect((await t.app.request("/v1/settings", sessionRequest, t.bindings)).status).toBe(401);
     expect(
       await findActiveSession(
         createDb(env.DB),

@@ -10,7 +10,6 @@ import {
   checkDeploymentGate,
   DeploymentFailure,
   publicDeploymentMode,
-  publicTrial,
 } from "./deployment-gate.mjs";
 
 const tweetboxTopic = "com.twitter-studio.Tweetbox";
@@ -35,6 +34,7 @@ export function deploymentConfig(env, { publicProduction = false } = {}) {
   const parsed = experimental_readRawConfig({ config: configPath });
   if (parsed.configPath !== configPath || parsed.redirected) throw new DeploymentFailure();
   const config = structuredClone(parsed.rawConfig);
+  if ("PUBLIC_TRIAL" in config.vars) throw new DeploymentFailure();
   if (input.WORKER_NAME !== expectedWorker) throw new DeploymentFailure();
   config.name = input.WORKER_NAME;
   config.account_id = input.CLOUDFLARE_ACCOUNT_ID;
@@ -83,8 +83,6 @@ export function deploymentConfig(env, { publicProduction = false } = {}) {
     });
     const enabled = String(publicDeploymentMode(env) === "open");
     for (const key of publicSwitches) config.vars[key] = enabled;
-    const trial = publicTrial(env);
-    if (trial) config.vars.PUBLIC_TRIAL = JSON.stringify(trial);
   }
   config.d1_databases[0].database_id = input.D1_DATABASE_ID;
   config.d1_databases[0].migrations_dir = resolve(directory, "../../packages/db/migrations");
@@ -145,30 +143,17 @@ export function checkSnapshot(
       }),
     )
     .parse(snapshot.bindings);
-  if (new Set(bindings.map(({ name }) => name)).size !== bindings.length)
-    throw new DeploymentFailure();
   if (
-    publicProduction &&
-    bindings.some(
-      (binding) =>
-        binding.type === "plain_text" &&
-        !Object.hasOwn(config.vars, binding.name) &&
-        !(
-          publicPreflight &&
-          config.vars.PUBLIC_ENROLLMENT_ENABLED === "false" &&
-          binding.name === "PUBLIC_TRIAL"
-        ),
-    )
+    new Set(bindings.map(({ name }) => name)).size !== bindings.length ||
+    bindings.some(({ name }) => name === "PUBLIC_TRIAL") ||
+    (publicProduction &&
+      bindings.some(({ type, name }) => type === "plain_text" && !Object.hasOwn(config.vars, name)))
   )
     throw new DeploymentFailure();
   for (const [key, value] of Object.entries(config.vars)) {
     const current = bindings.find(
       (binding) => binding.name === key && binding.type === "plain_text",
     );
-    if (publicPreflight && key === "PUBLIC_TRIAL") {
-      if (bindings.some((binding) => binding.name === key)) throw new DeploymentFailure();
-      continue;
-    }
     if (!current) throw new DeploymentFailure();
     if (before && !publicProduction && key === "DEVICE_TOKEN_KEY_CHECKS") {
       const schema = z.strictObject({
@@ -190,7 +175,6 @@ export function checkSnapshot(
         throw new DeploymentFailure();
     } else if (publicPreflight && publicSwitches.includes(key)) {
       z.enum(["true", "false"]).parse(current.text);
-      if (config.vars.PUBLIC_TRIAL && current.text !== "false") throw new DeploymentFailure();
     } else if (current.text !== value) throw new DeploymentFailure();
   }
   if (
@@ -322,15 +306,13 @@ export async function executeDeployment(
     });
     return result;
   }
-  async function api(path, { sql, params, token = env.CLOUDFLARE_API_TOKEN } = {}) {
+  async function api(path, token = env.CLOUDFLARE_API_TOKEN) {
     const result = await response(
       `https://api.cloudflare.com/client/v4/accounts/${input.CLOUDFLARE_ACCOUNT_ID}/${path}`,
       {
         headers: {
           Authorization: `Bearer ${token}`,
-          ...(sql === undefined ? {} : { "Content-Type": "application/json" }),
         },
-        ...(sql === undefined ? {} : { method: "POST", body: JSON.stringify({ sql, params }) }),
       },
     );
     if (result.status !== 200) {
@@ -358,7 +340,7 @@ export async function executeDeployment(
     (!stateToken || /[\r\n]/.test(stateToken) || stateToken === env.CLOUDFLARE_API_TOKEN)
   )
     throw new DeploymentFailure();
-  const stateApi = (path) => api(path, { token: stateToken });
+  const stateApi = (path) => api(path, stateToken);
   async function versionSettings(version) {
     const details = await stateApi(`${worker}/versions/${version}`);
     if (details.id !== version || !details.resources) throw new DeploymentFailure();
@@ -385,7 +367,7 @@ export async function executeDeployment(
         ),
       );
     if (bootstrap) {
-      if (config.vars.PUBLIC_TRIAL || publicMode !== "closed") throw new DeploymentFailure();
+      if (publicMode !== "closed") throw new DeploymentFailure();
       for (const { bindings } of snapshots) {
         if (bindings.length !== expectedSecrets(publicProduction).length + 1)
           throw new DeploymentFailure();
@@ -393,21 +375,16 @@ export async function executeDeployment(
       }
     } else {
       for (const snapshot of snapshots) {
-        if (migration && snapshot.bindings.some(({ name }) => name === "PUBLIC_TRIAL"))
-          throw new DeploymentFailure();
         checkSnapshot(snapshot, config, { before: true, publicProduction, migration });
       }
       enrollmentChanged =
         publicProduction &&
-        !config.vars.PUBLIC_TRIAL &&
-        snapshots.every(
-          ({ bindings }) =>
-            !bindings.some(({ name }) => name === "PUBLIC_TRIAL") &&
-            bindings.some(
-              ({ name, text }) =>
-                name === "PUBLIC_ENROLLMENT_ENABLED" &&
-                text !== config.vars.PUBLIC_ENROLLMENT_ENABLED,
-            ),
+        snapshots.every(({ bindings }) =>
+          bindings.some(
+            ({ name, text }) =>
+              name === "PUBLIC_ENROLLMENT_ENABLED" &&
+              text !== config.vars.PUBLIC_ENROLLMENT_ENABLED,
+          ),
         );
     }
     const details = await stateApi(queue);
@@ -417,38 +394,8 @@ export async function executeDeployment(
       const metrics = await stateApi(`${queue}/metrics`);
       if (metrics.backlog_count !== 0 || metrics.backlog_bytes !== 0) throw new DeploymentFailure();
     }
-    const trial = publicProduction ? publicTrial(env) : undefined;
-    if (trial) {
-      const resume = trial.resume === true;
-      const sql = resume
-        ? `SELECT (SELECT COUNT(*) FROM notification_accounts) AS accounts,
-            EXISTS(SELECT 1 FROM notification_accounts a
-              JOIN installations i ON i.account_id = a.id
-              JOIN installation_attestations t ON t.installation_id = i.id
-              JOIN devices d ON d.installation_id = i.id
-              WHERE a.state = 'active' AND i.revoked_at IS NULL AND t.environment = 'production'
-                AND d.state = 'active' AND d.apns_environment = 'production'
-                AND t.app_id = ?1 AND d.topic = ?2
-                ${trial.relayId ? "AND d.verified_at IS NOT NULL AND EXISTS(SELECT 1 FROM relay_credentials r WHERE r.account_id = a.id AND r.id = ?3 AND r.revoked_at IS NULL AND (r.expires_at IS NULL OR r.expires_at >= ?4))" : ""}) AS trial_device`
-        : "SELECT EXISTS(SELECT 1 FROM notification_accounts) AS has_accounts";
-      const result = await api(`d1/database/${input.D1_DATABASE_ID}/query`, {
-        sql,
-        params: resume
-          ? [
-              tweetboxAppId,
-              tweetboxTopic,
-              ...(trial.relayId ? [trial.relayId, String(trial.until)] : []),
-            ]
-          : undefined,
-      });
-      const row = resume
-        ? z.object({ accounts: z.literal(1), trial_device: z.literal(1) })
-        : z.object({ has_accounts: z.literal(0) });
-      z.tuple([z.object({ success: z.literal(true), results: z.tuple([row]) })]).parse(result);
-    }
   }
   const path = resolve(directory, `.sandbox-deploy-${randomUUID()}.jsonc`);
-  if (publicProduction) publicTrial(env);
   try {
     writeFileSync(path, JSON.stringify(config), { mode: 0o600, flag: "wx" });
     const args =
@@ -515,11 +462,7 @@ export async function executeDeployment(
       }
     }
     return {
-      status: publicProduction
-        ? config.vars.PUBLIC_TRIAL
-          ? "public_production_trial_deployed"
-          : `public_production_${publicMode}_deployed`
-        : "sandbox_deployed",
+      status: publicProduction ? `public_production_${publicMode}_deployed` : "sandbox_deployed",
       sha: request.sha,
       version,
     };

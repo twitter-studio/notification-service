@@ -3,31 +3,13 @@ export class DeploymentFailure extends Error {
     super("deployment_rejected");
   }
 }
-export function publicTrial(env) {
-  const { PUBLIC_TRIAL_UNTIL: deadline, PUBLIC_TRIAL_INVITE_HASH: inviteHash } = env;
-  const resume = env.PUBLIC_TRIAL_RESUME === "true";
-  const relayId = env.PUBLIC_TRIAL_RELAY_CREDENTIAL_ID;
-  if (!deadline && !inviteHash && !resume && !relayId) return;
-  const now = Date.now();
-  const until = Date.parse(deadline ?? "");
-  if (
-    env.DEPLOY_OPERATION !== "deploy" ||
-    !Number.isFinite(until) ||
-    new Date(until).toISOString().replace(".000Z", "Z") !== deadline ||
-    until <= now ||
-    until > now + 2 * 60 * 60 * 1000 ||
-    (relayId && (!resume || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(relayId))) ||
-    (resume ? Boolean(inviteHash) : !/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(inviteHash ?? ""))
-  )
-    throw new DeploymentFailure();
-  return resume ? { until, resume, ...(relayId ? { relayId } : {}) } : { until, inviteHash };
-}
 
 export function publicDeploymentMode(env) {
   const mode = env.PUBLIC_DEPLOY_MODE ?? "closed";
   if (
     !["closed", "open", "stop"].includes(mode) ||
-    (mode !== "closed" && (env.DEPLOY_OPERATION !== "deploy" || publicTrial(env)))
+    (mode !== "closed" && env.DEPLOY_OPERATION !== "deploy") ||
+    Object.keys(env).some((key) => key === "PUBLIC_TRIAL" || key.startsWith("PUBLIC_TRIAL_"))
   )
     throw new DeploymentFailure();
   return mode;
@@ -35,7 +17,6 @@ export function publicDeploymentMode(env) {
 
 export function deploymentRequest(env, allowMigration = false, publicProduction = false) {
   const publicMode = publicProduction ? publicDeploymentMode(env) : "closed";
-  if (publicProduction) publicTrial(env);
   const operation = env.DEPLOY_OPERATION;
   const enabled = publicProduction
     ? env.PUBLIC_PRODUCTION_DEPLOY_ENABLED

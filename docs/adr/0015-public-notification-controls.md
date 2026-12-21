@@ -17,6 +17,8 @@ Only when `APP_ATTEST_POLICY` combines `mode=required` and `environment=producti
 
 Leave existing session renewal, settings retrieval, delivery opt-out, credential revocation and deletion available. Preserve invitation and development behavior. Switches apply per Worker deployment. They cannot affect work already started on a previous version or notifications already accepted by APNs.
 
+On 2026-12-21 the owner retired the single-device testing exception. A stale `PUBLIC_TRIAL` binding blocks enrollment and delivery even when the switches are on. The deployment workflow rejects the binding and retired inputs.
+
 ## Alternatives considered
 
 - **Change the invitation secret or App Attest policy.** Pausing enrollment would also change authentication and broaden the scope of verification.

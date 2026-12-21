@@ -232,6 +232,25 @@ test("rejects the retired cutover confirmation before making any requests", asyn
   }
 });
 
+test("rejects retired production settings before making any requests", async () => {
+  for (const mode of ["closed", "open", "stop"]) {
+    const env = environment({
+      PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true",
+      PUBLIC_DEPLOY_MODE: mode,
+      DEPLOY_CONFIRMATION: mode === "closed" ? `deploy:${sha}` : `deploy-${mode}:${sha}`,
+    });
+    assert.equal(deploymentRequest(env, true, true).environment, "production");
+    for (const key of ["PUBLIC_TRIAL", "PUBLIC_TRIAL_UNTIL", "PUBLIC_TRIAL_RESUME"]) {
+      const r = remote();
+      await assert.rejects(
+        checkDeploymentGate({ ...env, [key]: "true" }, { ...r, publicProduction: true }),
+        DeploymentFailure,
+      );
+      assert.equal(r.count(), 0);
+    }
+  }
+});
+
 test("requires confirmation including the target SHA and operation when opening production or stopping it in an emergency", () => {
   const enabled = { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true" };
   for (const mode of ["open", "stop"]) {
@@ -245,10 +264,6 @@ test("requires confirmation including the target SHA and operation when opening 
     for (const invalid of [
       { DEPLOY_CONFIRMATION: `deploy:${sha}` },
       { DEPLOY_OPERATION: "migrate" },
-      {
-        PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
-        PUBLIC_TRIAL_RESUME: "true",
-      },
     ]) {
       assert.throws(() => deploymentRequest({ ...env, ...invalid }, true, true), DeploymentFailure);
     }

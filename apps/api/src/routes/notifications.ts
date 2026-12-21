@@ -158,7 +158,7 @@ export function registerNotifications(
   app.openapi(route, async (c) => {
     const credential = c.get("relayCredential");
     const body = c.req.valid("json");
-    requireDeliveryEnabled(c.env, { credentialId: credential.id, type: body.type });
+    requireDeliveryEnabled(c.env);
     if (EVENT_TYPES_WITHOUT_POST.has(body.type) === (body.post_id !== undefined))
       throw new ProblemError(422, "Unprocessable Content", "The post ID does not match the type.");
     if (body.preview !== undefined && !PREVIEW_EVENT_TYPES.has(body.type))

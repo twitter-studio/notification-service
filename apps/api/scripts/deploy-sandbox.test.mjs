@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { checkSnapshot, deploymentConfig, executeDeployment } from "./deploy-sandbox.mjs";
 import { DeploymentFailure } from "./deployment-gate.mjs";
@@ -47,27 +46,6 @@ const publicEnv = {
 const oldTopic = "com.twitter-studio.Tweetbot";
 const newTopic = "com.twitter-studio.Tweetbox";
 
-function trialResult(sql, params, { appId, topic }) {
-  const db = new DatabaseSync(":memory:");
-  try {
-    db.exec(`
-      CREATE TABLE notification_accounts AS SELECT 1 AS id, 'active' AS state;
-      CREATE TABLE installations AS SELECT 2 AS id, 1 AS account_id, NULL AS revoked_at;
-      CREATE TABLE installation_attestations(installation_id, environment, app_id);
-      CREATE TABLE devices(installation_id, state, apns_environment, topic, verified_at);
-      CREATE TABLE relay_credentials(account_id, id, revoked_at, expires_at);
-      INSERT INTO relay_credentials VALUES(1, '11111111-1111-4111-8111-111111111111', NULL, NULL);
-    `);
-    db.prepare("INSERT INTO installation_attestations VALUES(2, 'production', ?)").run(appId);
-    db.prepare("INSERT INTO devices VALUES(2, 'active', 'production', ?, 123)").run(topic);
-    return db
-      .prepare(sql)
-      .get(Object.fromEntries(params.map((value, index) => [index + 1, value])));
-  } finally {
-    db.close();
-  }
-}
-
 function fixture({
   mutate = () => {},
   inspectWritten = () => {},
@@ -77,14 +55,11 @@ function fixture({
   publicProduction = false,
   bootstrap = false,
   enrollmentResponse,
-  trial = {},
-  trialDevice = { appId: `PU5HXZ4FZ2.${newTopic}`, topic: newTopic },
   mode,
 } = {}) {
   const targetEnv = publicProduction
     ? {
         ...publicEnv,
-        ...trial,
         ...(mode && mode !== "closed"
           ? { PUBLIC_DEPLOY_MODE: mode, DEPLOY_CONFIRMATION: `deploy-${mode}:${sha}` }
           : {}),
@@ -179,30 +154,12 @@ function fixture({
           options.headers.Authorization,
           stateRead ? "Bearer synthetic-read-only" : "Bearer synthetic-cloudflare-secret",
         );
-        if (stateRead) assert.equal(options.method, undefined);
+        assert.equal(options.method, undefined);
         let result;
-        if (u.pathname.endsWith("/query")) {
-          assert.equal(options.method, "POST");
-          const { sql, params } = JSON.parse(options.body);
-          if (trial.PUBLIC_TRIAL_RESUME === "true") {
-            assert.match(sql, /JOIN installation_attestations/);
-            assert.match(sql, /d\.apns_environment = 'production'/);
-            if (trial.PUBLIC_TRIAL_RELAY_CREDENTIAL_ID) {
-              assert.match(sql, /d\.verified_at IS NOT NULL/);
-              assert.equal(params[2], trial.PUBLIC_TRIAL_RELAY_CREDENTIAL_ID);
-              assert.equal(params[3], String(Date.parse(trial.PUBLIC_TRIAL_UNTIL)));
-            } else assert.equal(params.length, 2);
-            result = [{ success: true, results: [trialResult(sql, params, trialDevice)] }];
-          } else {
-            assert.equal(sql, "SELECT EXISTS(SELECT 1 FROM notification_accounts) AS has_accounts");
-            result = [{ success: true, results: [{ has_accounts: 0 }] }];
-          }
-        } else if (u.pathname.includes("/d1/database/"))
+        if (u.pathname.includes("/d1/database/"))
           result = { uuid: env.D1_DATABASE_ID, name: config.d1_databases[0].database_name };
         else if (u.pathname.endsWith("/settings") || u.pathname.includes("/versions/")) {
           result = structuredClone(snapshot);
-          if (mutations === 0)
-            result.bindings = result.bindings.filter((binding) => binding.name !== "PUBLIC_TRIAL");
           if (bootstrap && mutations === 0) {
             result.bindings = result.bindings.filter((binding) => binding.type === "secret_text");
             result.bindings.push({
@@ -579,6 +536,25 @@ for (const mode of ["sandbox", "closed", "open", "stop"]) {
 
   for (const version of [false, true]) {
     const source = version ? "live version" : "settings";
+    test(`rejects a retired trial binding in ${source} before and after ${mode} deployment`, async () => {
+      for (const after of [false, true]) {
+        const f = fixture({
+          publicProduction,
+          mode,
+          mutate(url, result) {
+            if (
+              result.bindings &&
+              url.pathname.includes("/versions/") === version &&
+              f.count() > 0 === after
+            )
+              result.bindings.push({ name: "PUBLIC_TRIAL", type: "plain_text", text: "{}" });
+          },
+        });
+        await assert.rejects(executeDeployment(f.env, f), DeploymentFailure);
+        assert.equal(f.count(), Number(after));
+      }
+    });
+
     test(`rejects stale or mismatched ${source} before and after ${mode} deployment`, async () => {
       for (const after of [false, true]) {
         for (const [name, change] of [
@@ -625,134 +601,6 @@ test("accepts an equivalent App Attest policy with reordered fields before deplo
     },
   });
   assert.equal((await executeDeployment(f.env, f)).status, "sandbox_deployed");
-});
-
-test("requires a protected environment, deadline, and invite hash for a production trial", async () => {
-  const trial = {
-    PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
-    PUBLIC_TRIAL_INVITE_HASH: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaA",
-  };
-  const f = fixture({ publicProduction: true, trial });
-  assert.equal((await executeDeployment(f.env, f)).status, "public_production_trial_deployed");
-  for (const overrides of [
-    { PUBLIC_TRIAL_INVITE_HASH: "" },
-    { PUBLIC_TRIAL_INVITE_HASH: "a".repeat(43) },
-    { PUBLIC_TRIAL_UNTIL: "2020-01-01T00:00:00Z" },
-    { PUBLIC_TRIAL_UNTIL: "2099-01-01T00:00:00Z" },
-    {
-      DEPLOY_OPERATION: "migrate",
-      DEPLOY_CONFIRMATION: `migrate:${sha}`,
-      BACKUP_CONFIRMED: "true",
-    },
-  ]) {
-    await assert.rejects(executeDeployment({ ...f.env, ...overrides }, f));
-    assert.equal(f.count(), 1);
-  }
-});
-
-test("blocks a trial with existing registrations and permits a closed deployment to clear trial settings", async () => {
-  const trial = {
-    PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
-    PUBLIC_TRIAL_INVITE_HASH: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaA",
-  };
-  const populated = fixture({
-    publicProduction: true,
-    trial,
-    mutate(url, result) {
-      if (url.pathname.endsWith("/query")) result[0].results[0].has_accounts = 1;
-    },
-  });
-  await assert.rejects(executeDeployment(populated.env, populated));
-  assert.equal(populated.count(), 0);
-  const closing = fixture({
-    publicProduction: true,
-    mutate(url, settings) {
-      if (url.pathname.endsWith("/settings") && closing.count() === 0) {
-        settings.bindings.push({
-          name: "PUBLIC_TRIAL",
-          type: "plain_text",
-          text: "previous trial",
-        });
-      }
-    },
-  });
-  assert.equal(
-    (await executeDeployment(closing.env, closing)).status,
-    "public_production_closed_deployed",
-  );
-});
-
-test("limits production retests to one existing eligible device", async () => {
-  const trial = {
-    PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
-    PUBLIC_TRIAL_RESUME: "true",
-  };
-  const valid = fixture({ publicProduction: true, trial });
-  assert.equal(
-    (await executeDeployment(valid.env, valid)).status,
-    "public_production_trial_deployed",
-  );
-  for (const invalid of [{ accounts: 0 }, { accounts: 2 }, { trial_device: 0 }]) {
-    const f = fixture({
-      publicProduction: true,
-      trial,
-      mutate(url, result) {
-        if (url.pathname.endsWith("/query")) Object.assign(result[0].results[0], invalid);
-      },
-    });
-    await assert.rejects(executeDeployment(f.env, f));
-    assert.equal(f.count(), 0);
-  }
-  await assert.rejects(
-    executeDeployment(
-      {
-        ...valid.env,
-        PUBLIC_TRIAL_INVITE_HASH: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaA",
-      },
-      valid,
-    ),
-  );
-});
-
-test("excludes devices with a legacy App ID or topic from retests", async () => {
-  for (const relay of [false, true]) {
-    const trial = {
-      PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000)
-        .toISOString()
-        .replace(/\.\d{3}Z$/, "Z"),
-      PUBLIC_TRIAL_RESUME: "true",
-      ...(relay
-        ? { PUBLIC_TRIAL_RELAY_CREDENTIAL_ID: "11111111-1111-4111-8111-111111111111" }
-        : {}),
-    };
-    for (const trialDevice of [
-      { appId: `PU5HXZ4FZ2.${oldTopic}`, topic: oldTopic },
-      { appId: `PU5HXZ4FZ2.${oldTopic}`, topic: newTopic },
-      { appId: `PU5HXZ4FZ2.${newTopic}`, topic: oldTopic },
-    ]) {
-      const f = fixture({ publicProduction: true, trial, trialDevice });
-      await assert.rejects(executeDeployment(f.env, f), { name: "ZodError" });
-      assert.ok(f.calls.some((url) => url.endsWith("/query")));
-      assert.equal(f.count(), 0);
-    }
-  }
-});
-
-test("verifies active credentials and a verified device for live X retests in production", async () => {
-  const trial = {
-    PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
-    PUBLIC_TRIAL_RESUME: "true",
-    PUBLIC_TRIAL_RELAY_CREDENTIAL_ID: "11111111-1111-4111-8111-111111111111",
-  };
-  const valid = fixture({ publicProduction: true, trial });
-  assert.equal(
-    (await executeDeployment(valid.env, valid)).status,
-    "public_production_trial_deployed",
-  );
-  await assert.rejects(executeDeployment({ ...valid.env, PUBLIC_TRIAL_RESUME: "false" }, valid));
-  await assert.rejects(
-    executeDeployment({ ...valid.env, PUBLIC_TRIAL_RELAY_CREDENTIAL_ID: "invalid" }, valid),
-  );
 });
 
 test("rejects an invite secret, wrong database or queue, or backlog before production deployment", async () => {
@@ -974,15 +822,13 @@ test("turns on both switches on the closed production Worker and verifies enroll
   assert.equal(f.calls.filter((url) => url.endsWith("/metrics")).length, 1);
 });
 
-test("rejects opening production on initial deployment, during an active trial, or with queued messages", async () => {
-  for (const condition of ["bootstrap", "trial", "backlog"]) {
+test("rejects opening production on initial deployment or with queued messages", async () => {
+  for (const condition of ["bootstrap", "backlog"]) {
     const f = fixture({
       publicProduction: true,
       mode: "open",
       bootstrap: condition === "bootstrap",
       mutate(url, result) {
-        if (condition === "trial" && url.pathname.includes("/versions/"))
-          result.bindings.push({ name: "PUBLIC_TRIAL", type: "plain_text", text: "{}" });
         if (condition === "backlog" && url.pathname.endsWith("/metrics")) result.backlog_count = 1;
       },
     });
@@ -1002,7 +848,6 @@ test("stops enrollment and delivery in an emergency regardless of queue backlog"
         if (["PUBLIC_ENROLLMENT_ENABLED", "PUBLIC_DELIVERY_ENABLED"].includes(binding.name))
           binding.text = "true";
       }
-      result.bindings.push({ name: "PUBLIC_TRIAL", type: "plain_text", text: "{}" });
     },
     inspectWritten({ vars }) {
       assert.equal(vars.APNS_TOPICS, newTopic);
