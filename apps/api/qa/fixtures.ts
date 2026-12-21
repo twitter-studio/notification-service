@@ -2,6 +2,7 @@ import { createDb, invalidateDevice } from "@notification-service/db";
 import { z } from "zod";
 import { ApnsClient } from "../src/apns/client";
 import { ApnsPushGateway } from "../src/apns/gateway";
+import { NotificationRouteID, notificationPayload } from "../src/notifications/payload";
 import { hashBearerToken } from "../src/security/bearer";
 import { loadDeviceTokenKeys, sealDeviceToken } from "../src/security/device-token";
 import { fromBase64Url, toBase64Url } from "../src/security/encoding";
@@ -166,10 +167,11 @@ export async function startCampaign(env: LabEnv) {
       },
       {
         eventKey: toBase64Url(crypto.getRandomValues(new Uint8Array(32))),
-        payload: {
-          aps: { alert: { "loc-key": "You have a new notification." }, sound: "default" },
-          event_type: "test",
-        },
+        payload: notificationPayload({
+          eventId: name,
+          type: "follow",
+          routeId: NotificationRouteID.parse(crypto.randomUUID()),
+        }),
       },
       { signal: AbortSignal.timeout(10000) },
     );

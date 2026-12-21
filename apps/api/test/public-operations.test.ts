@@ -133,6 +133,7 @@ it("preserves session renewal, settings, and deletion when public enrollment and
         "POST",
         {
           event_id: "test-event",
+          route_id: crypto.randomUUID(),
           type: "follow",
           occurred_at: new Date().toISOString(),
         },
