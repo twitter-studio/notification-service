@@ -20,7 +20,7 @@ Section 3 of design v1.1 proposes a D1 schema. Two rounds of review for DB-001 (
   - Make `public_key` unique. When enrollment repeats with the same public key and the account is active, return the existing record.
   - Allow one active installation per account using a partial unique index.
   - On revocation, delete the device row as well to release the token (`revokeInstallation`).
-  - Restrict `attestation_state` to pending, verified and not_supported. AUTH-001 will define their meanings.
+  - Store only `pending` and `verified` in `attestation_state`. Unsupported devices receive no separate state. [ADR-0014](0014-app-attest.md) defines the enrollment policy.
 - **Enrollment.** Create the account, installation and relay credential in a single batch (design §3, step 3).
 - **Devices**
   - Allow one device per installation. Update the same row when the token changes.

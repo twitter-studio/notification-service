@@ -45,6 +45,17 @@ Verify that the relay and retry consumer support [follower display names and pro
 
 ## D1 migration
 
+Migration `0002_restrict_installation_attestation` rebuilds the parent table without changing the stored values. Follow the applicable maintenance and approval steps below for each environment. For a confirmed empty database during initial setup, apply the complete migration sequence together. Check that the expected tables exist and that `PRAGMA foreign_key_check` returns no rows before opening access.
+
+For an existing database, confirm that migrations `0000` and `0001` and their tables are present. Stop if anything is missing or the recorded migrations differ from the expected baseline. After stopping writers and confirming the recovery point, check the target with a read-only query.
+
+```sql
+SELECT COUNT(*) AS incompatible FROM installations
+WHERE attestation_state IS NULL OR attestation_state NOT IN ('pending', 'verified');
+```
+
+Proceed only if the count is zero. If it is nonzero, stop and investigate without converting or deleting records. Record only aggregate counts for `installations`, `devices`, `sessions` and `installation_attestations`. Before resuming writes, compare those counts and require `PRAGMA foreign_key_check` to return no rows. Keep row data out of logs.
+
 Review SQL, the target D1 database and compatibility with the previous code. Confirm the recovery point and that all writes have stopped, including those from the app, relay, Cron and consumer. Keep database contents and backups out of CI logs. In a separate run select operation=migrate, enter `migrate:<full SHA>` and confirm maintenance and backup. The designated reviewer personally approves `sandbox-migrations`.
 
 After `migration_applied`, verify migration status and integrity through a protected administrative channel. Then update the Worker in a separate run. The reviewer must check write suspension and backups as prerequisites. The workflow cannot verify every writer or recovery contents. Database restoration can also reverse valid updates, deletions and revocations, so obtain separate approval for its impact before restoring.
