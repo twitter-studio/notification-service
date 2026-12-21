@@ -233,11 +233,12 @@ test("rejects the retired cutover confirmation before making any requests", asyn
 });
 
 test("rejects retired production settings before making any requests", async () => {
-  for (const mode of ["closed", "open", "stop"]) {
+  for (const mode of ["closed", "open", "stop", "maintenance"]) {
     const env = environment({
       PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true",
       PUBLIC_DEPLOY_MODE: mode,
       DEPLOY_CONFIRMATION: mode === "closed" ? `deploy:${sha}` : `deploy-${mode}:${sha}`,
+      BACKUP_CONFIRMED: "true",
     });
     assert.equal(deploymentRequest(env, true, true).environment, "production");
     for (const key of ["PUBLIC_TRIAL", "PUBLIC_TRIAL_UNTIL", "PUBLIC_TRIAL_RESUME"]) {
@@ -249,6 +250,75 @@ test("rejects retired production settings before making any requests", async () 
       assert.equal(r.count(), 0);
     }
   }
+});
+
+const maintenance = environment({
+  PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true",
+  PUBLIC_DEPLOY_MODE: "maintenance",
+  DEPLOY_CONFIRMATION: `deploy-maintenance:${sha}`,
+  BACKUP_CONFIRMED: "true",
+  SCHEMA_CONFIRMED: "false",
+});
+
+test("requires production approval to deploy maintenance before the schema is ready", async () => {
+  for (const approved of ["production", "production-migrations", "sandbox"]) {
+    const r = remote((responses) => {
+      responses[0].name = "production";
+      responses[0].can_admins_bypass = false;
+      responses.push([
+        { state: "approved", user: { login: "owner" }, environments: [{ name: approved }] },
+      ]);
+    });
+    const run = checkDeploymentGate(maintenance, {
+      ...r,
+      publicProduction: true,
+      requireApproval: true,
+    });
+    if (approved === "production") assert.equal((await run).environment, "production");
+    else await assert.rejects(run, DeploymentFailure);
+    assert.equal(r.count(), 4);
+  }
+});
+
+test("requires maintenance and recovery confirmation for the exact production deploy", () => {
+  assert.throws(() => deploymentRequest(maintenance, true), DeploymentFailure);
+  for (const invalid of [
+    { MAINTENANCE_CONFIRMED: "false" },
+    { BACKUP_CONFIRMED: "false", SCHEMA_CONFIRMED: "true" },
+    { DEPLOY_CONFIRMATION: `deploy:${sha}` },
+    { DEPLOY_CONFIRMATION: `deploy-maintenance:${"b".repeat(40)}` },
+    { DEPLOY_OPERATION: "migrate", DEPLOY_CONFIRMATION: `migrate:${sha}` },
+  ]) {
+    assert.throws(
+      () => deploymentRequest({ ...maintenance, ...invalid }, true, true),
+      DeploymentFailure,
+    );
+  }
+});
+
+test("backup confirmation cannot replace schema confirmation for other deployments", () => {
+  for (const mode of ["closed", "open", "stop"]) {
+    const env = {
+      ...maintenance,
+      PUBLIC_DEPLOY_MODE: mode,
+      DEPLOY_CONFIRMATION: mode === "closed" ? `deploy:${sha}` : `deploy-${mode}:${sha}`,
+    };
+    assert.throws(() => deploymentRequest(env, true, true), DeploymentFailure);
+  }
+});
+
+test("public migration still requires closed mode and separate backup confirmation", () => {
+  const migration = {
+    ...maintenance,
+    DEPLOY_OPERATION: "migrate",
+    PUBLIC_DEPLOY_MODE: "closed",
+    DEPLOY_CONFIRMATION: `migrate:${sha}`,
+  };
+  assert.equal(deploymentRequest(migration, true, true).environment, "production-migrations");
+  assert.throws(
+    () => deploymentRequest({ ...migration, BACKUP_CONFIRMED: "false" }, true, true),
+    DeploymentFailure,
+  );
 });
 
 test("requires confirmation including the target SHA and operation when opening production or stopping it in an emergency", () => {

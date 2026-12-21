@@ -7,7 +7,7 @@ export class DeploymentFailure extends Error {
 export function publicDeploymentMode(env) {
   const mode = env.PUBLIC_DEPLOY_MODE ?? "closed";
   if (
-    !["closed", "open", "stop"].includes(mode) ||
+    !["closed", "open", "stop", "maintenance"].includes(mode) ||
     (mode !== "closed" && env.DEPLOY_OPERATION !== "deploy") ||
     Object.keys(env).some((key) => key === "PUBLIC_TRIAL" || key.startsWith("PUBLIC_TRIAL_"))
   )
@@ -23,6 +23,7 @@ export function deploymentRequest(env, allowMigration = false, publicProduction 
     : env.SANDBOX_DEPLOY_ENABLED;
   const target = publicProduction ? "production" : "sandbox";
   const confirmation = publicMode === "closed" ? operation : `deploy-${publicMode}`;
+  const requiresBackup = operation === "migrate" || publicMode === "maintenance";
   if (
     env.GITHUB_ACTIONS !== "true" ||
     env.GITHUB_RUN_ATTEMPT !== "1" ||
@@ -37,7 +38,7 @@ export function deploymentRequest(env, allowMigration = false, publicProduction 
     !["deploy", ...(allowMigration ? ["migrate"] : [])].includes(operation) ||
     env.DEPLOY_CONFIRMATION !== `${confirmation}:${env.GITHUB_SHA}` ||
     env.MAINTENANCE_CONFIRMED !== "true" ||
-    (operation === "migrate" ? env.BACKUP_CONFIRMED !== "true" : env.SCHEMA_CONFIRMED !== "true")
+    (requiresBackup ? env.BACKUP_CONFIRMED : env.SCHEMA_CONFIRMED) !== "true"
   )
     throw new DeploymentFailure();
   return {

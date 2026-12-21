@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       confirmation:
-        description: Use deploy:SHA, deploy-open:SHA, deploy-stop:SHA, or migrate:SHA
+        description: Use deploy:SHA, deploy-open:SHA, deploy-stop:SHA, deploy-maintenance:SHA, or migrate:SHA
         required: true
         type: string
       maintenance_confirmed:
@@ -17,23 +17,23 @@ on:
         default: false
         type: boolean
       operation:
-        description: Run the Worker update and the D1 migration separately
+        description: Deploy the Worker or migrate D1 separately. For migration, select closed mode.
         type: choice
         required: true
         default: deploy
         options: [deploy, migrate]
       public_mode:
-        description: Closed deployment (closed), normal operation (open), or emergency shutdown (stop)
+        description: Closed deployment (closed), normal operation (open), emergency shutdown (stop), or pause D1 writes before migration (maintenance)
         required: true
         type: choice
         default: closed
-        options: [closed, open, stop]
+        options: [closed, open, stop, maintenance]
       schema_confirmed:
-        description: I verified that migrations are applied and compatible with the previous code
+        description: For closed, open or stop deployments, I verified migrations are applied and compatible with the previous code
         type: boolean
         default: false
       backup_confirmed:
-        description: I recorded the restore point, recovery approval, and shutdown scope before migration
+        description: For maintenance or migration, I recorded the restore point, recovery approval, and shutdown scope
         type: boolean
         default: false
 

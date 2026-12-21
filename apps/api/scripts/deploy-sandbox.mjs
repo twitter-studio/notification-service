@@ -16,6 +16,7 @@ const tweetboxTopic = "com.twitter-studio.Tweetbox";
 const tweetboxAppId = `PU5HXZ4FZ2.${tweetboxTopic}`;
 const publicWorker = "notification-service-production";
 const publicQueue = "notification-apns-production";
+const maintenanceSHA = "PUBLIC_D1_MAINTENANCE_SHA";
 const publicBootstrap = "PUBLIC_PRODUCTION_BOOTSTRAP";
 const publicSwitches = ["PUBLIC_ENROLLMENT_ENABLED", "PUBLIC_DELIVERY_ENABLED"];
 const directory = resolve(import.meta.dirname, "..");
@@ -81,7 +82,14 @@ export function deploymentConfig(env, { publicProduction = false } = {}) {
       environment: "production",
       appId: tweetboxAppId,
     });
-    const enabled = String(publicDeploymentMode(env) === "open");
+    const mode = publicDeploymentMode(env);
+    if (mode === "maintenance") config.main = resolve(directory, "src/d1-maintenance.ts");
+    if (mode === "maintenance" || env.DEPLOY_OPERATION === "migrate")
+      config.vars[maintenanceSHA] = z
+        .string()
+        .regex(/^[a-f0-9]{40}$/)
+        .parse(env.DEPLOY_SHA);
+    const enabled = String(mode === "open");
     for (const key of publicSwitches) config.vars[key] = enabled;
   }
   config.d1_databases[0].database_id = input.D1_DATABASE_ID;
@@ -143,14 +151,33 @@ export function checkSnapshot(
       }),
     )
     .parse(snapshot.bindings);
+  const marker = bindings.find(({ name }) => name === maintenanceSHA);
+  if (
+    marker &&
+    (!publicProduction ||
+      marker.type !== "plain_text" ||
+      !/^[a-f0-9]{40}$/.test(marker.text ?? "") ||
+      !publicSwitches.every((key) =>
+        bindings.some(
+          ({ name, type, text }) => name === key && type === "plain_text" && text === "false",
+        ),
+      ))
+  )
+    throw new DeploymentFailure();
   if (
     new Set(bindings.map(({ name }) => name)).size !== bindings.length ||
     bindings.some(({ name }) => name === "PUBLIC_TRIAL") ||
     (publicProduction &&
-      bindings.some(({ type, name }) => type === "plain_text" && !Object.hasOwn(config.vars, name)))
+      bindings.some(
+        ({ type, name }) =>
+          type === "plain_text" &&
+          !Object.hasOwn(config.vars, name) &&
+          !(publicPreflight && name === maintenanceSHA),
+      ))
   )
     throw new DeploymentFailure();
   for (const [key, value] of Object.entries(config.vars)) {
+    if (publicPreflight && key === maintenanceSHA) continue;
     const current = bindings.find(
       (binding) => binding.name === key && binding.type === "plain_text",
     );
@@ -259,7 +286,11 @@ async function enrollmentStatus(response, origin) {
 
 async function checkEnrollment(response, origin, mode, enrollmentChanged, wait) {
   const expected = mode === "open" ? 401 : 403;
-  const delays = enrollmentChanged ? (mode === "closed" ? [35000] : [5000, 30000]) : [];
+  const delays = enrollmentChanged
+    ? mode === "closed" || mode === "maintenance"
+      ? [35000]
+      : [5000, 30000]
+    : [];
   for (let attempt = 0; ; attempt++) {
     if ((await enrollmentStatus(response, origin)) === expected) return;
     if (attempt === delays.length) throw new DeploymentFailure();

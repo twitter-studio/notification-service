@@ -65,6 +65,10 @@ function fixture({
           : {}),
       }
     : env;
+  if (mode === "maintenance") {
+    targetEnv.SCHEMA_CONFIRMED = "false";
+    targetEnv.BACKUP_CONFIRMED = "true";
+  }
   const target = publicProduction ? "production" : "sandbox";
   const environment = migrate ? `${target}-migrations` : target;
   const selectedEnv = migrate
@@ -77,7 +81,7 @@ function fixture({
         SCHEMA_CONFIRMED: "false",
       }
     : targetEnv;
-  const { config } = deploymentConfig(targetEnv, { publicProduction });
+  const { config } = deploymentConfig(selectedEnv, { publicProduction });
   const secrets = [
     "APNS_PROVIDER_KEYS",
     "CHALLENGE_SIGNING_KEY",
@@ -160,6 +164,10 @@ function fixture({
           result = { uuid: env.D1_DATABASE_ID, name: config.d1_databases[0].database_name };
         else if (u.pathname.endsWith("/settings") || u.pathname.includes("/versions/")) {
           result = structuredClone(snapshot);
+          if (mode === "maintenance" && mutations === 0)
+            result.bindings = result.bindings.filter(
+              ({ name }) => name !== "PUBLIC_D1_MAINTENANCE_SHA",
+            );
           if (bootstrap && mutations === 0) {
             result.bindings = result.bindings.filter((binding) => binding.type === "secret_text");
             result.bindings.push({
@@ -645,6 +653,82 @@ test("blocks initial production deployment if the queue has another consumer", a
   await assert.rejects(executeDeployment(f.env, f));
   assert.equal(f.count(), 0);
 });
+test("deploys the maintenance entry point with closed switches and a revision marker", async () => {
+  const f = fixture({
+    publicProduction: true,
+    mode: "maintenance",
+    inspectWritten(config) {
+      assert.ok(config.main.endsWith("/src/d1-maintenance.ts"));
+      assert.equal(config.vars.PUBLIC_D1_MAINTENANCE_SHA, sha);
+      assert.equal(config.vars.PUBLIC_ENROLLMENT_ENABLED, "false");
+      assert.equal(config.vars.PUBLIC_DELIVERY_ENABLED, "false");
+    },
+  });
+  assert.equal(
+    (await executeDeployment(f.env, f)).status,
+    "public_production_maintenance_deployed",
+  );
+  assert.equal(f.count(), 1);
+});
+
+test("reopens with the normal entry point and removes the maintenance marker", async () => {
+  const f = fixture({
+    publicProduction: true,
+    mode: "open",
+    mutate(_url, result) {
+      if (!result.bindings || f.count() !== 0) return;
+      result.bindings.push({ name: "PUBLIC_D1_MAINTENANCE_SHA", type: "plain_text", text: sha });
+      for (const b of result.bindings)
+        if (b.name === "PUBLIC_ENROLLMENT_ENABLED" || b.name === "PUBLIC_DELIVERY_ENABLED")
+          b.text = "false";
+    },
+    inspectWritten(config) {
+      assert.ok(config.main.endsWith("/src/index.ts"));
+      assert.ok(!Object.hasOwn(config.vars, "PUBLIC_D1_MAINTENANCE_SHA"));
+    },
+  });
+  assert.equal((await executeDeployment(f.env, f)).status, "public_production_open_deployed");
+  assert.equal(f.count(), 1);
+});
+
+test("blocks a migration on a normal pause, a different revision or an invalid marker", async () => {
+  for (const value of [undefined, "f".repeat(40), "invalid"]) {
+    const f = fixture({
+      publicProduction: true,
+      migrate: true,
+      mutate(url, result) {
+        if (!url.pathname.includes("/versions/")) return;
+        result.bindings = result.bindings.filter(
+          ({ name }) => name !== "PUBLIC_D1_MAINTENANCE_SHA",
+        );
+        if (value)
+          result.bindings.push({
+            name: "PUBLIC_D1_MAINTENANCE_SHA",
+            type: "plain_text",
+            text: value,
+          });
+      },
+    });
+    await assert.rejects(executeDeployment(f.env, f));
+    assert.equal(f.count(), 0);
+  }
+});
+
+test("checks the maintenance marker after deployment", async () => {
+  const f = fixture({
+    publicProduction: true,
+    mode: "maintenance",
+    mutate(_url, result) {
+      if (result.bindings && f.count() > 0)
+        result.bindings = result.bindings.filter(
+          ({ name }) => name !== "PUBLIC_D1_MAINTENANCE_SHA",
+        );
+    },
+  });
+  await assert.rejects(executeDeployment(f.env, f));
+  assert.equal(f.count(), 1);
+});
+
 test("uses a separate environment for production migrations and leaves the public Worker unchanged", async () => {
   const f = fixture({ publicProduction: true, migrate: true });
   assert.equal((await executeDeployment(f.env, f)).status, "migration_applied");
@@ -719,6 +803,7 @@ for (const [mode, delays, expected] of [
   ["open", [5000, 30000], 401],
   ["stop", [5000, 30000], 403],
   ["closed", [35000], 403],
+  ["maintenance", [35000], 403],
 ]) {
   const old = expected === 401 ? 403 : 401;
   test(`retries only the enrollment check while the old production version still responds in ${mode} mode`, async () => {
