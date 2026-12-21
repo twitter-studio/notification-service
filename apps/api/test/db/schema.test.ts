@@ -63,11 +63,13 @@ describe("D1 schema", () => {
         .bind(account.accountId)
         .run(),
     ).rejects.toThrow(/CHECK/);
-    await expect(
-      env.DB.prepare("UPDATE installations SET attestation_state = 'maybe' WHERE id = ?")
-        .bind(account.installationId)
-        .run(),
-    ).rejects.toThrow(/CHECK/);
+    for (const state of ["not_supported", "maybe"]) {
+      await expect(
+        env.DB.prepare("UPDATE installations SET attestation_state = ? WHERE id = ?")
+          .bind(state, account.installationId)
+          .run(),
+      ).rejects.toThrow(/CHECK/);
+    }
     await expect(insertDevice("staging", "active")).rejects.toThrow(/CHECK/);
     await expect(insertDevice("sandbox", "paused")).rejects.toThrow(/CHECK/);
     // Reject plaintext tokens and unversioned fingerprints.

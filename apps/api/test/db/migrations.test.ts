@@ -8,8 +8,8 @@ import { expect, it } from "vitest";
 // Run PRAGMA foreign_key_check afterward to detect orphaned rows. Keep the seed SQL compatible
 // with 0000 regardless of later migrations.
 it("preserves existing D1 rows when applying later migrations", async () => {
-  const [first] = env.TEST_MIGRATIONS;
-  if (first === undefined) throw new Error("no migrations");
+  const [first, attestations] = env.TEST_MIGRATIONS;
+  if (!first || !attestations) throw new Error("missing baseline migrations");
   const db = env.MIGRATION_DB;
   await applyD1Migrations(db, [first]);
   await db.batch([
@@ -26,12 +26,30 @@ it("preserves existing D1 rows when applying later migrations", async () => {
     db.prepare("INSERT INTO delivery_dedup (account_id, event_key) VALUES ('account', 'event')"),
   ]);
 
+  await applyD1Migrations(db, [first, attestations]);
+  await db.batch([
+    db.prepare("UPDATE installations SET attestation_state = 'verified' WHERE id = 'installation'"),
+    db.prepare(
+      "INSERT INTO installation_attestations (installation_id, key_id, public_key, counter, app_id, environment, receipt_ciphertext) VALUES ('installation', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'key', 5, 'test', 'development', 'ar1.c')",
+    ),
+    db.prepare(
+      "INSERT INTO sessions (id, account_id, installation_id, token_hash, expires_at) VALUES ('session', 'account', 'installation', 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB', 123)",
+    ),
+    db.prepare(
+      "INSERT INTO installations (id, account_id, public_key, revoked_at) VALUES ('revoked', 'account', 'other', 10)",
+    ),
+  ]);
+  const installations = () => db.prepare("SELECT * FROM installations ORDER BY id").all();
+  const before = await installations();
   await applyD1Migrations(db, env.TEST_MIGRATIONS);
+  expect((await installations()).results).toEqual(before.results);
 
   for (const [table, id] of [
     ["notification_accounts", "id = 'account'"],
     ["installations", "id = 'installation'"],
-    ["devices", "id = 'device'"],
+    ["devices", "id = 'device' AND installation_id = 'installation'"],
+    ["sessions", "id = 'session' AND installation_id = 'installation'"],
+    ["installation_attestations", "installation_id = 'installation' AND counter = 5"],
     ["relay_credentials", "id = 'credential'"],
     ["delivery_dedup", "event_key = 'event'"],
   ] as const) {

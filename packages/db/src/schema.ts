@@ -45,7 +45,7 @@ export const installations = sqliteTable(
     // account.
     publicKey: text("public_key").notNull().unique(),
     // Device attestation result (App Attest). AUTH-001 defines the values.
-    attestationState: text("attestation_state", { enum: ["pending", "verified", "not_supported"] })
+    attestationState: text("attestation_state", { enum: ["pending", "verified"] })
       .notNull()
       .default("pending"),
     createdAt: timestamp("created_at").notNull().default(now),
@@ -55,10 +55,7 @@ export const installations = sqliteTable(
     lastUsedAt: timestamp("last_used_at").notNull().default(now),
   },
   (t) => [
-    check(
-      "installations_attestation_state",
-      sql`${t.attestationState} IN ('pending', 'verified', 'not_supported')`,
-    ),
+    check("installations_attestation_state", sql`${t.attestationState} IN ('pending', 'verified')`),
     index("idx_installations_account").on(t.accountId),
     // v1 permits one active installation per account (ADR-0001 §2).
     uniqueIndex("installations_one_active_per_account")
