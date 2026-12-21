@@ -1,5 +1,4 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "./db";
 import { isUniqueViolation } from "./errors";
 import {
@@ -39,7 +38,7 @@ export async function enrollInstallation(
     /** Signed challenge. Record it first in the batch so UNIQUE rejects reuse. */
     challenge: ConsumedChallenge;
     /** Session to create in the same batch. */
-    session?: NewSession;
+    session: NewSession;
   },
   now = new Date(),
 ): Promise<Enrollment> {
@@ -48,21 +47,8 @@ export async function enrollInstallation(
   const relayCredentialId = crypto.randomUUID();
   try {
     // D1 commits or rolls back the entire batch to prevent partial writes.
-    const session =
-      input.session === undefined
-        ? []
-        : [
-            db.insert(sessions).values({
-              id: crypto.randomUUID(),
-              accountId,
-              installationId,
-              tokenHash: input.session.tokenHash,
-              createdAt: now,
-              expiresAt: input.session.expiresAt,
-            }),
-          ];
     // Record the challenge first so UNIQUE rejects a replay before creating anything.
-    const statements: BatchItem<"sqlite">[] = [
+    await db.batch([
       db
         .insert(usedChallenges)
         .values({ nonce: input.challenge.nonce, expiresAt: input.challenge.expiresAt }),
@@ -84,9 +70,15 @@ export async function enrollInstallation(
         secretHash: input.relaySecretHash,
         createdAt: now,
       }),
-      ...session,
-    ];
-    await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+      db.insert(sessions).values({
+        id: crypto.randomUUID(),
+        accountId,
+        installationId,
+        tokenHash: input.session.tokenHash,
+        createdAt: now,
+        expiresAt: input.session.expiresAt,
+      }),
+    ]);
     return { accountId, installationId, relayCredentialId, created: true as const };
   } catch (error) {
     if (!isUniqueViolation(error, "installations.public_key")) throw error;

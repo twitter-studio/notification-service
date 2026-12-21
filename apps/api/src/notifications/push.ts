@@ -26,7 +26,6 @@ export type PushOutcome =
   | { kind: "sent" }
   | { kind: "queued" }
   | { kind: "invalid_token"; invalidatedBefore: number }
-  | { kind: "retry_later" }
   | { kind: "failed" }
   | { kind: "not_configured" };
 

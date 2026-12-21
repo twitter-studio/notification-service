@@ -2,20 +2,23 @@ import { env } from "cloudflare:workers";
 import {
   enrollInstallation,
   findActiveRelayCredential,
+  findActiveSession,
   isUniqueViolation,
 } from "@notification-service/db";
 import { describe, expect, it } from "vitest";
-import { consumedChallenge, testDb, testHash, unique } from "./helpers";
+import { consumedChallenge, testDb, testHash, testSession, unique } from "./helpers";
 
 describe("Enrollment of accounts, installations, and relay credentials", () => {
-  it("creates an account with a UUID independent of the X ID along with an installation and credential", async () => {
+  it("creates an account with a UUID independent of the X ID along with an installation, credential and session", async () => {
     const db = testDb();
     const secretHash = testHash();
+    const session = testSession();
 
     const enrolled = await enrollInstallation(db, {
       publicKey: unique("key"),
       relaySecretHash: secretHash,
       challenge: consumedChallenge(),
+      session,
     });
 
     expect(enrolled.created).toBe(true);
@@ -23,6 +26,10 @@ describe("Enrollment of accounts, installations, and relay credentials", () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     );
     expect((await findActiveRelayCredential(db, secretHash))?.accountId).toBe(enrolled.accountId);
+    expect(await findActiveSession(db, session.tokenHash)).toMatchObject({
+      accountId: enrolled.accountId,
+      installationId: enrolled.installationId,
+    });
   });
 
   it("returns the existing account and installation on retries with the same public key", async () => {
@@ -32,12 +39,14 @@ describe("Enrollment of accounts, installations, and relay credentials", () => {
       publicKey,
       relaySecretHash: testHash(),
       challenge: consumedChallenge(),
+      session: testSession(),
     });
 
     const retried = await enrollInstallation(db, {
       publicKey,
       relaySecretHash: testHash(),
       challenge: consumedChallenge(),
+      session: testSession(),
     });
 
     expect(retried).toEqual({
@@ -54,6 +63,7 @@ describe("Enrollment of accounts, installations, and relay credentials", () => {
       publicKey: unique("key"),
       relaySecretHash: takenHash,
       challenge: consumedChallenge(),
+      session: testSession(),
     });
     const publicKey = unique("key");
 
@@ -62,6 +72,7 @@ describe("Enrollment of accounts, installations, and relay credentials", () => {
         publicKey,
         relaySecretHash: takenHash,
         challenge: consumedChallenge(),
+        session: testSession(),
       }),
     ).rejects.toThrow(/UNIQUE/);
 
@@ -73,11 +84,33 @@ describe("Enrollment of accounts, installations, and relay credentials", () => {
     expect(installation?.count).toBe(0);
   });
 
+  it("rolls back enrollment and challenge consumption if the session cannot be inserted", async () => {
+    const db = testDb();
+    const session = testSession();
+    await enrollInstallation(db, {
+      publicKey: unique("key"),
+      relaySecretHash: testHash(),
+      challenge: consumedChallenge(),
+      session,
+    });
+    const input = {
+      publicKey: unique("key"),
+      relaySecretHash: testHash(),
+      challenge: consumedChallenge(),
+    };
+
+    await expect(enrollInstallation(db, { ...input, session })).rejects.toSatisfy((error) =>
+      isUniqueViolation(error, "sessions.token_hash"),
+    );
+    expect((await enrollInstallation(db, { ...input, session: testSession() })).created).toBe(true);
+  });
+
   it("allows only one active installation per account", async () => {
     const enrolled = await enrollInstallation(testDb(), {
       publicKey: unique("key"),
       relaySecretHash: testHash(),
       challenge: consumedChallenge(),
+      session: testSession(),
     });
 
     const second = env.DB.prepare(
@@ -94,6 +127,7 @@ describe("Enrollment of accounts, installations, and relay credentials", () => {
       publicKey,
       relaySecretHash: testHash(),
       challenge: consumedChallenge(),
+      session: testSession(),
     });
     await env.DB.prepare("UPDATE notification_accounts SET state = 'disabled' WHERE id = ?")
       .bind(first.accountId)
@@ -104,6 +138,7 @@ describe("Enrollment of accounts, installations, and relay credentials", () => {
         publicKey,
         relaySecretHash: testHash(),
         challenge: consumedChallenge(),
+        session: testSession(),
       }),
     ).rejects.toSatisfy((error) => isUniqueViolation(error, "installations.public_key"));
   });

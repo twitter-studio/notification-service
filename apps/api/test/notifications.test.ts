@@ -84,33 +84,47 @@ function newEvent(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function relay(app: ReturnType<typeof createApp>, secret: string | undefined, body: unknown) {
+async function relay(
+  app: ReturnType<typeof createApp>,
+  secret: string | undefined,
+  body: unknown,
+  configuredTopic: string = env.APNS_TOPICS,
+) {
   const headers = jsonHeaders();
   if (secret !== undefined) headers.Authorization = `Bearer ${secret}`;
   return app.request(
     "https://notification.test/v1/notifications",
     { method: "POST", headers, body: JSON.stringify(body) },
-    env,
+    { ...env, APNS_TOPICS: configuredTopic },
   );
 }
 
 describe("Relay intake", () => {
-  it("skips relay and test notifications for registered devices removed from the allowlist", async () => {
-    const { app, sent } = appWithPush();
-    const { enrolled } = await accountWithDevice("com.twitter-studio.Tweetbot");
-    expect((await relay(app, enrolled.relay_secret, newEvent())).status).toBe(202);
-    const response = await app.request(
-      "https://notification.test/v1/notifications/test",
-      {
-        method: "POST",
-        headers: { ...jsonHeaders(), Authorization: `Bearer ${enrolled.session.token}` },
-        body: "{}",
-      },
-      env,
-    );
-    expect(response.status).toBe(409);
-    expect(sent).toHaveLength(0);
-  });
+  it.each([
+    ["com.twitter-studio.Tweetbot", TOPIC],
+    [TOPIC, `${TOPIC},com.example.Other`],
+    [TOPIC, ` ${TOPIC}`],
+  ])(
+    "skips relay and test notifications for topic %j with APNS_TOPICS=%j",
+    async (topic, configuredTopic) => {
+      const { app, sent } = appWithPush();
+      const { enrolled } = await accountWithDevice(topic);
+      expect((await relay(app, enrolled.relay_secret, newEvent(), configuredTopic)).status).toBe(
+        202,
+      );
+      const response = await app.request(
+        "https://notification.test/v1/notifications/test",
+        {
+          method: "POST",
+          headers: { ...jsonHeaders(), Authorization: `Bearer ${enrolled.session.token}` },
+          body: "{}",
+        },
+        { ...env, APNS_TOPICS: configuredTopic },
+      );
+      expect(response.status).toBe(409);
+      expect(sent).toHaveLength(0);
+    },
+  );
 
   it.each(["mention", "reply", "quote", "retweet", "like"])(
     "sends %s previews only to devices associated with the credential",
@@ -694,21 +708,40 @@ describe("Relay intake", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("returns 202 and logs only counts at error level for retries, failures, and unreadable ciphertext", async () => {
-    for (const outcome of ["retry_later", "failed"] as const) {
-      const { app } = appWithPush(async () => outcome);
+  it.each(["queued", "failed", "not_configured"] as const)(
+    "completes relay acceptance for %s and logs only counts at the appropriate level",
+    async (outcome) => {
+      const { app, sent } = appWithPush(async () => outcome);
       const alice = await accountWithDevice();
+      const event = newEvent();
+      const logs = vi.spyOn(console, "log").mockImplementation(() => {});
       const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const response = await relay(app, alice.enrolled.relay_secret, event);
+        expect(response.status).toBe(202);
+        expect(await response.json()).toEqual({ event_id: event.event_id, status: "accepted" });
+        const duplicate = await relay(app, alice.enrolled.relay_secret, event);
+        expect(await duplicate.json()).toEqual({ event_id: event.event_id, status: "duplicate" });
+        expect(sent).toHaveLength(1);
+        const level = outcome === "queued" ? logs : errors;
+        expect(level).toHaveBeenCalledTimes(1);
+        expect(JSON.parse(String(level.mock.calls[0]?.[0]))).toEqual({
+          event: "relay_delivered",
+          request_id: response.headers.get("X-Request-Id"),
+          outcomes: { [outcome]: 1 },
+        });
+        const logged = JSON.stringify([...logs.mock.calls, ...errors.mock.calls]);
+        expect(logged).not.toContain(alice.apnsToken);
+        expect(logged).not.toContain(alice.enrolled.relay_secret ?? "");
+        if (outcome === "queued") expect(errors).not.toHaveBeenCalled();
+      } finally {
+        logs.mockRestore();
+        errors.mockRestore();
+      }
+    },
+  );
 
-      expect((await relay(app, alice.enrolled.relay_secret, newEvent())).status).toBe(202);
-
-      const logged = JSON.stringify(errors.mock.calls);
-      expect(logged).toContain(`\\"${outcome}\\":1`);
-      expect(logged).not.toContain(alice.apnsToken);
-      expect(logged).not.toContain(alice.enrolled.relay_secret ?? "");
-      errors.mockRestore();
-    }
-
+  it("returns 202 and logs only counts at error level for unreadable ciphertext", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     await env.DB.prepare(

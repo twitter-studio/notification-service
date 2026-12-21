@@ -66,12 +66,12 @@ export async function createSession(
     installationId: string;
     challenge: ConsumedChallenge;
     session: NewSession;
-    attestation?: SessionAttestation;
+    attestation: SessionAttestation;
   },
   now = new Date(),
 ): Promise<string | undefined> {
   const id = crypto.randomUUID();
-  const proof = input.attestation ?? { kind: "none" };
+  const proof = input.attestation;
   const active = `EXISTS (SELECT 1 FROM installations i JOIN notification_accounts a ON a.id = i.account_id
     WHERE i.id = ?1 AND i.account_id = ?2 AND i.revoked_at IS NULL AND a.state = 'active')`;
   const authorize: ReturnType<Db["$client"]["prepare"]>[] = [];

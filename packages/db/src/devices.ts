@@ -255,7 +255,7 @@ export async function markDeviceVerified(
 }
 
 /** Subquery for this account's installation IDs. Restrict device updates to the same account. */
-export function installationsOf(db: Db, accountId: string) {
+function installationsOf(db: Db, accountId: string) {
   return db
     .select({ id: installations.id })
     .from(installations)

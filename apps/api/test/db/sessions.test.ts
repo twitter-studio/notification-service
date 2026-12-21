@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import {
   createSession,
-  deleteAccount,
+  deleteAccountFromInstallation,
   deleteExpiredAuthRecords,
   findActiveSession,
   isUniqueViolation,
@@ -9,7 +9,7 @@ import {
   revokeInstallation,
 } from "@notification-service/db";
 import { describe, expect, it } from "vitest";
-import { newAccount, testDb, testHash, unique } from "./helpers";
+import { consumedChallenge, newAccount, testDb, testHash, unique } from "./helpers";
 
 const now = new Date("2026-11-04T00:00:00.000Z");
 const later = new Date(now.getTime() + 60 * 60 * 1000);
@@ -32,6 +32,7 @@ describe("Sessions", () => {
           accountId: bob.accountId,
           installationId: alice.installationId,
           challenge: newChallenge(),
+          attestation: { kind: "none" },
           session: { tokenHash: testHash(), expiresAt: later },
         },
         now,
@@ -39,7 +40,12 @@ describe("Sessions", () => {
     ).toBeUndefined();
     const id = await createSession(
       db,
-      { ...alice, challenge: newChallenge(), session: { tokenHash, expiresAt: later } },
+      {
+        ...alice,
+        challenge: newChallenge(),
+        attestation: { kind: "none" },
+        session: { tokenHash, expiresAt: later },
+      },
       now,
     );
 
@@ -56,14 +62,24 @@ describe("Sessions", () => {
     const challenge = newChallenge();
     await createSession(
       db,
-      { ...alice, challenge, session: { tokenHash: testHash(), expiresAt: later } },
+      {
+        ...alice,
+        challenge,
+        attestation: { kind: "none" },
+        session: { tokenHash: testHash(), expiresAt: later },
+      },
       now,
     );
 
     await expect(
       createSession(
         db,
-        { ...alice, challenge, session: { tokenHash: testHash(), expiresAt: later } },
+        {
+          ...alice,
+          challenge,
+          attestation: { kind: "none" },
+          session: { tokenHash: testHash(), expiresAt: later },
+        },
         now,
       ),
     ).rejects.toSatisfy((error) => isUniqueViolation(error, "used_challenges.nonce"));
@@ -71,20 +87,30 @@ describe("Sessions", () => {
 
   it("keeps only the newest sessions up to the per-installation limit", async () => {
     const db = testDb();
-    const alice = await newAccount(db);
-    const bob = await newAccount(db);
+    const alice = await newAccount(db, now);
+    const bob = await newAccount(db, now);
     const bobHash = testHash();
     await createSession(
       db,
-      { ...bob, challenge: newChallenge(), session: { tokenHash: bobHash, expiresAt: later } },
+      {
+        ...bob,
+        challenge: newChallenge(),
+        attestation: { kind: "none" },
+        session: { tokenHash: bobHash, expiresAt: later },
+      },
       now,
     );
     const hashes = Array.from({ length: MAX_SESSIONS_PER_INSTALLATION + 1 }, () => testHash());
     for (const [index, tokenHash] of hashes.entries()) {
       await createSession(
         db,
-        { ...alice, challenge: newChallenge(), session: { tokenHash, expiresAt: later } },
-        new Date(now.getTime() + index),
+        {
+          ...alice,
+          challenge: newChallenge(),
+          attestation: { kind: "none" },
+          session: { tokenHash, expiresAt: later },
+        },
+        new Date(now.getTime() + index + 1),
       );
     }
 
@@ -115,6 +141,7 @@ describe("Sessions", () => {
       {
         ...expired,
         challenge: newChallenge(),
+        attestation: { kind: "none" },
         session: { tokenHash: hashes.expired, expiresAt: now },
       },
       now,
@@ -124,6 +151,7 @@ describe("Sessions", () => {
       {
         ...revoked,
         challenge: newChallenge(),
+        attestation: { kind: "none" },
         session: { tokenHash: hashes.revoked, expiresAt: later },
       },
       now,
@@ -133,13 +161,14 @@ describe("Sessions", () => {
       {
         ...deleted,
         challenge: newChallenge(),
+        attestation: { kind: "none" },
         session: { tokenHash: hashes.deleted, expiresAt: later },
       },
       now,
     );
 
     await revokeInstallation(db, revoked);
-    await deleteAccount(db, { accountId: deleted.accountId });
+    await deleteAccountFromInstallation(db, { ...deleted, challenge: consumedChallenge() });
 
     expect(await findActiveSession(db, hashes.expired, now)).toBeUndefined();
     for (const account of [revoked, deleted]) {
@@ -161,6 +190,7 @@ describe("Sessions", () => {
       {
         ...alice,
         challenge: { nonce: unique("nonce"), expiresAt: past },
+        attestation: { kind: "none" },
         session: { tokenHash: testHash(), expiresAt: past },
       },
       past,

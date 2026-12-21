@@ -356,9 +356,9 @@ export function registerNotifications(
     } catch {
       logFailure("relay_complete_failed");
     }
-    const incomplete = (
-      ["unreadable", "failed", "not_configured", "retry_later", "skipped"] as const
-    ).some((outcome) => (outcomes[outcome] ?? 0) > 0);
+    const incomplete = (["unreadable", "failed", "not_configured", "skipped"] as const).some(
+      (outcome) => (outcomes[outcome] ?? 0) > 0,
+    );
     // Log failed deliveries at error level to surface key rotation problems or APNs outages. The
     // sender schedules delayed per-device retries for transient APNs failures (ADR-0011).
     (incomplete ? console.error : console.log)(

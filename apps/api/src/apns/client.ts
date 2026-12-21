@@ -3,9 +3,11 @@ import type { PushTarget } from "../notifications/push";
 import { toBase64Url } from "../security/encoding";
 import { recordTelemetry } from "../telemetry";
 
+export const ApnsTopic = z.string().regex(/^[A-Za-z0-9.-]{1,255}$/);
+
 const SigningKey = z.strictObject({
   environment: z.enum(["sandbox", "production"]),
-  topic: z.string().regex(/^[A-Za-z0-9.-]{1,255}$/),
+  topic: ApnsTopic,
   key_id: z.string().regex(/^[A-Z0-9]{10}$/),
   team_id: z.string().regex(/^[A-Z0-9]{10}$/),
   private_key: z.string().min(1).max(4096),

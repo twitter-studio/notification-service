@@ -158,11 +158,6 @@ export type AbandonedCleanupLimits = { pageSize: number; maxAccounts: number };
 
 const ABANDONED_ACCOUNT_LIMITS: AbandonedCleanupLimits = { pageSize: 20, maxAccounts: 40 };
 
-/**
- * Remove abandoned accounts on a schedule (notification-service#20, ADR-0010). Recheck eligibility
- * before removing the same data as `deleteAccount`. Record failures and continue so one account
- * cannot block the rest every day.
- */
 export async function cleanupAbandonedAccounts(
   env: Env,
   scheduledTime: number,

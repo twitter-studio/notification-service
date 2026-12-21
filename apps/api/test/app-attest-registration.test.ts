@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import {
   createDb,
   createSession,
-  deleteAccount,
+  deleteAccountFromInstallation,
   findActiveSession,
 } from "@notification-service/db";
 import { describe, expect, it } from "vitest";
@@ -12,6 +12,7 @@ import { hashBearerToken, newBearerToken } from "../src/security/bearer";
 import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
 import { toBase64Url } from "../src/security/encoding";
 import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
+import { consumedChallenge } from "./db/helpers";
 import { newDeviceKey } from "./helpers/device-key";
 import { jsonHeaders } from "./helpers/http";
 import { fixture, policy } from "./security/app-attest/fixtures";
@@ -69,7 +70,11 @@ describe("Enrollment and sessions requiring App Attest", () => {
     expect(JSON.stringify(row)).not.toContain(toBase64Url(t.test.receipt));
     const replay = await t.post("/v1/enrollments", t.enrollment);
     expect([401, 409]).toContain(replay.status);
-    await deleteAccount(createDb(env.DB), { accountId: value.account_id });
+    await deleteAccountFromInstallation(createDb(env.DB), {
+      accountId: value.account_id,
+      installationId: value.installation_id,
+      challenge: consumedChallenge(),
+    });
     expect(
       await env.DB.prepare("SELECT 1 FROM installation_attestations WHERE installation_id = ?1")
         .bind(value.installation_id)
@@ -128,6 +133,15 @@ describe("Enrollment and sessions requiring App Attest", () => {
       tokenHash: await hashBearerToken(newBearerToken("session")),
       expiresAt: new Date(Date.now() + 60000),
     });
+    expect(
+      await createSession(db, {
+        accountId: account.account_id,
+        installationId: account.installation_id,
+        challenge: consumedChallenge(),
+        session: await nextSession(),
+        attestation: { kind: "none" },
+      }),
+    ).toBeUndefined();
     const outcomes = await Promise.all(
       [1, 2].map(async () =>
         createSession(db, {
@@ -211,7 +225,11 @@ it("avoids creating an unverified account if deletion races assertion verificati
       ...t.test.verifier,
       assertion: async (input) => {
         const counter = await t.test.verifier.assertion(input);
-        await deleteAccount(createDb(env.DB), { accountId: account.account_id });
+        await deleteAccountFromInstallation(createDb(env.DB), {
+          accountId: account.account_id,
+          installationId: account.installation_id,
+          challenge: consumedChallenge(),
+        });
         return counter;
       },
     },

@@ -17,7 +17,7 @@ When users lose a key after deleting the app or replacing a device, they enroll 
     - Ignore credential activity without an eligible device. This prevents indefinite retention when a Worker keeps an old credential after key loss or someone uses a leaked credential.
   - Device row existence alone cannot decide inactivity. Disabled rows and rows that never transferred after key loss would otherwise keep accounts indefinitely.
   - Because installation use is recorded only daily and credential use only hourly, actual deletion occurs after 179–180 days.
-- **What to remove.** Delete the same records as `deleteAccount` (acceptance records, daily counters, device verification records, devices, relay credentials, sessions and installations). Keep the account row as `deleted`. Remove device rows regardless of state.
+- **What to remove.** Delete the same records as `deleteAccountFromInstallation` (acceptance records, daily counters, device verification records, devices, relay credentials, sessions, installation attestations and installations). Keep the account row as `deleted`. Remove device rows regardless of state.
   - In one batch, first mark the account with `deleted` and this cleanup's timestamp. Recheck inactivity in that statement. Delete children only if that marker was set. This protects accounts used by the app between discovery and deletion.
 - **Scheduled cleanup (Cron).** Use a separate invocation at minute 47 of the Cron expression (ADR-0009). Scan in batches of 20, resuming by rowid. Delete one account at a time, up to 40 daily. Stay within 45 D1 queries per invocation (free plan limit of 50).
   - Log a failure with the account ID (a random, non-secret UUID) and continue. Otherwise the same failing account could halt cleanup every day and block later accounts. A run of 40 or more persistent failures at the front would still block later accounts, which we consider highly unlikely.
@@ -28,7 +28,7 @@ When users lose a key after deleting the app or replacing a device, they enroll 
 
 - **Require no device rows.** Remaining rows would keep accounts alive and the accounts would keep those rows alive.
 - **Use a short window such as 30 days.** This would delete infrequent app users.
-- **Delete the account row too.** References such as account IDs in logs would become untraceable. Remove secrets and device information and retain a `deleted` row, consistent with ADR-0001 §5 and `deleteAccount`.
+- **Delete the account row too.** References such as account IDs in logs would become untraceable. Remove secrets and device information and retain a `deleted` row, consistent with ADR-0001 §5 and `deleteAccountFromInstallation`.
 
 ## Consequences
 

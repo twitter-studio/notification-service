@@ -121,13 +121,20 @@ async function consume(gateway: ApnsPushGateway, body: unknown, attempts = 1) {
 }
 
 describe("Delayed APNs retries", () => {
-  it("drops retries for a removed topic even if registration and signing keys remain", async () => {
-    const topic = "com.twitter-studio.Tweetbot";
+  it.each([
+    ["com.twitter-studio.Tweetbot", TOPIC],
+    [TOPIC, `${TOPIC},com.example.Other`],
+    [TOPIC, ` ${TOPIC}`],
+  ])("drops retries for topic %j with APNS_TOPICS=%j", async (topic, configuredTopic) => {
     const { target } = await accountWithDevice(topic);
     const { configuration } = await signingConfiguration();
     const send = vi.fn<typeof fetch>();
     const gateway = new ApnsPushGateway(
-      { ...env, APNS_PROVIDER_KEYS: JSON.stringify([{ ...configuration, topic }]) },
+      {
+        ...env,
+        APNS_TOPICS: configuredTopic,
+        APNS_PROVIDER_KEYS: JSON.stringify([{ ...configuration, topic }]),
+      },
       { send },
     );
     const { id, result } = await consume(gateway, {

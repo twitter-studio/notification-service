@@ -10,6 +10,7 @@ import {
   type DeviceTokenFingerprint,
   enrollInstallation,
   markDeviceVerified,
+  type NewSession,
   registerDeviceToken,
 } from "@notification-service/db";
 
@@ -43,12 +44,21 @@ export function consumedChallenge() {
   return { nonce: unique("nonce"), expiresAt: new Date(Date.now() + 5 * 60 * 1000) };
 }
 
-export async function newAccount(db: Db) {
-  return enrollInstallation(db, {
-    publicKey: unique("public-key"),
-    relaySecretHash: testHash(),
-    challenge: consumedChallenge(),
-  });
+export function testSession(now = new Date()): NewSession {
+  return { tokenHash: testHash(), expiresAt: new Date(now.getTime() + 60 * 60 * 1000) };
+}
+
+export async function newAccount(db = testDb(), now = new Date()) {
+  return enrollInstallation(
+    db,
+    {
+      publicKey: unique("public-key"),
+      relaySecretHash: testHash(),
+      challenge: consumedChallenge(),
+      session: testSession(now),
+    },
+    now,
+  );
 }
 
 /**

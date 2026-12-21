@@ -10,7 +10,7 @@ An App ID change affects attestation, active registrations and pending retries. 
 
 - Use `PU5HXZ4FZ2.com.twitter-studio.Tweetbox` for App Attest and `com.twitter-studio.Tweetbox` for the APNs topic. Verify the entitlement in the signed app.
 - Check both identifiers and the environment before updating an existing relay, including during an emergency stop. Reject unexpected identifiers or App Attest fields. The initial bootstrap Worker has its own restricted checks.
-- Restrict device registration, relaying, test notifications and queued retries to devices whose topics appear in the current `APNS_TOPICS`. Never rewrite existing registrations or tokens for a different app.
+- Keep the `APNS_TOPICS` binding name. Its value is a single bundle ID. Require an exact, case-sensitive match for device registration, relaying, test notifications and queued retries. Reject empty settings, surrounding whitespace and comma-separated lists. Never rewrite existing registrations or tokens for a different app.
 
 ## Alternatives considered
 

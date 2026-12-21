@@ -14,7 +14,7 @@ Section 4 of design v1.1 requires `PUT /v1/devices/{id}` to register or replace 
 - Require the account session and a device key signature (200).
   - Sign `twitter-studio/device/v1\n<challenge>\n<installation ID>\n<environment>\n<topic>\n<token>\n<enabled>`. Use lowercase hexadecimal for the token. Encode `enabled` as `true`, `false` or an empty string when omitted. Issue the challenge for the `device` purpose. A session alone cannot change the token, environment or settings.
   - Mark the challenge used in the same batch that writes the device row. A second use returns 409.
-- Accept both `sandbox` and `production` environments. Development builds use sandbox. Accept only topics (Bundle IDs) listed in `APNS_TOPICS`, a comma-separated setting in `wrangler.jsonc` vars. Return 422 for other topics.
+- Accept both `sandbox` and `production` environments. Development builds use sandbox. Require an exact match with the single bundle ID in `APNS_TOPICS` ([ADR-0016](0016-tweetbox.md)). Return 422 for mismatches or malformed topic settings.
 - Bind the token to the device row during encryption and store it with its fingerprint per ADR-0005.
 - The optional `enabled` field turns notifications on with `true` and off with `false`. Omission preserves the current setting. The app resubmits the token on every launch, so token changes must respect a user's decision to disable notifications.
 - Return the device ID, state, verification status and whether a verification push was sent.
@@ -28,8 +28,8 @@ Section 4 of design v1.1 requires `PUT /v1/devices/{id}` to register or replace 
   - `markDeviceVerified` requires the code hash to match an unexpired record, its token to match the current device and the device to belong to an active installation on the caller's account. Check these conditions in the write statement. The function requires the record as proof.
   - Clear verification on other rows verified for the same token (ownership transfer in ADR-0004). Only the token holder's device receives the push. Someone who merely knows the token cannot receive the code or claim ownership.
   - Codes are single-use. Delete a matching record whether or not verification succeeds. Return 422 for an incorrect code, an expired code or one issued before a token change.
-- APNs delivery (APNS-002) and the app (IOS-001) will determine the verification push format, including whether to use a background push or a notification extension and which key carries the code. iOS may delay or drop background pushes. If one never arrives, the app registers the same token again to request a new code.
-- Until APNs delivery is implemented, skip the verification push (`verification_sent: false`). The device remains unverified and receives no notifications.
+- Send `verification.device_id` and `verification.code` in a [background push](0011-apns-delivery.md#proof-of-possession) with priority 5 and a 10-minute expiration matching the code. Skip delayed retries. Report `verification_sent: true` only when APNs accepts the push.
+- iOS may delay or drop a background push. If the code never arrives, the app registers the same token again to request a new code.
 
 ### Disabling delivery (`DELETE /v1/devices/{id}`)
 
@@ -61,11 +61,7 @@ Section 4 of design v1.1 requires `PUT /v1/devices/{id}` to register or replace 
 ## Consequences
 
 - APNs delivery (APNS-002) implements `DeviceVerificationSender` and passes it to `createApp`.
-  - Include the target installation or device ID in the push. The app ignores codes addressed to others so unsolicited codes cannot consume its verification quota.
+  - The app checks the device ID and ignores codes addressed to others so unsolicited codes cannot consume its verification quota.
   - Keep codes out of visible notification text to prevent attempts to trick people into reading and returning codes. The sender never logs tokens or codes.
 - The app (IOS-001) signs the message above to register, receives the verification push and returns the code. It submits the token again at each launch.
-- Verification is mandatory before notification delivery. Until APNS-002 is ready, no devices receive notifications, even in production.
-
-## APNS-002 implementation
-
-The background push in [ADR-0011](0011-apns-delivery.md) carries `verification.device_id` and `verification.code`. Use priority 5 and a 10-minute expiration matching the code. Skip delayed retries. If the push never arrives, the app re-registers the same token.
+- Withhold alerts until the device returns a valid code, even when APNs has accepted the verification push.

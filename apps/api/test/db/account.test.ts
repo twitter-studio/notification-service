@@ -6,7 +6,7 @@ import {
   createDb,
   createSession,
   deleteAbandonedAccount,
-  deleteAccount,
+  deleteAccountFromInstallation,
   disableDeviceByUser,
   findAbandonedAccounts,
   findActiveRelayCredential,
@@ -17,6 +17,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   ciphertextOf,
+  consumedChallenge,
   fingerprintOf,
   newAccount,
   registerToken,
@@ -78,7 +79,9 @@ describe("Installation revocation and account deletion", () => {
     await registerVerified(db, bob, unique("token"));
     await beginEvent(db, { accountId: alice.accountId, eventKey: "e1" });
 
-    expect(await deleteAccount(db, { accountId: alice.accountId })).toBe(true);
+    expect(
+      await deleteAccountFromInstallation(db, { ...alice, challenge: consumedChallenge() }),
+    ).toBe(true);
 
     expect(await count("installations", "account_id", alice.accountId)).toBe(0);
     expect(await count("devices", "installation_id", alice.installationId)).toBe(0);
@@ -93,7 +96,9 @@ describe("Installation revocation and account deletion", () => {
     expect(account?.state).toBe("deleted");
     expect(account?.deleted_at).not.toBeNull();
     expect(await listActiveDevices(db, bob.accountId)).toHaveLength(1);
-    expect(await deleteAccount(db, { accountId: alice.accountId })).toBe(false);
+    expect(
+      await deleteAccountFromInstallation(db, { ...alice, challenge: consumedChallenge() }),
+    ).toBe(false);
   });
 });
 
@@ -131,6 +136,7 @@ describe("Abandoned accounts", () => {
         {
           ...alice,
           challenge: { nonce: unique("nonce"), expiresAt: at },
+          attestation: { kind: "none" },
           session: { tokenHash: testHash(), expiresAt: new Date(at.getTime() + 60_000) },
         },
         at,
@@ -283,7 +289,7 @@ describe("Abandoned accounts", () => {
   it("leaves deleted and disabled accounts untouched", async () => {
     const db = testDb();
     const deleted = await newAccount(db);
-    await deleteAccount(db, { accountId: deleted.accountId });
+    await deleteAccountFromInstallation(db, { ...deleted, challenge: consumedChallenge() });
     const disabled = await newAccount(db);
     await setInstallationUsed(disabled.installationId, longAgo);
     await env.DB.prepare("UPDATE notification_accounts SET state = 'disabled' WHERE id = ?")
@@ -307,11 +313,6 @@ describe("Abandoned accounts", () => {
     const device = await registerVerified(db, alice, unique("token"));
     await beginEvent(db, { accountId: alice.accountId, eventKey: "e1" });
     expect(await consumeDailyRelayQuota(db, { accountId: alice.accountId, limit: 10 })).toBe(true);
-    await createSession(db, {
-      ...alice,
-      challenge: { nonce: unique("nonce"), expiresAt: new Date(Date.now() + 60_000) },
-      session: { tokenHash: testHash(), expiresAt: new Date(Date.now() + 60_000) },
-    });
     await env.DB.prepare("UPDATE relay_credentials SET last_used_at = NULL WHERE account_id = ?")
       .bind(alice.accountId)
       .run();

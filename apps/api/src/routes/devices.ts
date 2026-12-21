@@ -12,7 +12,7 @@ import {
   registerDeviceToken,
 } from "@notification-service/db";
 import type { AppEnv } from "../app";
-import { allowedTopics } from "../devices/delivery";
+import { configuredTopic } from "../devices/delivery";
 import type { DeviceVerificationSender } from "../devices/verification";
 import { DEVICE_VERIFICATION_TTL_MS } from "../devices/verification";
 import { requireSession } from "../middleware/session";
@@ -173,7 +173,7 @@ export function registerDevices(
     // Return 404 for all other installation IDs regardless of whether they exist.
     if (id !== session.installationId) throw new ProblemError(404, "Not Found");
     const body = c.req.valid("json");
-    if (!allowedTopics(c.env).has(body.topic))
+    if (body.topic !== configuredTopic(c.env))
       throw new ProblemError(422, "Unprocessable Content", "The topic is not allowed.");
     let apnsToken: string;
     try {
