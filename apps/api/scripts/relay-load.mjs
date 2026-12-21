@@ -62,6 +62,7 @@ export async function runRelayLoad({
   const event = {
     event_id: `qa003-load-${randomUUID()}`,
     type: "follow",
+    route_id: randomUUID(),
     occurred_at: new Date().toISOString(),
   };
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
@@ -75,7 +76,7 @@ export async function runRelayLoad({
       event.event_id = `qa003-fresh-${randomUUID()}`;
       event.occurred_at = new Date().toISOString();
     }
-    const body = JSON.stringify(expected === "rejected" ? {} : event);
+    const body = JSON.stringify(expected === "rejected" ? { route_id: event.route_id } : event);
     const results = await Promise.all(
       Array.from({ length: count }, async (_, index) => {
         const sequence = reserved - count + index + 1;

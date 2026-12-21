@@ -17,7 +17,7 @@ export const EVENT_TYPES = [
 
 export type EventType = (typeof EVENT_TYPES)[number];
 /** Types that allow post previews. Exclude follows and DMs. */
-export const PREVIEW_EVENT_TYPES: ReadonlySet<EventType | "test"> = new Set([
+export const PREVIEW_EVENT_TYPES: ReadonlySet<EventType> = new Set([
   "mention",
   "reply",
   "quote",
@@ -102,7 +102,7 @@ export type RelayEvent = {
   type: EventType;
   /** Numeric tweet ID. The app uses it only to open predefined X screens. */
   postId?: string | undefined;
-  routeId?: NotificationRouteID | undefined;
+  routeId: NotificationRouteID;
   preview?: NotificationPreview | undefined;
   follower?: z.infer<typeof NotificationActor> | undefined;
   sealedDmPreview?: string | undefined;
@@ -139,7 +139,7 @@ export type OutgoingNotification = {
    * apns-collapse-id.
    */
   eventKey: string;
-  payload: NotificationPayload;
+  payload: RelayPayload | z.infer<typeof TestNotificationPayload>;
 };
 
 const NotificationMessage = z.enum([
@@ -161,11 +161,19 @@ export const NotificationAlert = z.union([
   z.strictObject({ title: z.string().regex(/^@[A-Za-z0-9_]{1,15}$/), body: PreviewExcerpt }),
 ]);
 
-export type NotificationPayload = {
+export const TestNotificationPayload = z.strictObject({
+  aps: z.strictObject({
+    alert: z.strictObject({ "loc-key": z.literal("You have a new notification.") }),
+    sound: z.literal("default"),
+  }),
+  event_type: z.literal("test"),
+});
+
+type RelayPayload = {
   aps: { alert: z.infer<typeof NotificationAlert>; sound: "default"; "mutable-content"?: 1 };
-  event_type: EventType | "test";
+  event_type: EventType;
   post_id?: string;
-  route_id?: NotificationRouteID;
+  route_id: NotificationRouteID;
   dm_preview?: z.infer<typeof DmPreviewPayload>;
   actor?: z.infer<typeof NotificationActor>;
   follower_username?: string;
@@ -175,7 +183,7 @@ export type NotificationPayload = {
 // real follows on X.
 const PairingTestEventID = z.templateLiteral(["pairing_test_", z.uuidv4()]);
 
-export function notificationPayload(event: RelayEvent): NotificationPayload {
+export function notificationPayload(event: RelayEvent): RelayPayload {
   if (event.type === "follow" && !PairingTestEventID.safeParse(event.eventId).success) {
     return {
       aps: {
@@ -184,7 +192,7 @@ export function notificationPayload(event: RelayEvent): NotificationPayload {
         "mutable-content": 1,
       },
       event_type: "follow",
-      ...(event.routeId === undefined ? {} : { route_id: event.routeId }),
+      route_id: event.routeId,
       ...(event.follower === undefined ? {} : { follower_username: event.follower.username }),
       ...(event.follower?.name === undefined && event.follower?.image === undefined
         ? {}
@@ -193,7 +201,7 @@ export function notificationPayload(event: RelayEvent): NotificationPayload {
   }
   const preview = PREVIEW_EVENT_TYPES.has(event.type) ? event.preview : undefined;
   const dmPreview =
-    event.type === "dm" && event.routeId !== undefined && event.sealedDmPreview !== undefined
+    event.type === "dm" && event.sealedDmPreview !== undefined
       ? { event_id: event.eventId, sealed: event.sealedDmPreview }
       : undefined;
   return {
@@ -216,7 +224,7 @@ export function notificationPayload(event: RelayEvent): NotificationPayload {
     },
     event_type: event.type,
     ...(event.postId === undefined ? {} : { post_id: event.postId }),
-    ...(event.routeId === undefined ? {} : { route_id: event.routeId }),
+    route_id: event.routeId,
     ...(dmPreview === undefined ? {} : { dm_preview: dmPreview }),
     ...(preview === undefined
       ? {}

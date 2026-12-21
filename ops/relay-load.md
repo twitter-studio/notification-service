@@ -9,14 +9,14 @@
 
 ## Run once
 
-Call `POST /v1/notifications` on the operator's Worker. Store the relay credential in a protected file and specify a new ledger file in the same protected directory.
+Call `POST /v1/notifications` on the operator's Worker. In either mode the script generates one synthetic `route_id` UUID per run and includes it in every request. Keep the route out of the ledger. A synthetic route does not test navigation to a signed-in account. Store the relay credential in a protected file and specify a new ledger file in the same protected directory.
 
 ```sh
 mise exec -- node apps/api/scripts/relay-load.mjs --execute-sandbox \
   /path/to/private/relay-token.txt /path/to/private/relay-load.jsonl
 ```
 
-- Check rejection of one empty JSON object, acceptance of one synthetic event and deduplication of the same event, in that order. Then send the same event in 30 pairs, waiting 5 seconds before each pair. The script allows 63 requests in total, concurrency 2 and a 6-minute timeout.
+- Check rejection of one request containing only `route_id`, acceptance of one synthetic event and deduplication of the same event, in that order. Then send the same event in 30 pairs, waiting 5 seconds before each pair. The script allows 63 requests in total, concurrency 2 and a 6-minute timeout.
 - On any unexpected response, tally the in-flight pair and stop. Never retry on 429 or network errors. After interruption or failure, check operator-side processing and the queue and obtain renewed approval before rerunning with a different ledger.
 - There is one new event. With one destination, expect one initial APNs attempt and at most two retries of the same queued job for transient failures. The queue delivers at least once. Monitor external counts separately from the script's HTTP limit, including redelivery on failure and other concurrent traffic.
 - Record timestamps, request counts reserved before sending, HTTP statuses, decisions and server-issued request IDs in the ledger. Treat reserved requests at interruption as potentially sent even without a response. Never attach the ledger to public materials.
@@ -30,7 +30,7 @@ mise exec -- node apps/api/scripts/relay-load.mjs --execute-sandbox-fresh \
   /path/to/private/relay-token.txt /path/to/private/fresh-relay-load.jsonl
 ```
 
-- Send 12 requests to the fixed sandbox at concurrency 1. Start with one rejected empty JSON object, one new event and one duplicate. Follow with 9 new events with distinct IDs at 5-second intervals. Expect 10 accepted, 1 duplicate and 1 rejected. The same 6-minute script timeout applies.
+- Send 12 requests to the fixed sandbox at concurrency 1. Start with one rejected request containing only `route_id`, one new event and one duplicate. Follow with 9 new events with distinct IDs at 5-second intervals. Expect 10 accepted, 1 duplicate and 1 rejected. The same 6-minute script timeout applies.
 - Use only synthetic follow events. Send no content, previews or real post IDs. Make no X API calls. These results cannot measure user Worker profile lookups, webhook deduplication or encrypted DM preview processing.
 - For one approved iPhone, expect 10 initial APNs sends under normal conditions. Separately monitor per-job retries on transient failure and queue redelivery as in the regular test. The 12-request HTTP limit does not cap external delivery counts.
 - Stop on 429, unexpected responses or network errors without automatic retries. Before rerunning, check the queue and delivery status and obtain renewed approval.

@@ -11,14 +11,15 @@ Section 4 of design v1.1 requires the user's Worker to call `POST /v1/notificati
 ### Accepted request body
 
 - Determine the destination account solely from the relay credential (`requireRelayCredential`, ADR-0007).
-- Accept only the following fields and an optional `route_id`. Return 422 for unknown keys.
+- Accept only the following fields. Return 422 for unknown keys or missing required fields.
   - `event_id` contains 1–128 characters from `[A-Za-z0-9._:-]`.
   - `type` must be on the allowlist (`mention`, `reply`, `quote`, `retweet`, `like`, `follow` or `dm`).
+  - `route_id` is the app-issued UUID that selects the account in Tweetbox. Require it for every event, including Worker connection tests.
   - `post_id` contains up to 19 digits with no leading zero. X IDs are 64-bit integers. Require it for all types except `follow` and `dm`.
   - `occurred_at` is an RFC 3339 timestamp in UTC ending in `Z`.
   - `preview` is optional and valid only for mentions, replies, quote tweets, retweets and likes. The `author` is the X username of the account that triggered the notification, without @. The `excerpt` contains 1–280 UTF-16 code units of plain text. Reject control characters and bidirectional text controls. Since 2026-11-12, the same account's `author_name` (display name, 1–100 UTF-16 code units with the same character restrictions) and `author_image` (a URL under `https://pbs.twimg.com/profile_images/`, up to 512 characters without a query) are also optional.
   - For `follow`, `follower_username` can identify a public or private follower without the @. Only when a username is present, accept either or both of that person's display name (`follower_name`) and profile image URL (`follower_image`). Apply the same restrictions as `author_name` and `author_image` on posts, and also disallow URL fragments. The user's Worker includes the display name and image URL only when previews are enabled.
-  - For `dm`, require `route_id`. Reject DM contents. Send APNs a fixed message announcing receipt and a route inside the app.
+  - For `dm`, reject plaintext contents. Accept an optional encrypted `dm_preview` bound to the route and event ID. Send APNs a fixed message announcing receipt.
 - Return 422 if `occurred_at` is more than 5 minutes in the future (beyond clock skew) or older than the acceptance retention period (7 days) minus the cleanup interval (1 day) and clock skew (5 minutes). Deleted records can no longer prevent replays.
 - Limit the body to 4 KiB, as on other endpoints (ADR-0006).
 
@@ -51,9 +52,9 @@ Section 4 of design v1.1 requires the user's Worker to call `POST /v1/notificati
   - On `invalid_token`, invalidate only the matching registration. Check the registration ciphertext, send time and any APNs invalidation timestamp so a late response cannot disable a new registration.
   - For `failed` and `not_configured`, continue without retrying the device. Complete acceptance once all devices have been processed, including those with queued retries.
   - Log counts by result without tokens or device IDs. Use error level for `failed`, `not_configured`, unreadable ciphertext or devices skipped at the deadline.
+- Pass `route_id` unchanged to APNs and through delayed retries. The route grants no authority to select a device.
 - For notifications without a preview, use the app's localized stock message (`loc-key`).
-  - The format is `{"aps":{"alert":{"loc-key":"You have a new notification."},"sound":"default"},"event_type":"mention","post_id":"…"}`.
-  - The sender may supply a route UUID issued by the app on the device as `route_id`. The operator's API passes it through unchanged for delivery and retries. The relay credential determines the destination. Existing senders can continue to omit `route_id`.
+  - The format is `{"aps":{"alert":{"loc-key":"You have a new notification."},"sound":"default"},"event_type":"mention","post_id":"…","route_id":"…"}`.
   - When a preview is present, the API builds the title as `@username` and uses the excerpt as the body. Reject arbitrary titles and tap destination URLs. Pass previews to APNs and the delayed retry queue. Keep them out of D1 and logs.
   - For previews, set `mutable-content` and include `actor` (`username` and optional `name` and `image`). The app's notification extension rebuilds the notification as a Communication Notification from the sender (owner decision, 2026-11-12. See notification-docs ADR-0005 for tweet previews and ADR-0006 for DMs). Preserve the title and body for display if the extension does not run. Use the display name and icon of the same account as `author`. Keep them out of D1 and logs.
   - The app supplies the `loc-key` translation, validates `post_id` and opens only predefined X screens (IOS-001). iOS resolves `loc-key` from the main app bundle, so put translations in the app target. Tweetbox's screen translations live separately in the TweetboxUI package.
@@ -101,4 +102,4 @@ Section 4 of design v1.1 requires the user's Worker to call `POST /v1/notificati
 
 - APNs delivery (APNS-002) implements `PushGateway` and passes it to `createApp`. It uses `event_key` as `apns-collapse-id` across attempts. Revoking or rotating the credential used at intake also stops pending retries.
 - The user's Worker (USER-001) follows the retry contract above.
-- The app (IOS-001) localizes `You have a new notification.` and validates `event_type` and `post_id` before opening the destination.
+- The app (IOS-001) localizes `You have a new notification.` and validates `route_id`, `event_type` and any `post_id` before opening the destination.

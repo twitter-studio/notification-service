@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import { readRelayToken, runRelayLoad } from "./relay-load.mjs";
 
 const token = `tsr_${"a".repeat(43)}`;
@@ -67,8 +68,9 @@ test("uses one ordinary relay event with at most 63 requests and two in flight",
   assert.equal(await runRelayLoad(options), true);
   assert.deepEqual(counts(), { maxConcurrent: 2, waits: 30 });
   assert.equal(calls.length, 63);
-  assert.deepEqual(calls[0].body, {});
   const event = calls[1].body;
+  assert.ok(z.uuidv4().safeParse(event.route_id).success);
+  assert.deepEqual(calls[0].body, { route_id: event.route_id });
   assert.match(event.event_id, /^qa003-load-/);
   assert.equal(event.type, "follow");
   for (const { url, body, init } of calls.slice(1)) {
@@ -82,6 +84,7 @@ test("uses one ordinary relay event with at most 63 requests and two in flight",
   const ledger = JSON.stringify(records);
   assert.ok(!ledger.includes(token));
   assert.ok(!ledger.includes(event.event_id));
+  assert.ok(!ledger.includes(event.route_id));
 });
 
 for (const status of [401, 409, 429, 503]) {
@@ -181,6 +184,9 @@ test("measures new events sequentially with ten accepted requests, one duplicate
   assert.equal(await runRelayLoad(options), true);
   assert.equal(calls.length, 12);
   assert.deepEqual(counts(), { maxConcurrent: 1, waits: 9 });
+  const routeId = z.uuidv4().parse(calls[1].body.route_id);
+  assert.ok(calls.every(({ body }) => body.route_id === routeId));
+  assert.ok(!JSON.stringify(records).includes(routeId));
   const accepted = calls.filter((_, index) => index === 1 || index > 2);
   assert.equal(new Set(accepted.map((call) => call.body.event_id)).size, 10);
   assert.equal(calls[1].body.event_id, calls[2].body.event_id);

@@ -11,7 +11,12 @@ import {
 } from "@notification-service/db";
 import { describe, expect, it, vi } from "vitest";
 import { ApnsPushGateway, retryDelay } from "../src/apns/gateway";
-import { NotificationRouteID, notificationPayload } from "../src/notifications/payload";
+import {
+  NotificationRouteID,
+  notificationPayload,
+  type OutgoingNotification,
+  type RelayEvent,
+} from "../src/notifications/payload";
 import type { PushTarget } from "../src/notifications/push";
 import { loadDeviceTokenKeys, sealDeviceToken } from "../src/security/device-token";
 import { consumedChallenge, newAccount, TOPIC, verifyDevice } from "./db/helpers";
@@ -54,10 +59,25 @@ async function accountWithDevice(topic = TOPIC) {
   };
 }
 
-function notification(routeId?: NotificationRouteID) {
+function notification(event: Partial<RelayEvent> = {}) {
   return {
     eventKey: "a".repeat(43),
-    payload: notificationPayload({ eventId: "test", type: "follow", routeId }),
+    payload: notificationPayload({
+      eventId: "test",
+      type: "follow",
+      routeId: NotificationRouteID.parse(crypto.randomUUID()),
+      ...event,
+    }),
+  };
+}
+
+function installationTest(): OutgoingNotification {
+  return {
+    eventKey: "a".repeat(43),
+    payload: {
+      aps: { alert: { "loc-key": "You have a new notification." }, sound: "default" },
+      event_type: "test",
+    },
   };
 }
 
@@ -155,8 +175,7 @@ describe("Delayed APNs retries", () => {
   it("retries a notification with an author and excerpt from the queue", async () => {
     const account = await accountWithDevice();
     const test = await setup(429);
-    const outgoing = notification();
-    outgoing.payload = notificationPayload({
+    const outgoing = notification({
       eventId: "preview",
       type: "reply",
       postId: "123",
@@ -176,8 +195,7 @@ describe("Delayed APNs retries", () => {
   it("retries a sender with a display name and avatar from the queue", async () => {
     const account = await accountWithDevice();
     const test = await setup(429);
-    const outgoing = notification();
-    outgoing.payload = notificationPayload({
+    const outgoing = notification({
       eventId: "preview",
       type: "like",
       postId: "123",
@@ -210,14 +228,15 @@ describe("Delayed APNs retries", () => {
       "a title username that differs from the actor",
       { aps: { alert: { title: "@other", body: "Test" }, sound: "default", "mutable-content": 1 } },
     ],
+    ["a missing route", { route_id: undefined }],
+    ["an invalid route", { route_id: "12345" }],
     ["a post preview on a follow", { event_type: "follow", post_id: undefined }],
     ["an actor on a test notification", { event_type: "test", post_id: undefined }],
     ["mutable-content without an actor or ciphertext", { actor: undefined }],
   ])("skips retrying jobs with %s", async (_name, change) => {
     const account = await accountWithDevice();
     const test = await setup(429);
-    const outgoing = notification();
-    outgoing.payload = notificationPayload({
+    const outgoing = notification({
       eventId: "preview",
       type: "like",
       postId: "123",
@@ -243,8 +262,7 @@ describe("Delayed APNs retries", () => {
   ])("retries follower details from the queue (%o)", async (follower) => {
     const account = await accountWithDevice();
     const test = await setup(429);
-    const outgoing = notification();
-    outgoing.payload = notificationPayload({
+    const outgoing = notification({
       eventId: "follow",
       type: "follow",
       follower,
@@ -259,6 +277,7 @@ describe("Delayed APNs retries", () => {
   });
 
   it.each([
+    ["a missing route", { route_id: undefined }],
     ["a missing username", { follower_username: undefined }],
     ["a username case mismatch", { follower_username: "exampleuser" }],
     ["an actor with only a username", { actor: { username: "ExampleUser" } }],
@@ -282,8 +301,7 @@ describe("Delayed APNs retries", () => {
   ])("skips queued follow notifications with %s", async (_name, change) => {
     const account = await accountWithDevice();
     const test = await setup(429);
-    const outgoing = notification();
-    outgoing.payload = notificationPayload({
+    const outgoing = notification({
       eventId: "follow",
       type: "follow",
       follower: { username: "ExampleUser", name: "Display name" },
@@ -299,11 +317,9 @@ describe("Delayed APNs retries", () => {
   it("retries encrypted DM content and fixed text from the queue", async () => {
     const account = await accountWithDevice();
     const test = await setup(429);
-    const outgoing = notification();
-    outgoing.payload = notificationPayload({
+    const outgoing = notification({
       eventId: `x2_${"A".repeat(43)}`,
       type: "dm",
-      routeId: NotificationRouteID.parse(crypto.randomUUID()),
       sealedDmPreview: "A".repeat(40),
     });
     expect(
@@ -360,6 +376,18 @@ describe("Delayed APNs retries", () => {
       }
     },
   );
+  it("discards an installation test payload queued under relay authority", async () => {
+    const { target } = await accountWithDevice();
+    const test = await setup();
+    await test.gateway.push(target, notification(), { signal: new AbortController().signal });
+    const job = JSON.parse(JSON.stringify(test.jobs[0]));
+    job.payload = installationTest().payload;
+    const { id, result } = await consume(test.gateway, job);
+    expect(result.explicitAcks).toEqual([id]);
+    expect(result.retryMessages).toEqual([]);
+    expect(test.send).toHaveBeenCalledTimes(1);
+  });
+
   it("honors installation revocation but ignores relay credential revocation for test retries", async () => {
     const account = await accountWithDevice();
     const test = await setup();
@@ -367,7 +395,7 @@ describe("Delayed APNs retries", () => {
       ...account.target,
       authority: { kind: "installation", installationId: account.owner.installationId },
     };
-    await test.gateway.push(target, notification(), { signal: new AbortController().signal });
+    await test.gateway.push(target, installationTest(), { signal: new AbortController().signal });
     await revokeRelayCredential(createDb(env.DB), {
       accountId: account.owner.accountId,
       credentialId: account.owner.relayCredentialId,
@@ -387,7 +415,7 @@ describe("Delayed APNs retries", () => {
       ...account.target,
       authority: { kind: "installation", installationId: other.owner.installationId },
     };
-    await test.gateway.push(target, notification(), { signal: new AbortController().signal });
+    await test.gateway.push(target, installationTest(), { signal: new AbortController().signal });
     test.setStatus(200);
     const { id, result } = await consume(test.gateway, test.jobs[0]);
     expect(result.explicitAcks).toEqual([id]);
@@ -406,13 +434,7 @@ describe("Delayed APNs retries", () => {
             ? account.target.authority
             : { kind, installationId: account.owner.installationId },
       };
-      const outgoing = notification();
-      if (kind === "installation") {
-        outgoing.payload = {
-          aps: { alert: { "loc-key": "You have a new notification." }, sound: "default" },
-          event_type: "test",
-        };
-      }
+      const outgoing = kind === "installation" ? installationTest() : notification();
       expect(
         await test.gateway.push(target, outgoing, { signal: new AbortController().signal }),
       ).toEqual({ kind: "queued" });
@@ -442,7 +464,7 @@ describe("Delayed APNs retries", () => {
     const account = await accountWithDevice();
     const test = await setup();
     const routeId = NotificationRouteID.parse(crypto.randomUUID());
-    const outgoing = notification(routeId);
+    const outgoing = notification({ routeId });
     expect(
       await test.gateway.push(account.target, outgoing, {
         signal: new AbortController().signal,

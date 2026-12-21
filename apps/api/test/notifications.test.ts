@@ -78,6 +78,7 @@ function newEvent(overrides: Record<string, unknown> = {}) {
   return {
     event_id: `event-${crypto.randomUUID()}`,
     type: "mention",
+    route_id: crypto.randomUUID(),
     post_id: "1234567890123456789",
     occurred_at: new Date().toISOString(),
     ...overrides,
@@ -313,9 +314,7 @@ describe("Relay intake", () => {
           newEvent({
             type,
             preview,
-            ...(type === "follow" || type === "dm"
-              ? { post_id: undefined, route_id: crypto.randomUUID() }
-              : {}),
+            ...(type === "follow" || type === "dm" ? { post_id: undefined } : {}),
           }),
         )
       ).status,
@@ -344,29 +343,46 @@ describe("Relay intake", () => {
       payload: {
         aps: { alert: { "loc-key": "You have a new notification." }, sound: "default" },
         event_type: "mention",
+        route_id: event.route_id,
         post_id: "1234567890123456789",
       },
     });
   });
 
+  it.each(["mention", "reply", "quote", "retweet", "like", "follow", "dm"])(
+    "rejects %s without a valid route before delivery",
+    async (type) => {
+      const { app, sent } = appWithPush();
+      const { enrolled } = await accountWithDevice();
+      const event = newEvent({
+        type,
+        ...(type === "follow" || type === "dm" ? { post_id: undefined } : {}),
+      });
+      for (const route_id of [undefined, "12345"]) {
+        await expectProblem(await relay(app, enrolled.relay_secret, { ...event, route_id }), 422);
+      }
+      expect(sent).toEqual([]);
+      expect((await relay(app, enrolled.relay_secret, event)).status).toBe(202);
+      expect(sent[0]?.notification.payload).toMatchObject({ route_id: event.route_id });
+    },
+  );
+
   it("sends fixed DM text with an account route and rejects plaintext and tweet IDs", async () => {
     const { app, sent } = appWithPush();
     const recipient = await accountWithDevice();
     const secret = recipient.enrolled.relay_secret;
-    const route_id = crypto.randomUUID();
     const { post_id, ...withoutPost } = newEvent({ type: "dm" });
     for (const invalid of [
-      withoutPost,
-      { ...withoutPost, route_id, post_id },
-      { ...withoutPost, route_id, dm_excerpt: "private" },
+      { ...withoutPost, post_id },
+      { ...withoutPost, dm_excerpt: "private" },
     ])
       expect((await relay(app, secret, invalid)).status).toBe(422);
-    expect((await relay(app, secret, { ...withoutPost, route_id })).status).toBe(202);
+    expect((await relay(app, secret, withoutPost)).status).toBe(202);
     expect(sent.map(({ notification }) => notification.payload)).toEqual([
       {
         aps: { alert: { "loc-key": "You have a new direct message." }, sound: "default" },
         event_type: "dm",
-        route_id,
+        route_id: withoutPost.route_id,
       },
     ]);
   });
@@ -380,7 +396,7 @@ describe("Relay intake", () => {
     const response = await relay(app, alice.enrolled.relay_secret, newEvent({ route_id: routeId }));
 
     expect(response.status).toBe(202);
-    expect(sent[0]?.notification.payload.route_id).toBe(routeId);
+    expect(sent[0]?.notification.payload).toMatchObject({ route_id: routeId });
     expect(sent.map((item) => item.target.deviceId)).toEqual([alice.deviceId]);
     expect(sent.map((item) => item.target.deviceId)).not.toContain(bob.deviceId);
   });
@@ -458,7 +474,6 @@ describe("Relay intake", () => {
 
     for (const extra of [
       { account_id: crypto.randomUUID() },
-      { route_id: "12345" },
       { x_user_id: "12345" },
       { apns_token: newApnsToken() },
       { title: "Hello" },
@@ -553,11 +568,8 @@ describe("Relay intake", () => {
       const { app, sent } = appWithPush();
       const alice = await accountWithDevice();
 
-      const response = await relay(
-        app,
-        alice.enrolled.relay_secret,
-        newEvent({ type: "follow", post_id: undefined, follower_username: username }),
-      );
+      const event = newEvent({ type: "follow", post_id: undefined, follower_username: username });
+      const response = await relay(app, alice.enrolled.relay_secret, event);
 
       expect(response.status).toBe(202);
       expect(sent[0]?.notification.payload).toEqual({
@@ -567,6 +579,7 @@ describe("Relay intake", () => {
           "mutable-content": 1,
         },
         event_type: "follow",
+        route_id: event.route_id,
         ...(username === undefined ? {} : { follower_username: username }),
       });
     },
@@ -611,7 +624,8 @@ describe("Relay intake", () => {
       actor: { username, ...profile },
     });
     const logged = JSON.stringify(logs.map((spy) => spy.mock.calls));
-    for (const value of [username, ...Object.values(profile)]) expect(logged).not.toContain(value);
+    for (const value of [route_id, username, ...Object.values(profile)])
+      expect(logged).not.toContain(value);
   });
 
   it("fits the largest follower profile within the 4 KB APNs limit", async () => {

@@ -35,9 +35,13 @@ Success reports `sandbox_deployed` and the active version. The workflow verifies
 
 Re-run jobs is rejected for failed runs. Check the actual active version, settings and queue, then start a new manual run with fresh approval. A failed run may already have deployed. There is no automatic rollback.
 
-### Rollout order for follower profiles
+### Required account routes
 
-In each environment, update the [relay API with display name and profile image support](../docs/adr/0009-relay-notifications.md) and the retry consumer first. Verify the running version before updating the user's Worker. Keep that support in any rollback version. The Worker treats a 422 as a rejection and drops the event. Username-only notifications from older Workers remain supported. The connection test uses the same stock text as before, so it cannot verify profile display.
+In each environment, confirm all senders include the app-issued `route_id` UUID on every [relay event](../docs/adr/0009-relay-notifications.md), including Worker connection tests. Check that both the sender and APNs retry queues have drained before deploying the stricter relay. Missing or invalid routes cause a terminal 422 at intake and an `invalid_job` discard on retry. Only the app's installation test at `POST /v1/notifications/test` uses no route.
+
+### Follower profiles
+
+Verify that the relay and retry consumer support [follower display names and profile images](../docs/adr/0009-relay-notifications.md) before enabling these fields on the user's Worker. Keep that support in any rollback version. A follow may include a username alone alongside the required route. Use a follow with profile details to check profile display. The Worker connection test always shows generic text.
 
 ## D1 migration
 

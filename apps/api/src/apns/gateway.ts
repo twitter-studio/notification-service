@@ -17,6 +17,7 @@ import {
   NotificationRouteID,
   PREVIEW_EVENT_TYPES,
   PreviewHandle,
+  TestNotificationPayload,
 } from "../notifications/payload";
 import type { PushGateway } from "../notifications/push";
 import { loadDeviceTokenKeys, openDeviceToken } from "../security/device-token";
@@ -25,19 +26,19 @@ import { ApnsClient, type ApnsResult } from "./client";
 
 const RETENTION_MS = 60 * 60 * 1000;
 const MAX_QUEUE_ATTEMPTS = 2;
-const Payload = z
+const RelayPayload = z
   .strictObject({
     aps: z.strictObject({
       alert: NotificationAlert,
       sound: z.literal("default"),
       "mutable-content": z.literal(1).optional(),
     }),
-    event_type: z.enum([...EVENT_TYPES, "test"]),
+    event_type: z.enum(EVENT_TYPES),
     post_id: z
       .string()
       .regex(/^[1-9][0-9]{0,18}$/)
       .optional(),
-    route_id: NotificationRouteID.optional(),
+    route_id: NotificationRouteID,
     dm_preview: DmPreviewPayload.optional(),
     actor: NotificationActor.optional(),
     follower_username: PreviewHandle.optional(),
@@ -65,26 +66,30 @@ const Payload = z
       );
     if (payload.event_type !== "dm") return !hasPreview;
     return (
-      payload.route_id !== undefined &&
       "loc-key" in payload.aps.alert &&
       (!hasPreview || DmPreviewFallbackAlert.safeParse(payload.aps.alert).success)
     );
   });
-const RetryJob = z.strictObject({
-  accountId: z.uuid(),
-  authority: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("relay"), credentialId: z.uuid() }),
-    z.strictObject({ kind: z.literal("installation"), installationId: z.uuid() }),
-  ]),
-  deviceId: z.uuid(),
-  fingerprint: z.string().regex(/^f1\.[A-Za-z0-9_-]{43}$/),
-  environment: z.enum(["sandbox", "production"]),
-  topic: z.string().max(255),
-  eventKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  apnsId: z.uuid(),
-  expiresAt: z.number().int().nonnegative(),
-  payload: Payload,
-});
+const RetryJob = z
+  .strictObject({
+    accountId: z.uuid(),
+    authority: z.discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("relay"), credentialId: z.uuid() }),
+      z.strictObject({ kind: z.literal("installation"), installationId: z.uuid() }),
+    ]),
+    deviceId: z.uuid(),
+    fingerprint: z.string().regex(/^f1\.[A-Za-z0-9_-]{43}$/),
+    environment: z.enum(["sandbox", "production"]),
+    topic: z.string().max(255),
+    eventKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+    apnsId: z.uuid(),
+    expiresAt: z.number().int().nonnegative(),
+    payload: z.discriminatedUnion("event_type", [RelayPayload, TestNotificationPayload]),
+  })
+  .refine(
+    ({ authority, payload }) =>
+      (authority.kind === "installation") === (payload.event_type === "test"),
+  );
 
 type Job = z.infer<typeof RetryJob>;
 

@@ -75,9 +75,9 @@ const EventSchema = z
       .regex(/^[1-9][0-9]{0,18}$/)
       .optional()
       .openapi({ description: "Tweet ID. Omit for follow and dm" }),
-    route_id: NotificationRouteID.optional().openapi({
+    route_id: NotificationRouteID.meta({
       description:
-        "Identifies the account to select in the app. Required for DMs. Does not affect device routing",
+        "App-issued UUID that selects the account in Tweetbox. Only the relay credential determines the destination device",
     }),
     preview: NotificationPreview.optional().openapi({
       description:
@@ -174,8 +174,6 @@ export function registerNotifications(
         "Unprocessable Content",
         "A follower profile requires a username.",
       );
-    if (body.type === "dm" && body.route_id === undefined)
-      throw new ProblemError(422, "Unprocessable Content", "A DM requires an account route.");
     if (
       body.dm_preview !== undefined &&
       (body.type !== "dm" || !DmPreviewEventID.safeParse(body.event_id).success)
