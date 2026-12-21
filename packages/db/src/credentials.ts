@@ -10,23 +10,6 @@ export type ActiveRelayCredential = { id: string; accountId: string };
 export const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000;
 
 /**
- * Store only the relay credential hash. The caller displays the plaintext secret once (AUTH-002).
- */
-export async function createRelayCredential(
-  db: Db,
-  input: { accountId: string; secretHash: BearerTokenHash; expiresAt?: Date },
-): Promise<string> {
-  const id = crypto.randomUUID();
-  await db.insert(relayCredentials).values({
-    id,
-    accountId: input.accountId,
-    secretHash: input.secretHash,
-    expiresAt: input.expiresAt ?? null,
-  });
-  return id;
-}
-
-/**
  * Look up an unrevoked, unexpired credential by hash. Require an active account with an unrevoked
  * installation. This lookup alone identifies the destination account. After installation
  * revocation the owner can no longer revoke credentials, so reject them.

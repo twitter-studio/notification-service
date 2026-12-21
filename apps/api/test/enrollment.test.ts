@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import {
   createDb,
-  deleteAccount,
+  deleteAccountFromInstallation,
   findActiveRelayCredential,
   findActiveSession,
   revokeInstallation,
@@ -12,6 +12,7 @@ import { hashBearerToken } from "../src/security/bearer";
 import { issueChallenge, loadChallengeKey } from "../src/security/challenge";
 import { fromBase64Url, toBase64Url } from "../src/security/encoding";
 import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
+import { consumedChallenge } from "./db/helpers";
 import { newDeviceKey } from "./helpers/device-key";
 import { clientAddress, jsonHeaders } from "./helpers/http";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
@@ -266,7 +267,11 @@ describe("Device registration", () => {
       .run();
     const deleted = await newDeviceKey();
     const deletedBody = await (await enroll(deleted)).json<Enrolled>();
-    await deleteAccount(db, { accountId: deletedBody.account_id });
+    await deleteAccountFromInstallation(db, {
+      accountId: deletedBody.account_id,
+      installationId: deletedBody.installation_id,
+      challenge: consumedChallenge(),
+    });
 
     await expectProblem(await enroll(revoked), 403);
     await expectProblem(await enroll(disabled), 403);

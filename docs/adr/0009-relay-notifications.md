@@ -44,13 +44,13 @@ Section 4 of design v1.1 requires the user's Worker to call `POST /v1/notificati
 
 ### Device delivery
 
-- Target active devices on the account with verified token possession (`listActiveDevices`, ADR-0004 and ADR-0008). Skip devices with unreadable ciphertext and continue with the others.
+- Target active devices on the account with verified token possession and an exact match for the [configured APNs topic](0016-tweetbox.md) (`listDeliveryDevices`, ADR-0004 and ADR-0008). Skip devices with unreadable ciphertext and continue with the others.
 - With no destination devices, return 202 without writing an acceptance record to conserve D1 writes.
-- Use `PushGateway` (design §5). APNS-002 will implement APNs delivery. Until then, send nothing. There are no verified devices yet.
-- Handle per-device results as follows.
-  - On `invalid_token` (APNs 410 or BadDeviceToken), disable the device (`invalidateDevice`).
-  - For `retry_later` and `failed`, the relay endpoint initially skips retries and marks the event `done`, losing that notification. APNS-002 will choose a retry mechanism (Queues or bounded retries).
-  - Log only counts per result. Omit tokens and device IDs. If any device misses delivery due to unreadable ciphertext, `failed`, `retry_later` or timeout, log at error level to alert operators to problems such as a key rotation error.
+- Use `PushGateway` (design §5) for [direct APNs delivery and delayed retries](0011-apns-delivery.md). Handle results per device.
+  - APNs acceptance returns `sent`. On a transient failure, the APNs client returns `retry`. The gateway returns `queued` once it enqueues that device's retry. If enqueueing fails, release the lease and return 503 as for other mid-delivery failures.
+  - On `invalid_token`, invalidate only the matching registration. Check the registration ciphertext, send time and any APNs invalidation timestamp so a late response cannot disable a new registration.
+  - For `failed` and `not_configured`, continue without retrying the device. Complete acceptance once all devices have been processed, including those with queued retries.
+  - Log counts by result without tokens or device IDs. Use error level for `failed`, `not_configured`, unreadable ciphertext or devices skipped at the deadline.
 - For notifications without a preview, use the app's localized stock message (`loc-key`).
   - The format is `{"aps":{"alert":{"loc-key":"You have a new notification."},"sound":"default"},"event_type":"mention","post_id":"…"}`.
   - The sender may supply a route UUID issued by the app on the device as `route_id`. The operator's API passes it through unchanged for delivery and retries. The relay credential determines the destination. Existing senders can continue to omit `route_id`.
@@ -95,14 +95,10 @@ Section 4 of design v1.1 requires the user's Worker to call `POST /v1/notificati
 - **Return 202 for retries in progress.** If the first attempt failed and deleted its record, nobody would retry and the notification would be lost.
 - **Return 503 for retries in progress.** Both statuses trigger retries, but sender logs should distinguish failed delivery (503) from delivery in progress (409).
 - **Prevent preemption using a leaked relay credential and predictable `event_id` values.** A holder can submit likely IDs first and suppress genuine notifications as duplicates. Sender-chosen IDs make this unavoidable. Credential rotation stops it (ADR-0007). The sender (USER-001) should make `event_id` hard to predict.
-- **Return 503 for the whole event on a device's `retry_later`.** Retries would duplicate delivery to successful devices. APNs delivery (APNS-002) will handle retries per device.
+- **Return 503 for the whole event after enqueueing a device retry.** Retrying the whole event could duplicate delivery to successful devices.
 
 ## Consequences
 
-- APNs delivery (APNS-002) implements `PushGateway` and passes it to `createApp`. It also defines per-device retries and `apns-collapse-id` (fit `event_id` within 64 bytes).
+- APNs delivery (APNS-002) implements `PushGateway` and passes it to `createApp`. It uses `event_key` as `apns-collapse-id` across attempts. Revoking or rotating the credential used at intake also stops pending retries.
 - The user's Worker (USER-001) follows the retry contract above.
 - The app (IOS-001) localizes `You have a new notification.` and validates `event_type` and `post_id` before opening the destination.
-
-## APNS-002 implementation
-
-[ADR-0011](0011-apns-delivery.md) defines direct delivery and delayed retries. For transient failures, enqueue per-device jobs and complete acceptance with the result `queued` when enqueueing succeeds. Apply revocation or rotation of the credential used at intake to pending retries too. Before invalidation, compare both the registration ciphertext and the APNs timestamp so stale responses cannot disable a new registration.

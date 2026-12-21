@@ -44,13 +44,14 @@ async function request(
   path: string,
   token: string | undefined,
   body?: unknown,
+  configuredTopic: string = env.APNS_TOPICS,
 ) {
   const headers = jsonHeaders();
   if (token !== undefined) headers.Authorization = `Bearer ${token}`;
   return app.request(
     `https://notification.test${path}`,
     { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) },
-    env,
+    { ...env, APNS_TOPICS: configuredTopic },
   );
 }
 
@@ -72,6 +73,7 @@ async function putDevice(
     signature?: string;
     token?: string;
     signer?: DeviceKey;
+    configuredTopic?: string;
   } = {},
 ) {
   const apnsEnvironment = input.apnsEnvironment ?? "sandbox";
@@ -101,6 +103,7 @@ async function putDevice(
       challenge,
       signature,
     },
+    overrides.configuredTopic,
   );
 }
 
@@ -293,21 +296,31 @@ describe("Device registration", () => {
     await expectProblem(await putDevice(app, owner, { apnsToken }, { challenge }), 409);
   });
 
-  it("returns 422 for disallowed topics, malformed tokens, and IDs that are not UUIDs", async () => {
+  it.each([
+    ["com.example.Other", TOPIC],
+    ["com.twitter-studio.Tweetbot", TOPIC],
+    [TOPIC.toLowerCase(), TOPIC],
+    [TOPIC, `${TOPIC},com.example.Other`],
+    [TOPIC, ` ${TOPIC}`],
+    ["", ""],
+    [`${TOPIC},com.example.Other`, `${TOPIC},com.example.Other`],
+  ])("rejects registration for topic %j with APNS_TOPICS=%j", async (topic, configuredTopic) => {
+    const { app, pushes } = appWithPushes();
+    const owner = await enrollNewDevice();
+    const response = await putDevice(
+      app,
+      owner,
+      { apnsToken: newApnsToken(), topic },
+      { configuredTopic },
+    );
+    await expectProblem(response, 422);
+    expect(pushes).toHaveLength(0);
+  });
+
+  it("returns 422 for malformed tokens and IDs that are not UUIDs", async () => {
     const { app } = appWithPushes();
     const owner = await enrollNewDevice();
 
-    await expectProblem(
-      await putDevice(app, owner, { apnsToken: newApnsToken(), topic: "com.example.Other" }),
-      422,
-    );
-    await expectProblem(
-      await putDevice(app, owner, {
-        apnsToken: newApnsToken(),
-        topic: "com.twitter-studio.Tweetbot",
-      }),
-      422,
-    );
     await expectProblem(await putDevice(app, owner, { apnsToken: "not-hex" }), 422);
     await expectProblem(
       await putDevice(app, owner, { apnsToken: newApnsToken() }, { installationId: "not-a-uuid" }),

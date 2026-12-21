@@ -15,7 +15,7 @@ Section 3 of design v1.1 proposes a D1 schema. Two rounds of review for DB-001 (
 ## Decision
 
 - **Timestamps.** Store integer Unix milliseconds (Drizzle's `timestamp_ms`). Supply times from the application. Limit defaults to second precision to avoid depending on `unixepoch('subsec')` (SQLite 3.42 or later).
-- **Foreign keys.** Keep `ON DELETE` at NO ACTION. Avoid CASCADE. To delete an account, use one batch to delete child rows first and retain the account row as `deleted` (`deleteAccount`).
+- **Foreign keys.** Keep `ON DELETE` at NO ACTION. Avoid CASCADE. In one batch, `deleteAccountFromInstallation` marks the account as `deleted` and removes its dependent rows in foreign key order. Retain the account row.
 - **Installations**
   - Make `public_key` unique. When enrollment repeats with the same public key and the account is active, return the existing record.
   - Allow one active installation per account using a partial unique index.
@@ -54,4 +54,4 @@ Section 3 of design v1.1 proposes a D1 schema. Two rounds of review for DB-001 (
 - When rebuilding a parent table in D1, drizzle-kit's generated `PRAGMA foreign_keys` has no effect because D1 keeps checking foreign keys inside the transaction. Only in this case, add `PRAGMA defer_foreign_keys = on` at the start of the generated SQL and `PRAGMA defer_foreign_keys = off` at the end. Remove every intervening `PRAGMA foreign_keys` line. SQLite keeps counting deferred violations until deferral is turned off, and `DROP TABLE` counts violations because it deletes parent rows. Omitting the final off causes commit to fail with only `internal error` from D1. NO ACTION foreign keys preserve the rows (AGENTS.md).
 - Tests in `apps/api/test/db/migrations.test.ts` confirm that data inserted under schema 0000 survives later migrations and use `PRAGMA foreign_key_check` to check for orphaned rows.
 - CI runs `drizzle-kit generate` to check that `schema.ts` and migrations stay in sync.
-- Send to no devices until the API can record verification (`verified_at`). Proof of token possession is a release prerequisite (ADR-0008, with push delivery in APNS-002).
+- Deliver alerts only to devices with proof of token possession recorded in `verified_at` ([ADR-0008](0008-device-registration.md)). The [background verification push](0011-apns-delivery.md#proof-of-possession) precedes that check.

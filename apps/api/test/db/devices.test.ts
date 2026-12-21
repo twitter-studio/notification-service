@@ -4,7 +4,7 @@ import {
   createDb,
   createDeviceVerification,
   type DeviceTokenFingerprint,
-  deleteAccount,
+  deleteAccountFromInstallation,
   deleteExpiredDeviceVerifications,
   deleteStaleDevices,
   disableDeviceByUser,
@@ -17,6 +17,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   ciphertextOf,
+  consumedChallenge,
   deviceIdOf,
   fingerprintOf,
   issueVerification,
@@ -428,7 +429,9 @@ describe("Device verification records", () => {
     await issueVerification(db, deleted, devices[1] ?? "");
 
     expect(await revokeInstallation(db, revoked)).toBe(true);
-    expect(await deleteAccount(db, { accountId: deleted.accountId })).toBe(true);
+    expect(
+      await deleteAccountFromInstallation(db, { ...deleted, challenge: consumedChallenge() }),
+    ).toBe(true);
 
     for (const table of ["device_verifications", "devices"]) {
       const column = table === "devices" ? "id" : "device_id";

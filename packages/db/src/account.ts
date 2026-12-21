@@ -1,17 +1,6 @@
-import { and, eq, exists, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull } from "drizzle-orm";
 import type { Db } from "./db";
-import { installationsOf } from "./devices";
-import {
-  deliveryDedup,
-  devices,
-  deviceVerifications,
-  installationAttestations,
-  installations,
-  notificationAccounts,
-  relayCredentials,
-  relayUsage,
-  sessions,
-} from "./schema";
+import { devices, deviceVerifications, installations, relayCredentials, sessions } from "./schema";
 
 /**
  * Revoke an installation, for example after key loss. Remove the device row to release its token
@@ -89,51 +78,6 @@ export async function revokeInstallation(
 }
 
 /**
- * Delete an account (ADR-0001 §5). Remove secrets and device data including installations,
- * devices, relay credentials, and acceptance records. Keep the account row marked `deleted`.
- * Without cascading foreign keys, delete child rows first in one batch.
- */
-export async function deleteAccount(
-  db: Db,
-  input: { accountId: string },
-  now = new Date(),
-): Promise<boolean> {
-  const results = await db.batch([
-    db.delete(deliveryDedup).where(eq(deliveryDedup.accountId, input.accountId)),
-    db.delete(relayUsage).where(eq(relayUsage.accountId, input.accountId)),
-    db.delete(deviceVerifications).where(
-      inArray(
-        deviceVerifications.deviceId,
-        db
-          .select({ id: devices.id })
-          .from(devices)
-          .where(inArray(devices.installationId, installationsOf(db, input.accountId))),
-      ),
-    ),
-    db.delete(devices).where(inArray(devices.installationId, installationsOf(db, input.accountId))),
-    db.delete(relayCredentials).where(eq(relayCredentials.accountId, input.accountId)),
-    db.delete(sessions).where(eq(sessions.accountId, input.accountId)),
-    db
-      .delete(installationAttestations)
-      .where(
-        inArray(installationAttestations.installationId, installationsOf(db, input.accountId)),
-      ),
-    db.delete(installations).where(eq(installations.accountId, input.accountId)),
-    db
-      .update(notificationAccounts)
-      .set({ state: "deleted", deletedAt: now })
-      .where(
-        and(
-          eq(notificationAccounts.id, input.accountId),
-          ne(notificationAccounts.state, "deleted"),
-        ),
-      )
-      .returning({ id: notificationAccounts.id }),
-  ]);
-  return results[8].length > 0;
-}
-
-/**
  * Allow much longer than the usual interval between launches before treating an account as
  * abandoned (notification-service#20, ADR-0010).
  */
@@ -186,12 +130,6 @@ export async function findAbandonedAccounts(
   return { accountIds: rows.map((row) => row.id), lastRowid: rows.at(-1)?.rowid ?? afterRowid };
 }
 
-/**
- * Recheck for activity before deleting the same data as `deleteAccount`. In one batch, mark the
- * account `deleted` with this call's timestamp and delete child rows only if that marker was set.
- * Remove devices in every state, including paused devices and verified devices whose tokens have
- * not transferred. Return true on deletion.
- */
 export async function deleteAbandonedAccount(
   db: Db,
   input: { accountId: string; since: Date },

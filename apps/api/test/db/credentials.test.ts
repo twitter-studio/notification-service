@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import {
-  createRelayCredential,
+  type BearerTokenHash,
+  type Db,
   deleteRevokedRelayCredentials,
   findActiveRelayCredential,
   isUniqueViolation,
@@ -10,11 +11,21 @@ import {
   revokeInstallation,
   revokeRelayCredential,
   rotateRelayCredential,
+  schema,
 } from "@notification-service/db";
 import { describe, expect, it } from "vitest";
 import { consumedChallenge, newAccount, testDb, testHash, unique } from "./helpers";
 
 const now = new Date("2026-11-04T00:00:00.000Z");
+
+async function createRelayCredential(
+  db: Db,
+  input: { accountId: string; secretHash: BearerTokenHash; expiresAt?: Date },
+) {
+  const id = crypto.randomUUID();
+  await db.insert(schema.relayCredentials).values({ id, ...input });
+  return id;
+}
 
 async function lastUsedAt(credentialId: string) {
   const row = await env.DB.prepare("SELECT last_used_at FROM relay_credentials WHERE id = ?")

@@ -12,7 +12,6 @@ import {
   createSession,
   type DeviceTokenCiphertext,
   type DeviceTokenFingerprint,
-  enrollInstallation,
   registerDeviceToken,
 } from "@notification-service/db";
 import { expect, it, vi } from "vitest";
@@ -27,19 +26,10 @@ import {
   REVOKED_RELAY_CREDENTIAL_RETENTION_MS,
 } from "../src/maintenance";
 import { CLOCK_SKEW_MS } from "../src/security/challenge";
+import { newAccount, testHash } from "./db/helpers";
 
 /** Match triggers.crons in wrangler.jsonc. */
 const CLEANUP_CRON = "17,27,37,47 18 * * *";
-
-import { testHash } from "./db/helpers";
-
-async function newAccount() {
-  return enrollInstallation(createDb(env.DB), {
-    publicKey: `key-${crypto.randomUUID()}`,
-    relaySecretHash: testHash(),
-    challenge: { nonce: `nonce-${crypto.randomUUID()}`, expiresAt: new Date(Date.now() + 60_000) },
-  });
-}
 
 async function runCleanup(scheduledTime: number) {
   const ctx = createExecutionContext();
@@ -153,6 +143,7 @@ it("flags possible remaining records if either the challenge or session table fi
         installationId: account.installationId,
         challenge: { nonce: `nonce-${crypto.randomUUID()}`, expiresAt: past },
         session: { tokenHash: testHash(), expiresAt: past },
+        attestation: { kind: "none" },
       },
       past,
     );
