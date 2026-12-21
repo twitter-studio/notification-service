@@ -25,4 +25,4 @@ Leave existing session renewal, settings retrieval, delivery opt-out, credential
 
 ## Public deployment
 
-Isolate the public Worker, D1, queue, App Attest configuration and allowed build numbers from the test environment. Prepare a protected public Environment and deployment procedure, then obtain approval for the target SHA and configuration before proceeding. Start with both switches `false`. Record pause and resume checks for the operator and user sides in the [release preparation record](https://github.com/twitter-studio/notification-docs/blob/main/docs/operations/2026-11-05-release-decision.md).
+Isolate the public Worker, D1, queue and App Attest configuration from the test environment. Prepare a protected public Environment and deployment procedure, then obtain approval for the target SHA and configuration before proceeding. Start with both switches `false`. Record pause and resume checks for the operator and user sides in the [release preparation record](https://github.com/twitter-studio/notification-docs/blob/main/docs/operations/2026-11-05-release-decision.md).

@@ -16,6 +16,6 @@ Fix the account, Worker and time window in SQL. Return only one numeric field ca
 
 Service #35 tracks SQL limitations on conditional aggregation over JSON. Directly summable 0/1 counters implement the same count and percentage checks as the CLI. The SQL API applies sampling weights when aggregating, so results may differ from exact counts.
 
-See `docs/verification/2026-11-04-qa.md` for CPU, D1 and queue costs and fault test results. A notification 200, a healthy evaluation window or a successful test email alone cannot establish automatic retries during failures or satisfy release requirements.
+Use the [isolated fault tests](../apps/api/qa/README.md) to measure CPU, D1 and queue usage and check retry behavior. A notification 200, a healthy evaluation window or a successful test email alone cannot establish automatic retries during failures or satisfy release requirements.
 
 For routine deployment and recovery, see the [GitHub Environment deployment procedure](deployment.md).

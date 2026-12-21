@@ -5,8 +5,7 @@ import { test } from "node:test";
 import { checkSnapshot, deploymentConfig, executeDeployment } from "./deploy-sandbox.mjs";
 import { DeploymentFailure } from "./deployment-gate.mjs";
 
-const kind = "service",
-  sha = "a".repeat(40),
+const sha = "a".repeat(40),
   version = "11111111-1111-4111-8111-111111111111";
 const env = {
   GITHUB_ACTIONS: "true",
@@ -28,10 +27,8 @@ const env = {
   CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
   CF_WORKER_SUBDOMAIN: "synthetic",
   CF_QUEUE_ID: "b".repeat(32),
-  WORKER_NAME: kind === "service" ? "notification-service" : "notification-worker",
+  WORKER_NAME: "notification-service",
   D1_DATABASE_ID: "22222222-2222-4222-8222-222222222222",
-  X_USER_ID: "123",
-  RELAY_URL: "https://relay.example.invalid",
 };
 const publicEnv = {
   ...env,
@@ -83,7 +80,6 @@ function fixture({
   trial = {},
   trialDevice = { appId: `PU5HXZ4FZ2.${newTopic}`, topic: newTopic },
   mode,
-  stopTweetbot = false,
 } = {}) {
   const targetEnv = publicProduction
     ? {
@@ -107,25 +103,13 @@ function fixture({
       }
     : targetEnv;
   const { config } = deploymentConfig(targetEnv, { publicProduction });
-  if (stopTweetbot) {
-    assert.equal(mode, "stop");
-    config.vars.APNS_TOPICS = oldTopic;
-    config.vars.APP_ATTEST_POLICY = JSON.stringify({
-      mode: "required",
-      environment: "production",
-      appId: `PU5HXZ4FZ2.${oldTopic}`,
-    });
-  }
-  const secrets =
-    kind === "worker"
-      ? ["RELAY_TOKEN", "X_EVENT_ID_SECRET", "X_OAUTH2_CLIENT_SECRET"]
-      : [
-          "APNS_PROVIDER_KEYS",
-          "CHALLENGE_SIGNING_KEY",
-          "DEVICE_TOKEN_FINGERPRINT_KEY",
-          "DEVICE_TOKEN_KEYS",
-          ...(publicProduction ? [] : ["ENROLLMENT_INVITE_CODE"]),
-        ];
+  const secrets = [
+    "APNS_PROVIDER_KEYS",
+    "CHALLENGE_SIGNING_KEY",
+    "DEVICE_TOKEN_FINGERPRINT_KEY",
+    "DEVICE_TOKEN_KEYS",
+    ...(publicProduction ? [] : ["ENROLLMENT_INVITE_CODE"]),
+  ];
   const snapshot = {
     bindings: [
       ...Object.entries(config.vars).map(([name, text]) => ({ name, text, type: "plain_text" })),
@@ -271,7 +255,9 @@ function fixture({
       }
       assert.equal(options.headers, undefined);
       assert.equal(u.origin, `https://${targetEnv.WORKER_NAME}.synthetic.workers.dev`);
-      return new Response(null, { status: u.pathname === "/health" ? 200 : 404 });
+      assert.equal(u.pathname, "/health");
+      assert.equal(options.method, "GET");
+      return new Response(null, { status: 200 });
     },
     runCommand: (command, args, options) => {
       if (command === "git")
@@ -293,7 +279,7 @@ function fixture({
     },
   };
 }
-test("updates the paused sandbox and verifies the live version, settings, queue, cron, and public endpoints", async () => {
+test("updates the paused sandbox and verifies the live version, settings, queue, cron, and health endpoint", async () => {
   const f = fixture();
   const result = await executeDeployment(env, f);
   assert.equal(f.count(), 1);
@@ -571,224 +557,74 @@ test("blocks production deployment if the retired verification KCV is missing or
   assert.equal(f.count(), 0);
 });
 
-const cutover = { DEPLOY_CONFIRMATION: `deploy-tweetbox:${sha}` };
-
-function cutoverFixture(publicProduction, change = () => {}) {
-  const f = fixture({
-    publicProduction,
-    mutate(url, settings) {
-      if (!settings.bindings) return;
-      const topic = settings.bindings.find(({ name }) => name === "APNS_TOPICS");
-      const binding = settings.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
-      const policy = JSON.parse(binding.text);
-      const after = f.count() > 0;
-      if (!after) {
-        topic.text = "com.twitter-studio.Tweetbot";
-        policy.appId = "PU5HXZ4FZ2.com.twitter-studio.Tweetbot";
-      }
-      change({ topic, policy, after, settings, version: url.pathname.includes("/versions/") });
-      binding.text = JSON.stringify(policy);
-    },
-    inspectWritten({ vars }) {
-      assert.equal(vars.APNS_TOPICS, "com.twitter-studio.Tweetbox");
-      assert.equal(
-        JSON.parse(vars.APP_ATTEST_POLICY).appId,
-        "PU5HXZ4FZ2.com.twitter-studio.Tweetbox",
-      );
-    },
-  });
-  return f;
-}
-
-for (const publicProduction of [false, true]) {
-  const target = publicProduction ? "production" : "sandbox";
-  test(`updates the legacy App ID and topic in ${target} only during an explicit cutover`, async () => {
-    const f = cutoverFixture(publicProduction);
-    await assert.rejects(executeDeployment(f.env, f));
-    assert.equal(f.count(), 0);
-    const result = await executeDeployment({ ...f.env, ...cutover }, f);
-    assert.equal(
-      result.status,
-      publicProduction ? "public_production_closed_deployed" : "sandbox_deployed",
-    );
-    assert.equal(f.count(), 1);
-    await assert.rejects(executeDeployment({ ...f.env, ...cutover }, f));
-    assert.equal(f.count(), 1);
-  });
-
-  test(`rejects unknown IDs, partial updates, environment mismatches, and live version mismatches before the ${target} cutover`, async () => {
-    for (const change of [
-      ({ topic }) => {
-        topic.text = "com.twitter-studio.Tweetbox";
-      },
-      ({ topic }) => {
-        topic.text = "com.example.Other";
-      },
-      ({ policy }) => {
-        policy.appId = "PU5HXZ4FZ2.com.twitter-studio.Tweetbox";
-      },
-      ({ policy }) => {
-        policy.appId = "PU5HXZ4FZ2.com.example.Other";
-      },
-      ({ policy }) => {
-        policy.environment = publicProduction ? "development" : "production";
-      },
-      ({ policy }) => {
-        policy.mode = "required_with_invite";
-      },
-      ({ version, topic }) => {
-        if (version) topic.text = "com.example.Other";
-      },
-    ]) {
-      const f = cutoverFixture(publicProduction, change);
-      await assert.rejects(executeDeployment({ ...f.env, ...cutover }, f));
-      assert.equal(f.count(), 0);
-    }
-  });
-
-  test(`fails if settings or the live version retain a legacy ID after the ${target} cutover`, async () => {
-    for (const version of [false, true]) {
-      for (const oldTopic of [false, true]) {
-        const f = cutoverFixture(publicProduction, (state) => {
-          if (!state.after || state.version !== version) return;
-          if (oldTopic) state.topic.text = "com.twitter-studio.Tweetbot";
-          else state.policy.appId = "PU5HXZ4FZ2.com.twitter-studio.Tweetbot";
+for (const mode of ["sandbox", "closed", "open", "stop"]) {
+  const publicProduction = mode !== "sandbox";
+  test(`rejects the retired topic and App ID even when both ${mode} snapshots agree`, async () => {
+    const f = fixture({
+      publicProduction,
+      mode,
+      mutate(_url, result) {
+        if (!result.bindings) return;
+        result.bindings.find(({ name }) => name === "APNS_TOPICS").text = oldTopic;
+        const policy = result.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
+        policy.text = JSON.stringify({
+          ...JSON.parse(policy.text),
+          appId: `PU5HXZ4FZ2.${oldTopic}`,
         });
-        await assert.rejects(executeDeployment({ ...f.env, ...cutover }, f));
-        assert.equal(f.count(), 1);
-      }
-    }
+      },
+    });
+    await assert.rejects(executeDeployment(f.env, f), DeploymentFailure);
+    assert.equal(f.count(), 0);
   });
+
+  for (const version of [false, true]) {
+    const source = version ? "live version" : "settings";
+    test(`rejects stale or mismatched ${source} before and after ${mode} deployment`, async () => {
+      for (const after of [false, true]) {
+        for (const [name, change] of [
+          ["APNS_TOPICS", oldTopic],
+          ["APNS_TOPICS", "com.example.Other"],
+          ["APP_ATTEST_POLICY", { appId: `PU5HXZ4FZ2.${oldTopic}` }],
+          ["APP_ATTEST_POLICY", { appId: "PU5HXZ4FZ2.com.example.Other" }],
+          ["APP_ATTEST_POLICY", { environment: publicProduction ? "development" : "production" }],
+          ["APP_ATTEST_POLICY", { mode: "required_with_invite" }],
+          ["APP_ATTEST_POLICY", { bundleVersions: ["7", "4"] }],
+        ]) {
+          const f = fixture({
+            publicProduction,
+            mode,
+            mutate(url, result) {
+              if (
+                !result.bindings ||
+                url.pathname.includes("/versions/") !== version ||
+                f.count() > 0 !== after
+              )
+                return;
+              const field = result.bindings.find((binding) => binding.name === name);
+              field.text =
+                typeof change === "string"
+                  ? change
+                  : JSON.stringify({ ...JSON.parse(field.text), ...change });
+            },
+          });
+          await assert.rejects(executeDeployment(f.env, f), DeploymentFailure);
+          assert.equal(f.count(), Number(after));
+        }
+      }
+    });
+  }
 }
 
-test("requires closed enrollment and delivery with no active trial in both settings and the live version before production cutover", async () => {
-  for (const version of [false, true]) {
-    for (const key of ["PUBLIC_ENROLLMENT_ENABLED", "PUBLIC_DELIVERY_ENABLED", "PUBLIC_TRIAL"]) {
-      const f = cutoverFixture(true, (state) => {
-        if (state.after || state.version !== version) return;
-        const { bindings } = state.settings;
-        if (key === "PUBLIC_TRIAL") bindings.push({ name: key, type: "plain_text", text: "{}" });
-        else bindings.find(({ name }) => name === key).text = "true";
-      });
-      await assert.rejects(executeDeployment({ ...f.env, ...cutover }, f));
-      assert.equal(f.count(), 0);
-    }
-  }
-});
-
-test("refuses to overwrite a legacy ID present only in settings or only in the live version during routine deployment", async () => {
-  for (const mode of ["sandbox", "closed", "open", "stop"]) {
-    for (const version of [false, true]) {
-      const f = fixture({
-        publicProduction: mode !== "sandbox",
-        mode,
-        mutate(url, result) {
-          if (!result.bindings || url.pathname.includes("/versions/") !== version) return;
-          result.bindings.find(({ name }) => name === "APNS_TOPICS").text = oldTopic;
-          const policy = result.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
-          policy.text = JSON.stringify({
-            ...JSON.parse(policy.text),
-            appId: `PU5HXZ4FZ2.${oldTopic}`,
-          });
-        },
-      });
-      await assert.rejects(executeDeployment(f.env, f));
-      assert.equal(f.count(), 0);
-    }
-  }
-});
-
-test("rejects cutover combined with initial deployment, trials, opening, emergency shutdown, or migration", async () => {
-  for (const options of [
-    { bootstrap: true },
-    { mode: "open" },
-    { mode: "stop" },
-    { migrate: true },
-    {
-      trial: {
-        PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000)
-          .toISOString()
-          .replace(/\.\d{3}Z$/, "Z"),
-        PUBLIC_TRIAL_RESUME: "true",
-      },
-    },
-  ]) {
-    const f = fixture({ publicProduction: true, ...options });
-    await assert.rejects(executeDeployment({ ...f.env, ...cutover }, f));
-    assert.equal(f.count(), 0);
-    if (!options.bootstrap) assert.equal(f.calls.length, 0);
-  }
-});
-
-test("drops the retired sandbox build allowlist and deploys and verifies current settings during routine updates", async () => {
-  const versions = ["7", "4"];
+test("accepts an equivalent App Attest policy with reordered fields before deployment", async () => {
   const f = fixture({
-    mutate(url, settings) {
-      if (!url.pathname.endsWith("/settings") || f.count() !== 0) return;
-      const binding = settings.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
-      binding.text = JSON.stringify({ ...JSON.parse(binding.text), bundleVersions: versions });
-    },
-    inspectWritten(config) {
-      assert.equal(JSON.parse(config.vars.APP_ATTEST_POLICY).bundleVersions, undefined);
+    mutate(_url, result) {
+      if (!result.bindings || f.count() !== 0) return;
+      const policy = result.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
+      const { appId, mode, environment } = JSON.parse(policy.text);
+      policy.text = JSON.stringify({ environment, mode, appId });
     },
   });
   assert.equal((await executeDeployment(f.env, f)).status, "sandbox_deployed");
-  assert.equal(f.count(), 1);
-});
-
-test("rejects a mismatched sandbox App ID or invalid build allowlist before deployment", async () => {
-  for (const changes of [
-    { appId: "PU5HXZ4FZ2.com.example.other" },
-    { bundleVersions: [] },
-    { bundleVersions: [7] },
-  ]) {
-    const f = fixture({
-      mutate(url, settings) {
-        if (!url.pathname.endsWith("/settings")) return;
-        const binding = settings.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
-        binding.text = JSON.stringify({ ...JSON.parse(binding.text), ...changes });
-      },
-    });
-    await assert.rejects(executeDeployment(f.env, f));
-    assert.equal(f.count(), 0);
-  }
-});
-
-for (const [mode, status] of [
-  ["closed", "public_production_closed_deployed"],
-  ["open", "public_production_open_deployed"],
-  ["stop", "public_production_stop_deployed"],
-])
-  test(`allows a ${mode} deployment to remove the build allowlist from legacy production settings`, async () => {
-    const f = fixture({
-      publicProduction: true,
-      mode,
-      mutate(url, settings) {
-        if (!url.pathname.match(/\/(settings|versions\/[^/]+)$/) || f.count() !== 0) return;
-        const binding = settings.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
-        binding.text = JSON.stringify({ ...JSON.parse(binding.text), bundleVersions: ["7", "4"] });
-      },
-    });
-    assert.equal((await executeDeployment(f.env, f)).status, status);
-    assert.equal(f.count(), 1);
-  });
-
-test("rejects mismatched App IDs and stale settings after public production deployment", async () => {
-  for (const after of [false, true]) {
-    const f = fixture({
-      publicProduction: true,
-      mutate(url, settings) {
-        if (!url.pathname.endsWith("/settings") || f.count() > 0 !== after) return;
-        const binding = settings.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
-        const policy = JSON.parse(binding.text);
-        if (after) policy.bundleVersions = ["1"];
-        else policy.appId = "PU5HXZ4FZ2.com.example.other";
-        binding.text = JSON.stringify(policy);
-      },
-    });
-    await assert.rejects(executeDeployment(f.env, f));
-    assert.equal(f.count(), Number(after));
-  }
 });
 
 test("requires a protected environment, deadline, and invite hash for a production trial", async () => {
@@ -1155,62 +991,47 @@ test("rejects opening production on initial deployment, during an active trial, 
   }
 });
 
-for (const topic of [oldTopic, newTopic]) {
-  test(`stops enrollment and delivery in an emergency while preserving ${topic} regardless of queue backlog`, async () => {
-    const f = fixture({
-      publicProduction: true,
-      mode: "stop",
-      stopTweetbot: topic === oldTopic,
-      mutate(url, result) {
-        if (url.pathname.endsWith("/metrics")) result.backlog_count = 3;
-        if (!result.bindings || f.count() !== 0) return;
-        for (const binding of result.bindings) {
-          if (["PUBLIC_ENROLLMENT_ENABLED", "PUBLIC_DELIVERY_ENABLED"].includes(binding.name))
-            binding.text = "true";
-        }
-        result.bindings.push({ name: "PUBLIC_TRIAL", type: "plain_text", text: "{}" });
-      },
-      inspectWritten({ vars }) {
-        assert.equal(vars.APNS_TOPICS, topic);
-        assert.equal(JSON.parse(vars.APP_ATTEST_POLICY).appId, `PU5HXZ4FZ2.${topic}`);
-        assert.equal(vars.PUBLIC_ENROLLMENT_ENABLED, "false");
-        assert.equal(vars.PUBLIC_DELIVERY_ENABLED, "false");
-        assert.equal(vars.PUBLIC_TRIAL, undefined);
-      },
-    });
-    assert.equal((await executeDeployment(f.env, f)).status, "public_production_stop_deployed");
-    assert.equal(
-      f.calls.some((url) => url.endsWith("/metrics")),
-      false,
-    );
-    assert.equal(f.count(), 1);
+test("stops enrollment and delivery in an emergency regardless of queue backlog", async () => {
+  const f = fixture({
+    publicProduction: true,
+    mode: "stop",
+    mutate(url, result) {
+      if (url.pathname.endsWith("/metrics")) result.backlog_count = 3;
+      if (!result.bindings || f.count() !== 0) return;
+      for (const binding of result.bindings) {
+        if (["PUBLIC_ENROLLMENT_ENABLED", "PUBLIC_DELIVERY_ENABLED"].includes(binding.name))
+          binding.text = "true";
+      }
+      result.bindings.push({ name: "PUBLIC_TRIAL", type: "plain_text", text: "{}" });
+    },
+    inspectWritten({ vars }) {
+      assert.equal(vars.APNS_TOPICS, newTopic);
+      assert.equal(JSON.parse(vars.APP_ATTEST_POLICY).appId, `PU5HXZ4FZ2.${newTopic}`);
+      assert.equal(vars.PUBLIC_ENROLLMENT_ENABLED, "false");
+      assert.equal(vars.PUBLIC_DELIVERY_ENABLED, "false");
+      assert.equal(vars.PUBLIC_TRIAL, undefined);
+    },
   });
-}
+  assert.equal((await executeDeployment(f.env, f)).status, "public_production_stop_deployed");
+  assert.equal(
+    f.calls.some((url) => url.endsWith("/metrics")),
+    false,
+  );
+  assert.equal(f.count(), 1);
+});
 
-test("rejects unknown IDs, App ID and topic mismatches, and duplicate settings even in an emergency", async () => {
-  for (const invalid of ["unknown", "mixed", "duplicate"]) {
-    const f = fixture({
-      publicProduction: true,
-      mode: "stop",
-      stopTweetbot: true,
-      mutate(_url, result) {
-        if (!result.bindings) return;
-        const topic = result.bindings.find(({ name }) => name === "APNS_TOPICS");
-        if (invalid === "duplicate") result.bindings.push({ ...topic, text: newTopic });
-        if (invalid === "mixed") topic.text = newTopic;
-        if (invalid === "unknown") {
-          topic.text = "com.example.Other";
-          const policy = result.bindings.find(({ name }) => name === "APP_ATTEST_POLICY");
-          policy.text = JSON.stringify({
-            ...JSON.parse(policy.text),
-            appId: "PU5HXZ4FZ2.com.example.Other",
-          });
-        }
-      },
-    });
-    await assert.rejects(executeDeployment(f.env, f));
-    assert.equal(f.count(), 0);
-  }
+test("rejects duplicate topics even during an emergency shutdown", async () => {
+  const f = fixture({
+    publicProduction: true,
+    mode: "stop",
+    mutate(_url, result) {
+      if (!result.bindings) return;
+      const topic = result.bindings.find(({ name }) => name === "APNS_TOPICS");
+      result.bindings.push({ ...topic });
+    },
+  });
+  await assert.rejects(executeDeployment(f.env, f), DeploymentFailure);
+  assert.equal(f.count(), 0);
 });
 
 test("fails when live delivery settings differ even if the production settings match after deployment", async () => {

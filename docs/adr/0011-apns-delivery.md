@@ -4,7 +4,7 @@ Status: Accepted / 2026-11-04
 
 ## Context
 
-[APNS-001 measurements](../verification/2026-11-04-apns-sandbox.md) confirmed that a deployed Worker could send directly to the APNs sandbox and reach a physical device. APNS-002 uses this path. Apple requires a 15-minute wait before retrying 5xx responses, ruling out short retries within ADR-0009's 60-second delivery window.
+The Worker sends notifications directly to APNs. Apple requires a 15-minute wait before retrying 5xx responses, ruling out short retries within ADR-0009's 60-second delivery window.
 
 ## Decision
 
@@ -46,7 +46,7 @@ Status: Accepted / 2026-11-04
 - Official documentation on 2026-11-04 listed 10,000 operations per day and 24-hour retention for Queues Free. For a message under 64 KB, write, read and delete each cost one operation. A retry adds a read.
 - This queue handles only failed devices. Two consumer attempts through acknowledgment cost 4 operations per job. If all 1,000 daily events for one device on one account suffer transient failure, that uses 4,000 operations. Two accounts use 8,000 and three use 12,000, exceeding the free quota. Other queues share this account quota. Free usage is limited.
 - Each retry also adds credential and device reads. Make measured queue invocations, Workers CPU and D1 reads together with invitation limits a QA-001 deployment gate.
-- At this decision, creation of live resources, storage of APNs private keys in Cloudflare and deployment of the operator's API still require approval. Do not reuse the temporary CLI deployment approval from APNS-001. Use a protected GitHub Environment and narrowly scoped credentials by default.
+- Obtain approval before creating resources, storing APNs private keys in Cloudflare, or deploying the API. Use a protected GitHub Environment and narrowly scoped credentials.
 - Disable invocation logs and traces. Retain only structured console logs with predefined fields. Never use debugging or tailing that records APNs URLs, headers or request and response bodies.
 
 ## References
@@ -58,7 +58,3 @@ Status: Accepted / 2026-11-04
 - [Cloudflare: Queues limits](https://developers.cloudflare.com/queues/platform/limits/)
 - [Cloudflare: retries and delays](https://developers.cloudflare.com/queues/configuration/batching-retries/)
 - [Cloudflare: invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
-
-## Initial deployment
-
-On 2026-11-04, the owner explicitly approved sandbox verification and a one-time CLI deployment exception. We deployed that configuration as documented in the [deployment record](../verification/2026-11-04-sandbox-deployment.md). This approval excludes production and all subsequent deployments.

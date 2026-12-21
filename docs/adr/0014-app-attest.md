@@ -29,7 +29,7 @@ AUTH-003 binds Apple verification to enrollment, which previously required only 
 - `invite_only` is the sandbox rollout mode. Enrollment also requires a valid invitation code. Environments unable to produce proof, such as Simulator, may enroll as pending. Never fall back to the invitation code on invalid proof. Verified enrollments cannot omit proof.
 - `required` is the public mode. Require verified enrollment without an invitation code. Reject enrollment from Simulator, unsupported devices or during an Apple outage. Reject existing pending bearer tokens too. Promote pending installations through session renewal with initial attestation. Never trust a client's `not_supported` claim.
 - `required_with_invite` is for pre-distribution device testing. Require both a valid invitation and App Attest proof at enrollment. Apply the same proof and verification state requirements as `required` to session issuance and use.
-- Keep keys separate by environment. The App ID prefix may differ from the Team ID. Check it against the target identifier in Apple Developer. The previous app's signed entitlement and physical-device testing confirmed `PU5HXZ4FZ2.com.twitter-studio.Tweetbot`. Check the Tweetbox settings in [ADR-0016](0016-tweetbox.md) separately.
+- Keep keys separate by environment. The App ID prefix may differ from the Team ID. Check the [Tweetbox App ID](0016-tweetbox.md) against Apple Developer and the signed app's entitlement.
 - On iOS, store the App Attest key ID with the installation key in Keychain using ThisDeviceOnly. Serialize requests to preserve assertion generation and transmission order. On Apple's serverUnavailable, retry with the same key and clientDataHash. Avoid regenerating keys per request. Treat a reinstall as a new identity.
 - Exclude fraud metric retrieval and refresh. Sending receipts to Apple and managing a DeviceCheck signing secret require a separate operational decision. Never reuse the current topic-specific APNs key.
 
@@ -37,7 +37,7 @@ AUTH-003 binds Apple verification to enrollment, which previously required only 
 
 Generate synthetic CAs and keys at test time and verify actual certificate, CMS and assertion signatures in workerd. Test fake CAs, tampering, challenge, App ID and environment mismatches, expiration, counter reuse, concurrent updates and account deletion. Synthetic fixtures cannot establish compatibility with physical Apple devices.
 
-Keep invitations mandatory until a physical device completes both initial attestation and the next assertion. At that time, check actual extension names, receipt key fields and signing purposes against the latest Apple documentation. Obtain owner approval before changing Apple capabilities or profiles, migrating D1 or deploying a Worker. Retain automatic signing. Obtain separate approval for production cutover.
+Keep invitations mandatory until a physical device completes both initial attestation and the next assertion. At that time, check actual extension names, receipt key fields and signing purposes against the latest Apple documentation. Obtain owner approval before changing Apple capabilities or profiles, migrating D1 or deploying a Worker. Retain automatic signing. Obtain separate approval before deploying to production.
 
 ## References (checked 2026-11-04)
 

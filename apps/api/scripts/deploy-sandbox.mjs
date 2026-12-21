@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
 import { experimental_readRawConfig } from "wrangler";
 import { z } from "zod";
 import {
@@ -12,8 +13,6 @@ import {
   publicTrial,
 } from "./deployment-gate.mjs";
 
-const KIND = "service";
-const tweetbotTopic = "com.twitter-studio.Tweetbot";
 const tweetboxTopic = "com.twitter-studio.Tweetbox";
 const tweetboxAppId = `PU5HXZ4FZ2.${tweetboxTopic}`;
 const publicWorker = "notification-service-production";
@@ -27,130 +26,87 @@ const Inputs = z.object({
   CF_WORKER_SUBDOMAIN: name,
   CF_QUEUE_ID: z.string().regex(/^[a-f0-9]{32}$/),
   WORKER_NAME: name,
-  ...(KIND === "service"
-    ? { D1_DATABASE_ID: z.uuid() }
-    : {
-        X_USER_ID: z.string().regex(/^[1-9][0-9]{0,18}$/),
-        RELAY_URL: z.url().refine((value) => {
-          const u = new URL(value);
-          return (
-            u.protocol === "https:" &&
-            !u.username &&
-            !u.password &&
-            !u.port &&
-            !u.search &&
-            !u.hash &&
-            u.pathname === "/"
-          );
-        }),
-      }),
+  D1_DATABASE_ID: z.uuid(),
 });
 export function deploymentConfig(env, { publicProduction = false } = {}) {
   const expectedWorker = publicProduction ? publicWorker : "notification-service";
   const input = Inputs.parse(env);
-  const configPath = resolve(
-    directory,
-    KIND === "service" ? "wrangler.jsonc" : "wrangler.example.jsonc",
-  );
+  const configPath = resolve(directory, "wrangler.jsonc");
   const parsed = experimental_readRawConfig({ config: configPath });
   if (parsed.configPath !== configPath || parsed.redirected) throw new DeploymentFailure();
   const config = structuredClone(parsed.rawConfig);
-  if (KIND === "service" && input.WORKER_NAME !== expectedWorker) throw new DeploymentFailure();
+  if (input.WORKER_NAME !== expectedWorker) throw new DeploymentFailure();
   config.name = input.WORKER_NAME;
   config.account_id = input.CLOUDFLARE_ACCOUNT_ID;
   config.main = resolve(directory, "src/index.ts");
   config.send_metrics = false;
   config.preview_urls = false;
   config.workers_dev = true;
-  if (KIND === "worker") {
-    config.vars = {
-      ...config.vars,
-      ENABLE_X_ACTIVITY: "false",
-      ENABLE_MOCK_EVENTS: "false",
-      X_USER_ID: input.X_USER_ID,
-      RELAY_URL: input.RELAY_URL,
-    };
-  } else {
-    if (publicProduction) {
-      const database = config.d1_databases[0];
-      if (input.D1_DATABASE_ID.toLowerCase() === database.database_id)
-        throw new DeploymentFailure();
-      database.database_name = expectedWorker;
-      config.queues.producers[0].queue = publicQueue;
-      config.queues.consumers[0].queue = publicQueue;
-      config.limits = { cpu_ms: 1000 };
-      for (const limit of config.ratelimits)
-        limit.namespace_id = String(Number(limit.namespace_id) + 200);
-      const keyChecks = z
-        .strictObject({
-          fingerprint: z.string().regex(/^[a-f0-9]{16}$/),
-          keys: z.strictObject({ production: z.string().regex(/^[a-f0-9]{16}$/) }),
-        })
-        .parse(JSON.parse(env.PROD_DEVICE_TOKEN_KEY_CHECKS));
-      const sandboxChecks = JSON.parse(config.vars.DEVICE_TOKEN_KEY_CHECKS);
-      const otherChecks = [sandboxChecks.fingerprint, ...Object.values(sandboxChecks.keys)];
-      // We retired the verification deployment on 2026-11-12. Keep its KCV (key ID
-      // prod-verification) in the production and production-migrations environment variables to
-      // prevent reuse of the retired key in production.
-      const verificationChecks = z
-        .strictObject({
-          fingerprint: z.string().regex(/^[a-f0-9]{16}$/),
-          keys: z.strictObject({ "prod-verification": z.string().regex(/^[a-f0-9]{16}$/) }),
-        })
-        .parse(JSON.parse(env.VERIFICATION_DEVICE_TOKEN_KEY_CHECKS));
-      otherChecks.push(verificationChecks.fingerprint, ...Object.values(verificationChecks.keys));
-      const checks = [keyChecks.fingerprint, keyChecks.keys.production];
-      if (
-        new Set(checks).size !== checks.length ||
-        checks.some((value) => otherChecks.includes(value))
-      )
-        throw new DeploymentFailure();
-      config.vars.DEVICE_TOKEN_KEY_CHECKS = JSON.stringify(keyChecks);
-      config.vars.APP_ATTEST_POLICY = JSON.stringify({
-        mode: "required",
-        environment: "production",
-        appId: tweetboxAppId,
-      });
-      const enabled = String(publicDeploymentMode(env) === "open");
-      for (const key of publicSwitches) config.vars[key] = enabled;
-      const trial = publicTrial(env);
-      if (trial) config.vars.PUBLIC_TRIAL = JSON.stringify(trial);
-    }
-    config.d1_databases[0].database_id = input.D1_DATABASE_ID;
-    config.d1_databases[0].migrations_dir = resolve(directory, "../../packages/db/migrations");
-    const policy = JSON.parse(config.vars.APP_ATTEST_POLICY);
+  if (publicProduction) {
+    const database = config.d1_databases[0];
+    if (input.D1_DATABASE_ID.toLowerCase() === database.database_id) throw new DeploymentFailure();
+    database.database_name = expectedWorker;
+    config.queues.producers[0].queue = publicQueue;
+    config.queues.consumers[0].queue = publicQueue;
+    config.limits = { cpu_ms: 1000 };
+    for (const limit of config.ratelimits)
+      limit.namespace_id = String(Number(limit.namespace_id) + 200);
+    const keyChecks = z
+      .strictObject({
+        fingerprint: z.string().regex(/^[a-f0-9]{16}$/),
+        keys: z.strictObject({ production: z.string().regex(/^[a-f0-9]{16}$/) }),
+      })
+      .parse(JSON.parse(env.PROD_DEVICE_TOKEN_KEY_CHECKS));
+    const sandboxChecks = JSON.parse(config.vars.DEVICE_TOKEN_KEY_CHECKS);
+    const otherChecks = [sandboxChecks.fingerprint, ...Object.values(sandboxChecks.keys)];
+    // We retired the verification deployment on 2026-11-12. Keep its KCV (key ID
+    // prod-verification) in the production and production-migrations environment variables to
+    // prevent reuse of the retired key in production.
+    const verificationChecks = z
+      .strictObject({
+        fingerprint: z.string().regex(/^[a-f0-9]{16}$/),
+        keys: z.strictObject({ "prod-verification": z.string().regex(/^[a-f0-9]{16}$/) }),
+      })
+      .parse(JSON.parse(env.VERIFICATION_DEVICE_TOKEN_KEY_CHECKS));
+    otherChecks.push(verificationChecks.fingerprint, ...Object.values(verificationChecks.keys));
+    const checks = [keyChecks.fingerprint, keyChecks.keys.production];
     if (
-      config.vars.APNS_TOPICS !== tweetboxTopic ||
-      policy.appId !== tweetboxAppId ||
-      (!publicProduction && (policy.mode !== "invite_only" || policy.environment !== "development"))
+      new Set(checks).size !== checks.length ||
+      checks.some((value) => otherChecks.includes(value))
     )
       throw new DeploymentFailure();
+    config.vars.DEVICE_TOKEN_KEY_CHECKS = JSON.stringify(keyChecks);
+    config.vars.APP_ATTEST_POLICY = JSON.stringify({
+      mode: "required",
+      environment: "production",
+      appId: tweetboxAppId,
+    });
+    const enabled = String(publicDeploymentMode(env) === "open");
+    for (const key of publicSwitches) config.vars[key] = enabled;
+    const trial = publicTrial(env);
+    if (trial) config.vars.PUBLIC_TRIAL = JSON.stringify(trial);
   }
+  config.d1_databases[0].database_id = input.D1_DATABASE_ID;
+  config.d1_databases[0].migrations_dir = resolve(directory, "../../packages/db/migrations");
+  if (config.vars.APNS_TOPICS !== tweetboxTopic) throw new DeploymentFailure();
+  z.strictObject({
+    mode: z.literal(publicProduction ? "required" : "invite_only"),
+    environment: z.literal(publicProduction ? "production" : "development"),
+    appId: z.literal(tweetboxAppId),
+  }).parse(JSON.parse(config.vars.APP_ATTEST_POLICY));
   return {
     config,
     input,
     origin: `https://${input.WORKER_NAME}.${input.CF_WORKER_SUBDOMAIN}.workers.dev`,
   };
 }
-function tweetbotSourceConfig(config) {
-  const vars = { ...config.vars };
-  vars.APNS_TOPICS = tweetbotTopic;
-  vars.APP_ATTEST_POLICY = JSON.stringify({
-    ...JSON.parse(vars.APP_ATTEST_POLICY),
-    appId: `PU5HXZ4FZ2.${vars.APNS_TOPICS}`,
-  });
-  return { ...config, vars };
-}
-const ExpectedSecrets =
-  KIND === "worker"
-    ? ["RELAY_TOKEN", "X_EVENT_ID_SECRET", "X_OAUTH2_CLIENT_SECRET"]
-    : [
-        "APNS_PROVIDER_KEYS",
-        "CHALLENGE_SIGNING_KEY",
-        "DEVICE_TOKEN_FINGERPRINT_KEY",
-        "DEVICE_TOKEN_KEYS",
-        "ENROLLMENT_INVITE_CODE",
-      ];
+const ExpectedSecrets = [
+  "APNS_PROVIDER_KEYS",
+  "CHALLENGE_SIGNING_KEY",
+  "DEVICE_TOKEN_FINGERPRINT_KEY",
+  "DEVICE_TOKEN_KEYS",
+  "ENROLLMENT_INVITE_CODE",
+];
 function expectedSecrets(publicProduction) {
   return publicProduction
     ? ExpectedSecrets.filter((name) => name !== "ENROLLMENT_INVITE_CODE")
@@ -175,13 +131,9 @@ function checkSecrets(bindings, publicProduction) {
 export function checkSnapshot(
   snapshot,
   config,
-  {
-    before = false,
-    publicProduction = false,
-    publicPreflight = false,
-    attestPreflight = before || publicPreflight,
-  } = {},
+  { before = false, publicProduction = false, migration = false } = {},
 ) {
+  const publicPreflight = before && publicProduction && !migration;
   const bindings = z
     .array(
       z.object({
@@ -218,7 +170,7 @@ export function checkSnapshot(
       continue;
     }
     if (!current) throw new DeploymentFailure();
-    if (before && key === "DEVICE_TOKEN_KEY_CHECKS") {
+    if (before && !publicProduction && key === "DEVICE_TOKEN_KEY_CHECKS") {
       const schema = z.strictObject({
         fingerprint: z.string().regex(/^[a-f0-9]{16}$/),
         keys: z.record(
@@ -233,21 +185,10 @@ export function checkSnapshot(
         !Object.entries(oldChecks.keys).every(([id, kcv]) => newChecks.keys[id] === kcv)
       )
         throw new DeploymentFailure();
-    } else if (attestPreflight && key === "APP_ATTEST_POLICY") {
-      const policy = z
-        .strictObject({
-          mode: z.enum(["invite_only", "required", "required_with_invite"]),
-          environment: z.enum(["development", "production"]),
-          appId: z.string().regex(/^[A-Z0-9]{10}\.[A-Za-z0-9.-]+$/),
-        })
-        .parse(JSON.parse(value));
-      z.strictObject({
-        mode: z.literal(policy.mode),
-        environment: z.literal(policy.environment),
-        appId: z.literal(policy.appId),
-        bundleVersions: z.array(z.string().min(1).max(128)).min(1).max(100).optional(),
-      }).parse(JSON.parse(current.text));
-    } else if (publicProduction && publicPreflight && publicSwitches.includes(key)) {
+    } else if (before && key === "APP_ATTEST_POLICY") {
+      if (!isDeepStrictEqual(JSON.parse(current.text), JSON.parse(value)))
+        throw new DeploymentFailure();
+    } else if (publicPreflight && publicSwitches.includes(key)) {
       z.enum(["true", "false"]).parse(current.text);
       if (config.vars.PUBLIC_TRIAL && current.text !== "false") throw new DeploymentFailure();
     } else if (current.text !== value) throw new DeploymentFailure();
@@ -263,7 +204,6 @@ export function checkSnapshot(
     throw new DeploymentFailure();
   checkSecrets(bindings, publicProduction);
   if (
-    KIND === "service" &&
     !bindings.some(
       (binding) =>
         binding.type === "d1" &&
@@ -355,7 +295,7 @@ export async function executeDeployment(
 ) {
   const request = await checkDeploymentGate(env, {
     fetchImpl,
-    allowMigration: KIND === "service",
+    allowMigration: true,
     requireApproval: true,
     publicProduction,
   });
@@ -445,31 +385,18 @@ export async function executeDeployment(
         ),
       );
     if (bootstrap) {
-      if (request.tweetboxCutover || config.vars.PUBLIC_TRIAL || publicMode !== "closed")
-        throw new DeploymentFailure();
+      if (config.vars.PUBLIC_TRIAL || publicMode !== "closed") throw new DeploymentFailure();
       for (const { bindings } of snapshots) {
         if (bindings.length !== expectedSecrets(publicProduction).length + 1)
           throw new DeploymentFailure();
         checkSecrets(bindings, publicProduction);
       }
     } else {
-      const stopTweetbot =
-        publicMode === "stop" &&
-        version.bindings.some(({ name, text }) => name === "APNS_TOPICS" && text === tweetbotTopic);
-      const expected =
-        request.tweetboxCutover || stopTweetbot ? tweetbotSourceConfig(config) : config;
-      const requireClosed = publicProduction && (migration || request.tweetboxCutover);
       for (const snapshot of snapshots) {
-        if (requireClosed && snapshot.bindings.some(({ name }) => name === "PUBLIC_TRIAL"))
+        if (migration && snapshot.bindings.some(({ name }) => name === "PUBLIC_TRIAL"))
           throw new DeploymentFailure();
-        checkSnapshot(snapshot, expected, {
-          before: !publicProduction,
-          publicProduction,
-          publicPreflight: publicProduction && !requireClosed,
-          attestPreflight: true,
-        });
+        checkSnapshot(snapshot, config, { before: true, publicProduction, migration });
       }
-      if (stopTweetbot) config.vars = expected.vars;
       enrollmentChanged =
         publicProduction &&
         !config.vars.PUBLIC_TRIAL &&
@@ -577,20 +504,9 @@ export async function executeDeployment(
       )
     )
       throw new DeploymentFailure();
-    const checks =
-      KIND === "worker"
-        ? [
-            ["/health", "GET", 200],
-            ["/webhooks/x", "GET", 404],
-            ["/webhooks/x", "POST", 404],
-            ["/webhooks/mock", "POST", 404],
-          ]
-        : [["/health", "GET", 200]];
-    for (const [path, method, status] of checks) {
-      const result = await response(origin + path, { method });
-      await result.body?.cancel();
-      if (result.status !== status) throw new DeploymentFailure();
-    }
+    const health = await response(`${origin}/health`, { method: "GET" });
+    await health.body?.cancel();
+    if (health.status !== 200) throw new DeploymentFailure();
     if (publicProduction) {
       try {
         await checkEnrollment(response, origin, publicMode, enrollmentChanged, wait);

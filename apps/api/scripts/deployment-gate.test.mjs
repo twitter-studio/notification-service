@@ -220,6 +220,18 @@ test("requires an explicit ban on administrator bypass for public production env
   }
 });
 
+test("rejects the retired cutover confirmation before making any requests", async () => {
+  for (const publicProduction of [false, true]) {
+    const r = remote();
+    const env = environment({
+      PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true",
+      DEPLOY_CONFIRMATION: `deploy-tweetbox:${sha}`,
+    });
+    await assert.rejects(checkDeploymentGate(env, { ...r, publicProduction }), DeploymentFailure);
+    assert.equal(r.count(), 0);
+  }
+});
+
 test("requires confirmation including the target SHA and operation when opening production or stopping it in an emergency", () => {
   const enabled = { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true" };
   for (const mode of ["open", "stop"]) {

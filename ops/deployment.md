@@ -21,21 +21,11 @@ The owner must check scope and cost before approving live Environments, scoped t
 | `CF_QUEUE_ID`           | Existing queue ID in 32 hexadecimal digits. Also verify its name and binding. |
 | `D1_DATABASE_ID`        | UUID of the existing D1 database. Use the same target in both Environments.   |
 
-The operator's Worker and D1 database are named `notification-service`. The queue is `notification-apns-retries`. Keep invitation-only enrollment and the development environment. PR #75 retired the App Attest `bundleVersions` setting, which the current runtime rejects. For a regular sandbox update, check that mode, environment and App ID match and any legacy allowed versions are valid. Then deploy the current configuration without the retired field. Do not carry legacy allowed versions forward (#88). Before deployment permit only additions that preserve existing KCVs. After deployment require an exact match with the target configuration.
+The operator's Worker and D1 database are named `notification-service`. The queue is `notification-apns-retries`. Keep invitation-only enrollment and the development environment. Verify that the App Attest policy contains exactly the expected mode, environment and [Tweetbox App ID](../docs/adr/0016-tweetbox.md), and that the APNs topic matches. Before deployment permit only key additions that preserve existing KCVs. After deployment require an exact match with the target configuration.
 
 Limit the `sandbox` token to Worker Editor access for the target account and Worker, updates to the existing queue consumer and necessary D1 Read access. Grant the `sandbox-migrations` token only Edit access to the target D1 database. Give it no write access to Workers or Queues. Restrict scopes to individual resources where supported and confirm them on the actual token issuance screen.
 
 Store only the Cloudflare token in the `CLOUDFLARE_API_TOKEN` Environment secret. Use separate tokens for operator and user deployments and for deployments and migrations. Keep APNs keys, X credentials, relay credentials and encryption keys on Cloudflare. Never duplicate them in GitHub. If permissions are insufficient or a plan change is necessary, stop without widening the scope.
-
-## Switching to Tweetbox
-
-Updating this repository leaves the running notification service unchanged. Use the existing procedure for initial deployments. Follow these steps only to switch the [App ID and APNs topic](../docs/adr/0016-tweetbox.md) together in an environment running the previous app.
-
-1. Obtain owner approval. Disconnect each device in the previous app and confirm cleanup of the relevant subscriptions and notification registrations while you can still match the old subscription tags. Keep delivery paused on the user's Worker. In production, first use `public_mode=stop` and `confirmation=deploy-stop:<full SHA>` to stop enrollment and delivery with the old IDs and clear the trial. Verify that both relay and user queues are empty.
-2. Match the App ID in Apple Developer and the signed app. Prepare APNs signing settings for the Tweetbox topic in each environment. Update Cloudflare's `APNS_PROVIDER_KEYS` using an approved method. The workflow checks only that the secret exists. Never copy values into logs or GitHub.
-3. Obtain separate approvals for the sandbox and then production. Perform the same maintenance and schema checks as for a regular update. Start a manual run with `operation=deploy` and `confirmation=deploy-tweetbox:<full SHA>`. In production set `public_mode=closed` and leave trial inputs blank. Keep this operation separate from initial deployment, starting enrollment or delivery, emergency shutdown and D1 migration.
-4. Before deployment, verify the old App ID and topic both in Worker settings and in the single active version serving 100% of traffic. After deployment, require the new settings in both. On failure, inspect the active version, settings and queue. Never repeat cutover in an environment that already switched. Regular deployments require the new IDs in both settings and active version. Switching back from the new IDs to the old ones is unsupported.
-5. After sandbox verification, deploy to production with enrollment and delivery closed. Obtain separate approval to start normal operation. Update the user's Worker, re-enroll and reconnect in Tweetbox, and verify that only the new app receives notifications.
 
 ## Regular updates
 
@@ -98,11 +88,11 @@ In a [production restart incident](https://github.com/twitter-studio/notificatio
 2. Launch `Public production deployment` with `operation=deploy`, `public_mode=open` and `confirmation=deploy-open:<full SHA>`. Leave trial inputs blank. The owner personally approves the `production` Environment.
 3. Confirm `public_production_open_deployed`. After deployment, the workflow checks that enrollment and delivery are both true and health returns 200. It sends an invalid challenge to the enrollment endpoint and checks for an application 401. Separately check actual enrollment, verification and delivery on the target device. Restore `PUBLIC_PRODUCTION_DEPLOY_ENABLED=false` afterward.
 
-After removal of the build allowlist, older workflows cannot validate the running configuration before deployment. For rollback, prepare a protected deployment that can verify the current settings.
+For rollback, use a protected deployment that can verify the current configuration.
 
 If a run to start normal operation fails, check the active version and both switches. If normal operation took effect and must stop, use the emergency shutdown below.
 
 ### Emergency shutdown of enrollment and delivery
 
-1. Launch the same workflow with `operation=deploy`, `public_mode=stop` and `confirmation=deploy-stop:<full SHA>`. Leave trial inputs blank. With owner approval of the `production` Environment, the stopped configuration can deploy even with jobs pending. Both the Worker settings and the sole active version must have the same known App ID and topic pair. Preserve the old IDs before cutover or the new IDs afterward.
+1. Launch the same workflow with `operation=deploy`, `public_mode=stop` and `confirmation=deploy-stop:<full SHA>`. Leave trial inputs blank. With owner approval of the `production` Environment, the stopped configuration can deploy even with jobs pending. Both the Worker settings and the sole active version must use the [Tweetbox App ID and APNs topic](../docs/adr/0016-tweetbox.md).
 2. Confirm `public_production_stop_deployed`, enrollment 403, both enrollment and delivery set to false and removal of any trial. The stopped Worker discards retry jobs it receives. Work started before the switch and notifications already accepted by APNs may still reach devices. Check queue counts and the user-side state. Reset the deployment enablement variable to false.

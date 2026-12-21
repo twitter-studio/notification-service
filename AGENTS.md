@@ -80,7 +80,7 @@ When shared rules change, open follow-up PRs in the affected repositories and re
 
 ## Repository guidelines for notification-service
 
-This repository contains the operator's notification relay API. It implements sections 3–5 and 7–9 of the design and tracks API-001, DB-001, AUTH-001, API-002, AUTH-002, API-003, APNS-001, APNS-002, and QA-001.
+This repository contains the operator's notification relay API. It implements sections 3–5 and 7–9 of the design and tracks API-001, DB-001, AUTH-001, API-002, AUTH-002, API-003, APNS-002, and QA-001.
 
 ### Verification
 
@@ -114,4 +114,4 @@ pnpm --filter @notification-service/api openapi   # Regenerate apps/api/openapi.
 - Store database times as integer Unix milliseconds (ADR-0004). Never compare them with text timestamps such as `CURRENT_TIMESTAMP` in raw SQL.
 - Scope database reads and writes to the account and test that other accounts remain untouched. The only exceptions are lookup by credential hash to determine the account (`findActiveRelayCredential`), APNs invalidation that also matches the token fingerprint (`invalidateDevice`), clearing other verifications of the same token when the verifying installation is active on its own account (`markDeviceVerified`), and scheduled cleanup such as `deleteAcceptedEventsBefore`, `deleteStaleDevices`, and `findAbandonedAccounts`.
 - D1 test data persists between tests in the same file. Generate distinct IDs, hashes, and tokens with `unique()` and avoid depending on other tests' rows.
-- Put each app's tests in `apps/api/test/` or `apps/apns-probe/test/`. These package-local directories implement section 7's `tests/{unit,…}` layout in this workspace. Use `node --test` for operational scripts that run on Node.js so verification uses the same runtime.
+- Put API tests in `apps/api/test/`. This package-local directory implements section 7's `tests/{unit,…}` layout in this workspace. Use `node --test` for operational scripts that run on Node.js so verification uses the same runtime.
