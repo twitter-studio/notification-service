@@ -49,8 +49,8 @@ async function enrolledSession() {
   }>();
 }
 
-describe("セッションの確かめ", () => {
-  it("使えるセッションなら、セッションのアカウントとインストールを置いて通す", async () => {
+describe("Session verification", () => {
+  it("passes a valid session's account and installation to the handler", async () => {
     const enrolled = await enrolledSession();
 
     const response = await appWithProtectedRoute().request(
@@ -66,7 +66,7 @@ describe("セッションの確かめ", () => {
     });
   });
 
-  it("トークンがない、形が違う、知らない、期限切れ、止めたアカウントのものは 401 で、WWW-Authenticate を付ける", async () => {
+  it("returns 401 with WWW-Authenticate for missing, malformed, unknown, expired, or disabled-account tokens", async () => {
     const enrolled = await enrolledSession();
     const expired = await enrolledSession();
     await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE account_id = ?")

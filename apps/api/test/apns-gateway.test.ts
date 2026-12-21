@@ -120,8 +120,8 @@ async function consume(gateway: ApnsPushGateway, body: unknown, attempts = 1) {
   return { id, retry, result: await getQueueResult(batch, ctx) };
 }
 
-describe("APNs の遅延再送", () => {
-  it("登録済みで署名鍵が残っていても、許可対象から外れた topic の再送は破棄する", async () => {
+describe("Delayed APNs retries", () => {
+  it("drops retries for a removed topic even if registration and signing keys remain", async () => {
     const topic = "com.twitter-studio.Tweetbot";
     const { target } = await accountWithDevice(topic);
     const { configuration } = await signingConfiguration();
@@ -145,7 +145,7 @@ describe("APNs の遅延再送", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("投稿者と抜粋を含む通知を Queue から再送する", async () => {
+  it("retries a notification with an author and excerpt from the queue", async () => {
     const account = await accountWithDevice();
     const test = await setup(429);
     const outgoing = notification();
@@ -153,7 +153,7 @@ describe("APNs の遅延再送", () => {
       eventId: "preview",
       type: "reply",
       postId: "123",
-      preview: { author: "example", excerpt: "検証用のツイート" },
+      preview: { author: "example", excerpt: "Sample tweet" },
     });
     expect(
       await test.gateway.push(account.target, outgoing, {
@@ -166,7 +166,7 @@ describe("APNs の遅延再送", () => {
       expect(JSON.parse(String(init?.body))).toEqual(outgoing.payload);
     }
   });
-  it("表示名とアイコン付きの送った人を Queue から再送する", async () => {
+  it("retries a sender with a display name and avatar from the queue", async () => {
     const account = await accountWithDevice();
     const test = await setup(429);
     const outgoing = notification();
@@ -176,7 +176,7 @@ describe("APNs の遅延再送", () => {
       postId: "123",
       preview: {
         author: "example",
-        excerpt: "検証用のツイート",
+        excerpt: "Sample tweet",
         author_name: "Example Name",
         author_image: "https://pbs.twimg.com/profile_images/1/example_normal.jpg",
       },
@@ -192,21 +192,21 @@ describe("APNs の遅延再送", () => {
 
   it.each([
     [
-      "actor と DM の暗号文の両方がある",
+      "both an actor and encrypted DM",
       { dm_preview: { event_id: `x2_${"A".repeat(43)}`, sealed: "A".repeat(40) } },
     ],
     [
-      "actor があるのに mutable-content がない",
-      { aps: { alert: { title: "@example", body: "検証" }, sound: "default" } },
+      "an actor without mutable-content",
+      { aps: { alert: { title: "@example", body: "Test" }, sound: "default" } },
     ],
     [
-      "題の @ユーザー名と actor が合わない",
-      { aps: { alert: { title: "@other", body: "検証" }, sound: "default", "mutable-content": 1 } },
+      "a title username that differs from the actor",
+      { aps: { alert: { title: "@other", body: "Test" }, sound: "default", "mutable-content": 1 } },
     ],
-    ["フォローに投稿のプレビューがある", { event_type: "follow", post_id: undefined }],
-    ["テストの通知に actor がある", { event_type: "test", post_id: undefined }],
-    ["actor も暗号文もないのに mutable-content がある", { actor: undefined }],
-  ])("%s 仕事は再送しない", async (_name, change) => {
+    ["a post preview on a follow", { event_type: "follow", post_id: undefined }],
+    ["an actor on a test notification", { event_type: "test", post_id: undefined }],
+    ["mutable-content without an actor or ciphertext", { actor: undefined }],
+  ])("skips retrying jobs with %s", async (_name, change) => {
     const account = await accountWithDevice();
     const test = await setup(429);
     const outgoing = notification();
@@ -214,7 +214,7 @@ describe("APNs の遅延再送", () => {
       eventId: "preview",
       type: "like",
       postId: "123",
-      preview: { author: "example", excerpt: "検証" },
+      preview: { author: "example", excerpt: "Test" },
     });
     await test.gateway.push(account.target, outgoing, { signal: new AbortController().signal });
     const job = JSON.parse(JSON.stringify(test.jobs[0]));
@@ -226,14 +226,14 @@ describe("APNs の遅延再送", () => {
 
   it.each([
     { username: "ExampleUser" },
-    { username: "ExampleUser", name: "表示名" },
+    { username: "ExampleUser", name: "Display name" },
     { username: "ExampleUser", image: "https://pbs.twimg.com/profile_images/1/example.jpg" },
     {
       username: "ExampleUser",
-      name: "表示名",
+      name: "Display name",
       image: "https://pbs.twimg.com/profile_images/1/example.jpg",
     },
-  ])("フォローした人の情報を Queue から再送する (%o)", async (follower) => {
+  ])("retries follower details from the queue (%o)", async (follower) => {
     const account = await accountWithDevice();
     const test = await setup(429);
     const outgoing = notification();
@@ -252,28 +252,34 @@ describe("APNs の遅延再送", () => {
   });
 
   it.each([
-    ["ユーザー名がない", { follower_username: undefined }],
-    ["ユーザー名の大文字と小文字が違う", { follower_username: "exampleuser" }],
-    ["actor がユーザー名だけ", { actor: { username: "ExampleUser" } }],
-    ["表示名に制御文字がある", { actor: { username: "ExampleUser", name: "A\u202eB" } }],
-    ["画像の配信元が違う", { actor: { username: "ExampleUser", image: "https://example.com/a" } }],
-    ["投稿 ID がある", { post_id: "123" }],
+    ["a missing username", { follower_username: undefined }],
+    ["a username case mismatch", { follower_username: "exampleuser" }],
+    ["an actor with only a username", { actor: { username: "ExampleUser" } }],
     [
-      "DM の暗号文がある",
+      "a display name with control characters",
+      { actor: { username: "ExampleUser", name: "A\u202eB" } },
+    ],
+    [
+      "an untrusted image host",
+      { actor: { username: "ExampleUser", image: "https://example.com/a" } },
+    ],
+    ["a post ID", { post_id: "123" }],
+    [
+      "encrypted DM content",
       { dm_preview: { event_id: `x2_${"A".repeat(43)}`, sealed: "A".repeat(40) } },
     ],
     [
-      "通知拡張が動かない",
+      "no extension invocation",
       { aps: { alert: { "loc-key": "You have a new notification." }, sound: "default" } },
     ],
-  ])("%sフォロー通知は Queue から再送しない", async (_name, change) => {
+  ])("skips queued follow notifications with %s", async (_name, change) => {
     const account = await accountWithDevice();
     const test = await setup(429);
     const outgoing = notification();
     outgoing.payload = notificationPayload({
       eventId: "follow",
       type: "follow",
-      follower: { username: "ExampleUser", name: "表示名" },
+      follower: { username: "ExampleUser", name: "Display name" },
     });
     await test.gateway.push(account.target, outgoing, { signal: new AbortController().signal });
     const job = JSON.parse(JSON.stringify(test.jobs[0]));
@@ -283,7 +289,7 @@ describe("APNs の遅延再送", () => {
     expect(test.send).toHaveBeenCalledTimes(1);
   });
 
-  it("DM の暗号文と定型文を Queue から再送する", async () => {
+  it("retries encrypted DM content and fixed text from the queue", async () => {
     const account = await accountWithDevice();
     const test = await setup(429);
     const outgoing = notification();
@@ -306,7 +312,7 @@ describe("APNs の遅延再送", () => {
   });
 
   it.each([429, 503])(
-    "%s の自動 Queue 投入・再送・打ち切りを識別子なしで集計できる",
+    "records automatic enqueue, retry, and exhaustion for %s without identifiers",
     async (status) => {
       const account = await accountWithDevice();
       const test = await setup(status);
@@ -347,7 +353,7 @@ describe("APNs の遅延再送", () => {
       }
     },
   );
-  it("テスト通知の再送は中継資格情報の取り消しに依存せず、インストールの取り消しには従う", async () => {
+  it("honors installation revocation but ignores relay credential revocation for test retries", async () => {
     const account = await accountWithDevice();
     const test = await setup();
     const target: PushTarget = {
@@ -366,7 +372,7 @@ describe("APNs の遅延再送", () => {
     await consume(test.gateway, test.jobs[0]);
     expect(test.send).toHaveBeenCalledTimes(2);
   });
-  it("別のアカウントのインストールを根拠とする再送を拒む", async () => {
+  it("rejects retries based on another account's installation", async () => {
     const account = await accountWithDevice();
     const other = await accountWithDevice();
     const test = await setup();
@@ -382,7 +388,7 @@ describe("APNs の遅延再送", () => {
   });
 
   it.each(["relay", "installation"] as const)(
-    "削除前に受け付けた %s の再送は、削除後に配送せず確認応答する",
+    "acknowledges %s retries accepted before deletion without delivering after deletion",
     async (kind) => {
       const account = await accountWithDevice();
       const test = await setup();
@@ -425,7 +431,7 @@ describe("APNs の遅延再送", () => {
     },
   );
 
-  it("一時障害だけ Queue に渡し、平文トークンや署名鍵を残さず、同じ ID とアプリ内の経路で再送する", async () => {
+  it("queues only transient failures, omits plaintext tokens and signing keys, and preserves IDs and in-app routes on retry", async () => {
     const account = await accountWithDevice();
     const test = await setup();
     const routeId = NotificationRouteID.parse(crypto.randomUUID());
@@ -454,7 +460,7 @@ describe("APNs の遅延再送", () => {
     }
   });
 
-  it("5xx の2回目も15分以上待ち、初回を含む3回の送信で打ち切る", async () => {
+  it("waits at least 15 minutes after a second 5xx and caps attempts at three including the first", async () => {
     const account = await accountWithDevice();
     const test = await setup();
     await test.gateway.push(account.target, notification(), {
@@ -477,7 +483,7 @@ describe("APNs の遅延再送", () => {
     "wrong_account",
     "expired",
     "invalid_job",
-  ] as const)("%s の仕事は再送しない", async (change) => {
+  ] as const)("skips retries for %s jobs", async (change) => {
     const account = await accountWithDevice();
     const test = await setup();
     await test.gateway.push(account.target, notification(), {
@@ -521,7 +527,7 @@ describe("APNs の遅延再送", () => {
     expect(test.send).toHaveBeenCalledTimes(1);
   });
 
-  it("再送で410になった端末を指紋と照合して止める", async () => {
+  it("checks the fingerprint before disabling a device after a 410 on retry", async () => {
     const account = await accountWithDevice();
     const test = await setup();
     await test.gateway.push(account.target, notification(), {
@@ -532,7 +538,7 @@ describe("APNs の遅延再送", () => {
     expect(await listActiveDevices(createDb(env.DB), account.owner.accountId)).toEqual([]);
   });
 
-  it.each([200, 403, 410])("%i は Queue に置かない", async (status) => {
+  it.each([200, 403, 410])("keeps %i out of the queue", async (status) => {
     const account = await accountWithDevice();
     const test = await setup(status);
     await test.gateway.push(account.target, notification(), {
@@ -541,7 +547,7 @@ describe("APNs の遅延再送", () => {
     expect(test.jobs).toEqual([]);
   });
 
-  it("所有確認 code は background push だけに入れ、Queue に残さない", async () => {
+  it("includes the ownership code only in a background push and keeps it out of the queue", async () => {
     const account = await accountWithDevice();
     const test = await setup(200);
     expect(
@@ -564,13 +570,13 @@ describe("APNs の遅延再送", () => {
     expect(test.jobs).toEqual([]);
   });
 
-  it("指数バックオフの jitter は0〜10%で、基準を30分に制限する", () => {
+  it("adds 0–10% jitter to exponential backoff and caps the base delay at 30 minutes", () => {
     expect(retryDelay(900, 1, () => 0)).toBe(900);
     expect(retryDelay(900, 2, () => 0.5)).toBe(1890);
     expect(retryDelay(900, 10, () => 0.5)).toBe(1890);
   });
   it.each(["old_timestamp", "new_registration"] as const)(
-    "410 の %s で新しい登録を止めない",
+    "keeps a newer registration active on a 410 with %s",
     async (scenario) => {
       const account = await accountWithDevice();
       const test = await setup();

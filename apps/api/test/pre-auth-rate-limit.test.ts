@@ -14,30 +14,33 @@ function app() {
   return app;
 }
 
-describe("認証前の回数制限", () => {
-  it.each(["relay", "session"])("%s: 上限ではD1へ到達せず429で待機を求める", async (kind) => {
-    const prepare = vi.fn(() => {
-      throw new Error("D1 must not be accessed");
-    });
-    const limit = vi.fn(async () => ({ success: false }));
-    const response = await app().request(
-      `https://notification.test/test/${kind}`,
-      {
-        headers: {
-          Authorization: `Bearer ${kind === "relay" ? "tsr" : "tss"}_${"A".repeat(43)}`,
-          "CF-Connecting-IP": "2001:db8:1:2::123",
+describe("Pre-authentication rate limiting", () => {
+  it.each(["relay", "session"])(
+    "%s requests at the limit receive 429 and a retry delay before reaching D1",
+    async (kind) => {
+      const prepare = vi.fn(() => {
+        throw new Error("D1 must not be accessed");
+      });
+      const limit = vi.fn(async () => ({ success: false }));
+      const response = await app().request(
+        `https://notification.test/test/${kind}`,
+        {
+          headers: {
+            Authorization: `Bearer ${kind === "relay" ? "tsr" : "tss"}_${"A".repeat(43)}`,
+            "CF-Connecting-IP": "2001:db8:1:2::123",
+          },
         },
-      },
-      { ...env, AUTH_RATE_LIMITER: { limit }, DB: { ...env.DB, prepare } },
-    );
-    expect(response.status).toBe(429);
-    expect(response.headers.get("Retry-After")).toBe("60");
-    expect(prepare).not.toHaveBeenCalled();
-    expect(limit).toHaveBeenCalledWith({ key: "ip6:2001:db8:1:2::/64" });
-  });
+        { ...env, AUTH_RATE_LIMITER: { limit }, DB: { ...env.DB, prepare } },
+      );
+      expect(response.status).toBe(429);
+      expect(response.headers.get("Retry-After")).toBe("60");
+      expect(prepare).not.toHaveBeenCalled();
+      expect(limit).toHaveBeenCalledWith({ key: "ip6:2001:db8:1:2::/64" });
+    },
+  );
 
   it.each(["relay", "session"])(
-    "%s: ランダムな資格情報の繰り返しを実際のbindingで止める",
+    "%s requests with repeated random credentials are blocked by the real binding",
     async (kind) => {
       const ip = kind === "relay" ? "192.0.2.185" : "192.0.2.186";
       const headers = {
@@ -63,7 +66,7 @@ describe("認証前の回数制限", () => {
     },
   );
 
-  it("cross-zone Worker の枠を所有 zone ごとに分け、通常の接続元はヘッダーで変えない", async () => {
+  it("separates cross-zone Workers by owning zone without letting headers change ordinary client buckets", async () => {
     const first = "first.workers.dev";
     const second = "second.workers.dev";
     const headers = (zone: string, ip = "2a06:98c0:3600::103") => ({
@@ -103,7 +106,7 @@ describe("認証前の回数制限", () => {
     ).toBe(401);
   });
 
-  it("正常なセッションと中継資格情報は、それぞれのアカウントで通る", async () => {
+  it("accepts valid sessions and relay credentials for their respective accounts", async () => {
     const first = await enrollNewDevice();
     const second = await enrollNewDevice();
     const limit = vi.fn(async () => ({ success: true }));

@@ -5,7 +5,7 @@ import { enrollmentMessage } from "../../src/security/installation-key";
 import { newDeviceKey } from "./device-key";
 import { jsonHeaders } from "./http";
 
-/** テストだけの招待のコード (vitest.config.ts と同じ)。 */
+/** Test invite code matching vitest.config.ts. */
 export const INVITE = "test-invite-code-0123456789";
 
 export type DeviceKey = Awaited<ReturnType<typeof newDeviceKey>>;
@@ -18,7 +18,7 @@ export type Enrolled = {
   relay_credential_id?: string;
 };
 
-/** API を呼ぶ。`token` を渡すと、`Authorization: Bearer` に付ける。 */
+/** Call the API with an optional `token` in the `Authorization: Bearer` header. */
 export async function call(
   method: string,
   path: string,
@@ -39,7 +39,7 @@ export async function issueTestChallenge(purpose: ChallengePurpose) {
   return (await response.json<{ challenge: string }>()).challenge;
 }
 
-/** 新しい端末の鍵で登録する。 */
+/** Enroll with a fresh device key. */
 export async function enrollNewDevice(): Promise<{ device: DeviceKey; enrolled: Enrolled }> {
   const device = await newDeviceKey();
   const challenge = await issueTestChallenge("enroll");

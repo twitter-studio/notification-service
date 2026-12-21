@@ -293,7 +293,7 @@ function fixture({
     },
   };
 }
-test("停止中sandboxを更新し、稼働版・設定・Queue・Cron・公開入口を確認する", async () => {
+test("updates the paused sandbox and verifies the live version, settings, queue, cron, and public endpoints", async () => {
   const f = fixture();
   const result = await executeDeployment(env, f);
   assert.equal(f.count(), 1);
@@ -303,7 +303,7 @@ test("停止中sandboxを更新し、稼働版・設定・Queue・Cron・公開�
 });
 for (const [name, options] of [
   [
-    "Queue滞留",
+    "a queue backlog",
     {
       mutate: (url, data) => {
         if (url.pathname.endsWith("/metrics")) data.backlog_count = 1;
@@ -311,7 +311,7 @@ for (const [name, options] of [
     },
   ],
   [
-    "別Queue",
+    "the wrong queue",
     {
       mutate: (_url, data) => {
         if ("queue_name" in data) data.queue_name = "other";
@@ -319,7 +319,7 @@ for (const [name, options] of [
     },
   ],
   [
-    "secret欠落",
+    "a missing secret",
     {
       mutate: (_url, data) => {
         if (data.bindings)
@@ -328,7 +328,7 @@ for (const [name, options] of [
     },
   ],
   [
-    "設定違い",
+    "mismatched settings",
     {
       mutate: (_url, data) => {
         if (data.bindings)
@@ -336,14 +336,14 @@ for (const [name, options] of [
       },
     },
   ],
-  ["未コミット変更", { dirty: true }],
+  ["uncommitted changes", { dirty: true }],
 ])
-  test(`${name}では配置しない`, async () => {
+  test(`blocks deployment with ${name}`, async () => {
     const f = fixture(options);
     await assert.rejects(executeDeployment(env, f));
     assert.equal(f.count(), 0);
   });
-test("配置成功後も稼働版が一致しなければ成功としない", async () => {
+test("fails if the live version differs even after deployment succeeds", async () => {
   const f = fixture({ versionID: "33333333-3333-4333-8333-333333333333" });
   await assert.rejects(executeDeployment(env, f));
   assert.equal(f.count(), 1);
@@ -354,11 +354,11 @@ for (const [key, value] of Object.entries({
   CF_QUEUE_ID: "bad",
   WORKER_NAME: "bad/name",
 }))
-  test(`${key}の不正値を設定へ入れない`, () => {
+  test(`keeps invalid ${key} values out of the configuration`, () => {
     assert.throws(() => deploymentConfig({ ...env, [key]: value }));
   });
 
-test("migrationは別Environmentで確認し、D1操作だけを実行する", async () => {
+test("checks a separate environment for migrations and runs only D1 operations", async () => {
   const f = fixture({ migrate: true });
   const result = await executeDeployment(f.env, f);
   assert.equal(result.status, "migration_applied");
@@ -369,7 +369,7 @@ test("migrationは別Environmentで確認し、D1操作だけを実行する", a
   );
 });
 
-test("KCVの安全な追加は配置前に許可し、配置後は完全一致を求める", () => {
+test("allows safe KCV additions before deployment and requires an exact match afterward", () => {
   const f = fixture();
   const { config } = deploymentConfig(env);
   const next = structuredClone(config);
@@ -381,25 +381,25 @@ test("KCVの安全な追加は配置前に許可し、配置後は完全一致�
 });
 for (const [name, change] of [
   [
-    "指紋鍵KCV変更",
+    "a fingerprint key KCV change",
     (checks) => {
       checks.fingerprint = "ffffffffffffffff";
     },
   ],
   [
-    "旧暗号鍵のKCV変更",
+    "a previous encryption key KCV change",
     (checks) => {
       checks.keys[Object.keys(checks.keys)[0]] = "ffffffffffffffff";
     },
   ],
   [
-    "旧暗号鍵の削除",
+    "removal of a previous encryption key",
     (checks) => {
       delete checks.keys[Object.keys(checks.keys)[0]];
     },
   ],
 ])
-  test(`${name}は通常配置で許可しない`, () => {
+  test(`blocks ${name} during routine deployment`, () => {
     const f = fixture();
     const { config } = deploymentConfig(env);
     const checks = JSON.parse(config.vars.DEVICE_TOKEN_KEY_CHECKS);
@@ -409,25 +409,25 @@ for (const [name, change] of [
   });
 for (const [name, change] of [
   [
-    "App ID変更",
+    "an App ID change",
     (policy) => {
       policy.appId = "other.example";
     },
   ],
   [
-    "productionへ変更",
+    "a switch to production",
     (policy) => {
       policy.environment = "production";
     },
   ],
   [
-    "requiredへ変更",
+    "a switch to required",
     (policy) => {
       policy.mode = "required";
     },
   ],
 ])
-  test(`${name}は通常配置で許可しない`, () => {
+  test(`blocks ${name} during routine deployment`, () => {
     const f = fixture();
     const { config } = deploymentConfig(env);
     const policy = JSON.parse(config.vars.APP_ATTEST_POLICY);
@@ -437,7 +437,7 @@ for (const [name, change] of [
   });
 
 for (const id of ["bad key", "k".repeat(33)])
-  test(`不正な暗号鍵IDの追加を拒否する ${id}`, () => {
+  test(`rejects invalid encryption key ID ${id}`, () => {
     const f = fixture();
     const { config } = deploymentConfig(env);
     const checks = JSON.parse(config.vars.DEVICE_TOKEN_KEY_CHECKS);
@@ -445,7 +445,7 @@ for (const id of ["bad key", "k".repeat(33)])
     config.vars.DEVICE_TOKEN_KEY_CHECKS = JSON.stringify(checks);
     assert.throws(() => checkSnapshot(f.snapshot, config, { before: true }));
   });
-test("公開productionの初期配置は専用資源を使い、登録と配送を閉じる", async () => {
+test("uses dedicated resources and closes enrollment and delivery on the first public production deployment", async () => {
   const f = fixture({ publicProduction: true, bootstrap: true });
   const { config } = deploymentConfig(
     {
@@ -473,7 +473,7 @@ test("公開productionの初期配置は専用資源を使い、登録と配送�
   assert.ok(f.calls.every((url) => !url.includes("prod-verification")));
 });
 
-test("公開productionはsandboxのWorker・D1・鍵の確認値・承認を使わない", async () => {
+test("rejects sandbox Workers, D1 databases, key check values, and approvals for public production", async () => {
   const f = fixture({ publicProduction: true, bootstrap: true });
   const sandboxChecks = JSON.parse(deploymentConfig(env).config.vars.DEVICE_TOKEN_KEY_CHECKS);
   const sandboxDatabase = /"database_id":\s*"([a-f0-9-]{36})"/.exec(
@@ -501,7 +501,7 @@ test("公開productionはsandboxのWorker・D1・鍵の確認値・承認を使�
   assert.ok(f.calls.every((url) => !url.includes("/environments/sandbox")));
 });
 
-test("公開productionでは専用Environmentが無効、または検証Workerなら変更しない", async () => {
+test("makes no production changes with an invalid environment or a verification Worker", async () => {
   const f = fixture({ publicProduction: true });
   await assert.rejects(
     executeDeployment(
@@ -532,7 +532,7 @@ test("公開productionでは専用Environmentが無効、または検証Worker�
   assert.equal(f.count(), 0);
 });
 
-test("公開productionは廃止した検証用の鍵の確認値がないか、公開用の鍵と重なれば配置しない", async () => {
+test("blocks production deployment if the retired verification KCV is missing or matches a production key", async () => {
   const f = fixture({ publicProduction: true });
   const retired = JSON.parse(publicEnv.VERIFICATION_DEVICE_TOKEN_KEY_CHECKS);
   const retiredKey = retired.keys["prod-verification"];
@@ -602,7 +602,7 @@ function cutoverFixture(publicProduction, change = () => {}) {
 
 for (const publicProduction of [false, true]) {
   const target = publicProduction ? "production" : "sandbox";
-  test(`${target}の旧App IDとtopicは切替を明示した配置だけで更新できる`, async () => {
+  test(`updates the legacy App ID and topic in ${target} only during an explicit cutover`, async () => {
     const f = cutoverFixture(publicProduction);
     await assert.rejects(executeDeployment(f.env, f));
     assert.equal(f.count(), 0);
@@ -616,7 +616,7 @@ for (const publicProduction of [false, true]) {
     assert.equal(f.count(), 1);
   });
 
-  test(`${target}の切替前に別ID、片側だけ更新済み、異なる環境、稼働版の不一致を拒否する`, async () => {
+  test(`rejects unknown IDs, partial updates, environment mismatches, and live version mismatches before the ${target} cutover`, async () => {
     for (const change of [
       ({ topic }) => {
         topic.text = "com.twitter-studio.Tweetbox";
@@ -646,7 +646,7 @@ for (const publicProduction of [false, true]) {
     }
   });
 
-  test(`${target}の切替後に設定または稼働版に旧IDが残れば成功にしない`, async () => {
+  test(`fails if settings or the live version retain a legacy ID after the ${target} cutover`, async () => {
     for (const version of [false, true]) {
       for (const oldTopic of [false, true]) {
         const f = cutoverFixture(publicProduction, (state) => {
@@ -661,7 +661,7 @@ for (const publicProduction of [false, true]) {
   });
 }
 
-test("本番の切替は設定と稼働版の両方で登録・配送が停止済みで試験枠がないことを求める", async () => {
+test("requires closed enrollment and delivery with no active trial in both settings and the live version before production cutover", async () => {
   for (const version of [false, true]) {
     for (const key of ["PUBLIC_ENROLLMENT_ENABLED", "PUBLIC_DELIVERY_ENABLED", "PUBLIC_TRIAL"]) {
       const f = cutoverFixture(true, (state) => {
@@ -676,7 +676,7 @@ test("本番の切替は設定と稼働版の両方で登録・配送が停止�
   }
 });
 
-test("通常配置で設定または稼働版だけ旧IDなら上書きしない", async () => {
+test("refuses to overwrite a legacy ID present only in settings or only in the live version during routine deployment", async () => {
   for (const mode of ["sandbox", "closed", "open", "stop"]) {
     for (const version of [false, true]) {
       const f = fixture({
@@ -698,7 +698,7 @@ test("通常配置で設定または稼働版だけ旧IDなら上書きしない
   }
 });
 
-test("切替を初期配置、試験、開放、緊急停止、migrationと同時に実行できない", async () => {
+test("rejects cutover combined with initial deployment, trials, opening, emergency shutdown, or migration", async () => {
   for (const options of [
     { bootstrap: true },
     { mode: "open" },
@@ -720,7 +720,7 @@ test("切替を初期配置、試験、開放、緊急停止、migrationと同�
   }
 });
 
-test("sandboxの通常更新は廃止済み許可版を外し現行設定で配置と照合を行う", async () => {
+test("drops the retired sandbox build allowlist and deploys and verifies current settings during routine updates", async () => {
   const versions = ["7", "4"];
   const f = fixture({
     mutate(url, settings) {
@@ -736,7 +736,7 @@ test("sandboxの通常更新は廃止済み許可版を外し現行設定で配�
   assert.equal(f.count(), 1);
 });
 
-test("sandboxの異なるApp IDや不正な許可版は配置前に拒否する", async () => {
+test("rejects a mismatched sandbox App ID or invalid build allowlist before deployment", async () => {
   for (const changes of [
     { appId: "PU5HXZ4FZ2.com.example.other" },
     { bundleVersions: [] },
@@ -759,7 +759,7 @@ for (const [mode, status] of [
   ["open", "public_production_open_deployed"],
   ["stop", "public_production_stop_deployed"],
 ])
-  test(`公開productionの${mode}配置で旧設定からビルド許可リストを外せる`, async () => {
+  test(`allows a ${mode} deployment to remove the build allowlist from legacy production settings`, async () => {
     const f = fixture({
       publicProduction: true,
       mode,
@@ -773,7 +773,7 @@ for (const [mode, status] of [
     assert.equal(f.count(), 1);
   });
 
-test("公開productionはApp IDの相違や配置後の旧設定を拒否する", async () => {
+test("rejects mismatched App IDs and stale settings after public production deployment", async () => {
   for (const after of [false, true]) {
     const f = fixture({
       publicProduction: true,
@@ -791,7 +791,7 @@ test("公開productionはApp IDの相違や配置後の旧設定を拒否する"
   }
 });
 
-test("公開productionの試験は保護Environmentで期限と招待ハッシュを指定する", async () => {
+test("requires a protected environment, deadline, and invite hash for a production trial", async () => {
   const trial = {
     PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
     PUBLIC_TRIAL_INVITE_HASH: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaA",
@@ -814,7 +814,7 @@ test("公開productionの試験は保護Environmentで期限と招待ハッシ�
   }
 });
 
-test("公開productionの試験は既存登録があれば拒否し、閉鎖配置で試験設定を取り除ける", async () => {
+test("blocks a trial with existing registrations and permits a closed deployment to clear trial settings", async () => {
   const trial = {
     PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
     PUBLIC_TRIAL_INVITE_HASH: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaA",
@@ -846,7 +846,7 @@ test("公開productionの試験は既存登録があれば拒否し、閉鎖配�
   );
 });
 
-test("公開productionの再試験は既存の対象端末1台があるときに限る", async () => {
+test("limits production retests to one existing eligible device", async () => {
   const trial = {
     PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
     PUBLIC_TRIAL_RESUME: "true",
@@ -878,7 +878,7 @@ test("公開productionの再試験は既存の対象端末1台があるときに
   );
 });
 
-test("再試験では旧 App ID または旧 topic の端末を対象にしない", async () => {
+test("excludes devices with a legacy App ID or topic from retests", async () => {
   for (const relay of [false, true]) {
     const trial = {
       PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000)
@@ -902,7 +902,7 @@ test("再試験では旧 App ID または旧 topic の端末を対象にしな�
   }
 });
 
-test("公開productionの実X再試験は有効な資格情報と所有確認済みの端末を照合する", async () => {
+test("verifies active credentials and a verified device for live X retests in production", async () => {
   const trial = {
     PUBLIC_TRIAL_UNTIL: new Date(Date.now() + 30 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
     PUBLIC_TRIAL_RESUME: "true",
@@ -919,7 +919,7 @@ test("公開productionの実X再試験は有効な資格情報と所有確認済
   );
 });
 
-test("公開productionの招待secret、異なるDB・Queue、滞留を配置前に拒否する", async () => {
+test("rejects an invite secret, wrong database or queue, or backlog before production deployment", async () => {
   for (const change of [
     (url, result) => {
       if (url.pathname.endsWith("/settings"))
@@ -947,7 +947,7 @@ test("公開productionの招待secret、異なるDB・Queue、滞留を配置前
   }
 });
 
-test("公開productionのQueueに別consumerがあれば初期配置しない", async () => {
+test("blocks initial production deployment if the queue has another consumer", async () => {
   const f = fixture({
     publicProduction: true,
     bootstrap: true,
@@ -961,7 +961,7 @@ test("公開productionのQueueに別consumerがあれば初期配置しない", 
   await assert.rejects(executeDeployment(f.env, f));
   assert.equal(f.count(), 0);
 });
-test("公開productionのmigrationには別Environmentを使い、公開Workerを更新しない", async () => {
+test("uses a separate environment for production migrations and leaves the public Worker unchanged", async () => {
   const f = fixture({ publicProduction: true, migrate: true });
   assert.equal((await executeDeployment(f.env, f)).status, "migration_applied");
   assert.ok(f.calls.some((url) => url.endsWith("/environments/production-migrations")));
@@ -973,7 +973,7 @@ test("公開productionのmigrationには別Environmentを使い、公開Worker�
   assert.equal(f.count(), 1);
 });
 
-test("公開productionのmigrationは現行Workerの停止と空のQueueを要求する", async () => {
+test("requires a paused Worker and an empty queue for production migrations", async () => {
   for (const condition of ["open", "trial", "backlog", "split", "missing-token"]) {
     const f = fixture({
       publicProduction: true,
@@ -1030,14 +1030,14 @@ function switchingFixture(mode, enrollmentResponse, previous = "both") {
   return { ...f, waits, wait: async (ms) => waits.push(ms) };
 }
 
-// #123 で再開直後の登録確認に応答したのは閉鎖版だった。
+// In #123, the closed version answered the enrollment check immediately after reopening.
 for (const [mode, delays, expected] of [
   ["open", [5000, 30000], 401],
   ["stop", [5000, 30000], 403],
   ["closed", [35000], 403],
 ]) {
   const old = expected === 401 ? 403 : 401;
-  test(`本番の${mode}で旧版の応答が残る間は登録の確認だけをやり直す`, async () => {
+  test(`retries only the enrollment check while the old production version still responds in ${mode} mode`, async () => {
     for (let stale = 0; stale <= delays.length; stale++) {
       let attempts = 0;
       const f = switchingFixture(mode, () =>
@@ -1055,7 +1055,7 @@ for (const [mode, delays, expected] of [
     }
   });
 
-  test(`本番の${mode}で旧版の応答が続いたら配置を繰り返さず失敗する`, async () => {
+  test(`fails without redeploying if the old production version keeps responding in ${mode} mode`, async () => {
     const f = switchingFixture(mode, () => enrollmentProblem(old));
     await assert.rejects(executeDeployment(f.env, f), DeploymentFailure);
     assert.deepEqual(f.waits, delays);
@@ -1067,7 +1067,7 @@ for (const [mode, delays, expected] of [
   });
 }
 
-test("登録の設定が変わらない場合と配置前の設定と稼働版が異なる場合は旧応答を待たない", async () => {
+test("skips waiting for stale responses if enrollment is unchanged or settings and the live version already disagree", async () => {
   for (const previous of ["unchanged", "live"]) {
     const f = switchingFixture("open", () => enrollmentProblem(403), previous);
     await assert.rejects(executeDeployment(f.env, f), DeploymentFailure);
@@ -1075,7 +1075,7 @@ test("登録の設定が変わらない場合と配置前の設定と稼働版�
   }
 });
 
-test("アプリの登録状態を判定できない応答は再確認しない", async () => {
+test("skips retries when the response cannot establish app enrollment status", async () => {
   for (const response of [
     new Response("Forbidden", { status: 403 }),
     new Response("{", { status: 403, headers: { "Content-Type": "application/problem+json" } }),
@@ -1095,7 +1095,7 @@ test("アプリの登録状態を判定できない応答は再確認しない",
   }
 });
 
-test("Cloudflare側の403をアプリの登録停止の確認に使わない", async () => {
+test("rejects a Cloudflare 403 as evidence that app enrollment is closed", async () => {
   const f = fixture({
     publicProduction: true,
     bootstrap: true,
@@ -1105,7 +1105,7 @@ test("Cloudflare側の403をアプリの登録停止の確認に使わない", a
   assert.equal(f.count(), 1);
 });
 
-test("公開productionの配置後は専用Worker以外のconsumerを成功扱いしない", async () => {
+test("rejects any consumer other than the dedicated Worker after production deployment", async () => {
   const f = fixture({
     publicProduction: true,
     bootstrap: true,
@@ -1119,7 +1119,7 @@ test("公開productionの配置後は専用Worker以外のconsumerを成功扱�
   assert.equal(f.count(), 1);
 });
 
-test("本番の有効化は閉鎖済みのWorkerで両方のスイッチを開き、登録の認証を確認する", async () => {
+test("turns on both switches on the closed production Worker and verifies enrollment authentication", async () => {
   const f = fixture({
     publicProduction: true,
     mode: "open",
@@ -1138,7 +1138,7 @@ test("本番の有効化は閉鎖済みのWorkerで両方のスイッチを開�
   assert.equal(f.calls.filter((url) => url.endsWith("/metrics")).length, 1);
 });
 
-test("本番を開く操作は初期Worker、稼働中の試験枠、待機中のQueueを拒否する", async () => {
+test("rejects opening production on initial deployment, during an active trial, or with queued messages", async () => {
   for (const condition of ["bootstrap", "trial", "backlog"]) {
     const f = fixture({
       publicProduction: true,
@@ -1156,7 +1156,7 @@ test("本番を開く操作は初期Worker、稼働中の試験枠、待機中�
 });
 
 for (const topic of [oldTopic, newTopic]) {
-  test(`本番の緊急停止はQueue滞留にかかわらず${topic}のまま登録と配送を閉じる`, async () => {
+  test(`stops enrollment and delivery in an emergency while preserving ${topic} regardless of queue backlog`, async () => {
     const f = fixture({
       publicProduction: true,
       mode: "stop",
@@ -1187,7 +1187,7 @@ for (const topic of [oldTopic, newTopic]) {
   });
 }
 
-test("緊急停止でも未知のID、App IDとtopicの不一致、二重指定を拒否する", async () => {
+test("rejects unknown IDs, App ID and topic mismatches, and duplicate settings even in an emergency", async () => {
   for (const invalid of ["unknown", "mixed", "duplicate"]) {
     const f = fixture({
       publicProduction: true,
@@ -1213,7 +1213,7 @@ test("緊急停止でも未知のID、App IDとtopicの不一致、二重指定�
   }
 });
 
-test("公開の配置後にsettingsが一致しても、稼働版の配送設定が違えば成功としない", async () => {
+test("fails when live delivery settings differ even if the production settings match after deployment", async () => {
   const f = fixture({
     publicProduction: true,
     mode: "open",

@@ -50,12 +50,15 @@ function application(env: RuntimeEnv) {
   return value;
 }
 
-/** 定期の掃除の Cron の式 (wrangler.jsonc の triggers.crons と同じ)。1 つの式で、4 つの分に発火させる。 */
+/**
+ * Maintenance cron expression matching triggers.crons in wrangler.jsonc. One expression fires at
+ * four distinct minutes.
+ */
 const CLEANUP_CRON = "17,27,37,47 18 * * *";
 
 /**
- * 発火した分ごとの掃除。1 回の呼び出しで D1 に投げる問い合わせの数に上限があるので (無料のプランで 50)、掃除ごとに呼び出しを分ける。
- * 式を 1 つにまとめ、無料のプランの Cron の枠 (アカウントに 5 つ) を 1 つしか使わない。
+ * Run each cleanup at a different minute to stay within the per-invocation D1 query limit (50 on
+ * the Free plan). A single expression uses only one of the account's five Free plan cron slots.
  */
 const CLEANUPS: Record<
   number,
@@ -67,7 +70,7 @@ const CLEANUPS: Record<
   47: { name: "abandoned_accounts", run: cleanupAbandonedAccounts },
 };
 
-// 名前付きの export は置かない。Workers では、名前付きの export が別の入口 (entrypoint) として呼べてしまうため。
+// Avoid named exports because Workers can expose them as additional entry points.
 export default {
   fetch(request, env, ctx) {
     try {
@@ -107,7 +110,7 @@ export default {
         ? CLEANUPS[new Date(controller.scheduledTime).getUTCMinutes()]
         : undefined;
     if (cleanup === undefined) {
-      // 構成の不一致だけを記録し、渡された式の値は残さない。
+      // Record only the configuration mismatch. Omit the supplied expression.
       console.error(JSON.stringify({ event: "unknown_cron" }));
       throw new Error("unknown_cron");
     }
@@ -116,8 +119,8 @@ export default {
         (result) =>
           console.log(JSON.stringify({ event: "cleanup", cleanup: cleanup.name, result })),
         () => {
-          // エラーの文はログに出さない (app.ts の onError と同じ)。元のエラーを投げ直すと、ランタイムが文ごと記録するので、
-          // 決まった文のエラーを投げて、Cron の実行を失敗として残す。
+          // As in app.ts onError, keep error messages out of logs. Throw a fixed error so the cron
+          // run fails without the runtime recording the original exception message.
           console.error(
             JSON.stringify({
               event: "cleanup_failed",

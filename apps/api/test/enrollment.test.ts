@@ -60,8 +60,8 @@ async function expectProblem(response: Response, status: number) {
   return response.json<{ title: string; detail?: string }>();
 }
 
-describe("端末の登録", () => {
-  it("署名したチャレンジで登録すると、アカウント、セッション、1 回だけ見せる中継の資格情報を返す", async () => {
+describe("Device registration", () => {
+  it("returns an account, a session, and a relay credential shown once on enrollment with a signed challenge", async () => {
     const device = await newDeviceKey();
 
     const response = await enroll(device);
@@ -80,7 +80,7 @@ describe("端末の登録", () => {
     ).toBe(body.installation_id);
   });
 
-  it("DB には、セッションと中継の資格情報の平文を置かない", async () => {
+  it("keeps plaintext session and relay credentials out of the database", async () => {
     const body = await (await enroll(await newDeviceKey())).json<Enrolled>();
 
     for (const [table, column] of [
@@ -97,14 +97,14 @@ describe("端末の登録", () => {
     }
   });
 
-  it("使ったチャレンジは、ほかの鍵の登録に使い回せない", async () => {
+  it("prevents reusing a challenge to enroll a different key", async () => {
     const issued = await challenge("enroll");
     expect((await enroll(await newDeviceKey(), { challenge: issued })).status).toBe(201);
 
     await expectProblem(await enroll(await newDeviceKey(), { challenge: issued }), 409);
   });
 
-  it("同じ鍵と同じチャレンジの 2 回目は、409 で拒む", async () => {
+  it("rejects a repeated key and challenge with 409", async () => {
     const device = await newDeviceKey();
     const issued = await challenge("enroll");
     const signature = await device.sign(enrollmentMessage(issued, device.publicKey));
@@ -113,7 +113,7 @@ describe("端末の登録", () => {
     await expectProblem(await enroll(device, { challenge: issued, signature }), 409);
   });
 
-  it("同じ鍵で新しいチャレンジから登録し直すと、前のアカウントのセッションだけを返し、資格情報は返さない", async () => {
+  it("returns only a session for the existing account on re-enrollment with the same key and a fresh challenge", async () => {
     const device = await newDeviceKey();
     const first = await (await enroll(device)).json<Enrolled>();
 
@@ -126,7 +126,7 @@ describe("端末の登録", () => {
     expect(body.session.token).not.toBe(first.session.token);
   });
 
-  it("招待のコードが違う、登録を受け付けていない、招待の秘密が短いときは、同じ 403 にする", async () => {
+  it("returns the same 403 for a wrong invite code, closed enrollment, or short invite secret", async () => {
     const wrong = await expectProblem(
       await enroll(await newDeviceKey(), { invite_code: "wrong" }),
       403,
@@ -152,16 +152,17 @@ describe("端末の登録", () => {
       );
       expect((await expectProblem(closed, 403)).detail, secret).toBe(wrong.detail);
     }
-    // 短い秘密は、オーナーが気づけるようにログに出す (値は出さない)。
+    // Log short secret configuration for the operator without including its value.
     expect(JSON.stringify(log.mock.calls)).toContain("enrollment_invite_code_too_short");
     expect(JSON.stringify(log.mock.calls)).not.toContain("short-invite-code");
     log.mockRestore();
   });
 
-  it("書き方だけが違う同じ公開鍵 (使わないビット) は受け付けず、別のアカウントを作らせない", async () => {
+  it("rejects alternate encodings of a public key via unused bits to prevent a duplicate account", async () => {
     const device = await newDeviceKey();
     await enroll(device);
-    // 65 バイトの Base64URL は 87 文字で、最後の文字の下の 2 ビットは使わない。
+    // A 65-byte value encodes to 87 Base64URL characters. The last character has two unused low
+    // bits.
     const last = device.publicKey.at(-1) ?? "A";
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     const variant = `${device.publicKey.slice(0, -1)}${alphabet[alphabet.indexOf(last) ^ 1]}`;
@@ -177,20 +178,20 @@ describe("端末の登録", () => {
     expect((await expectProblem(response, 422)).detail).toBe("The public key is invalid.");
   });
 
-  it("期限を過ぎたチャレンジでは登録できない", async () => {
+  it("rejects enrollment with an expired challenge", async () => {
     const key = await loadChallengeKey(env.CHALLENGE_SIGNING_KEY, env.DEVICE_TOKEN_KEY_CHECKS);
     const expired = await issueChallenge(key, "enroll", new Date(Date.now() - 10 * 60 * 1000));
 
     await expectProblem(await enroll(await newDeviceKey(), { challenge: expired.challenge }), 401);
   });
 
-  it("同じ鍵での登録し直しも、インストールごとのセッションの作り直しとして数える", async () => {
+  it("counts same-key re-enrollment toward the installation's session renewal limit", async () => {
     const device = await newDeviceKey();
     expect((await enroll(device)).status).toBe(201);
     await expectLimitReached(5, async () => outcomeOf((await enroll(device)).status, 200));
   });
 
-  it("署名が違うときはチャレンジを使ったことにせず、正しい署名なら同じチャレンジで登録できる", async () => {
+  it("preserves the challenge after an invalid signature so a valid signature can authorize enrollment", async () => {
     const device = await newDeviceKey();
     const issued = await challenge("enroll");
     await expectProblem(
@@ -201,7 +202,7 @@ describe("端末の登録", () => {
     expect((await enroll(device, { challenge: issued })).status).toBe(201);
   });
 
-  it("曲線の上にない点の公開鍵と、DER の形の署名は 401", async () => {
+  it("returns 401 for off-curve public keys and DER signatures", async () => {
     const offCurve = new Uint8Array(65);
     offCurve[0] = 0x04;
     offCurve.fill(1, 1);
@@ -226,7 +227,7 @@ describe("端末の登録", () => {
     );
   });
 
-  it("同じチャレンジで同時に登録すると、1 つだけが通り、ほかは 409", async () => {
+  it("accepts one concurrent enrollment per challenge and returns 409 for the rest", async () => {
     const issued = await challenge("enroll");
 
     const statuses = await Promise.all(
@@ -238,7 +239,7 @@ describe("端末の登録", () => {
     expect(statuses.sort()).toEqual([201, 409]);
   });
 
-  it("同じ鍵で同時に登録すると、アカウントは 1 つだけ作り、もう一方はそのアカウントのセッションを返す", async () => {
+  it("creates one account for concurrent enrollments with the same key and returns a session for the other request", async () => {
     const device = await newDeviceKey();
 
     const responses = await Promise.all([enroll(device), enroll(device)]);
@@ -250,7 +251,7 @@ describe("端末の登録", () => {
     expect(first?.account_id).toBe(second?.account_id);
   });
 
-  it("取り消したインストールや止めたアカウントの鍵では登録し直せず、消したアカウントの鍵なら新しいアカウントになる", async () => {
+  it("rejects re-enrollment for revoked installations or disabled accounts but allows a fresh account after deletion", async () => {
     const db = createDb(env.DB);
     const revoked = await newDeviceKey();
     const revokedBody = await (await enroll(revoked)).json<Enrolled>();
@@ -274,12 +275,12 @@ describe("端末の登録", () => {
     expect((await reenrolled.json<Enrolled>()).account_id).not.toBe(deletedBody.account_id);
   });
 
-  it("同じ IP (IPv6 は同じ /64) からの呼び出しが多すぎると、429 と Retry-After を返す", async () => {
+  it("returns 429 and Retry-After for excessive requests from one IP or IPv6 /64", async () => {
     const network = clientAddress().replace(/::1$/, "");
     let attempt = 0;
     await expectLimitReached(20, async () => {
       attempt++;
-      // /64 の中でアドレスを変えても、同じ IP として数える。
+      // Addresses within the same /64 count toward a shared limit.
       const headers = jsonHeaders(`${network}::${attempt.toString(16)}`);
       const response = await post("/v1/enrollments/challenge", { purpose: "enroll" }, headers);
       if (response.status === 429) {
@@ -288,11 +289,11 @@ describe("端末の登録", () => {
       }
       return outcomeOf(response.status, 200);
     });
-    // ほかの IP は数えない。
+    // Exclude other IPs from this count.
     expect((await post("/v1/enrollments/challenge", { purpose: "enroll" })).status).toBe(200);
   });
 
-  it("署名が違う (ほかの鍵、ほかの文、セッション用のチャレンジ) ときは、401", async () => {
+  it("returns 401 for signatures using another key, another message, or a session challenge", async () => {
     const device = await newDeviceKey();
     const other = await newDeviceKey();
     const issued = await challenge("enroll");
@@ -318,7 +319,7 @@ describe("端末の登録", () => {
     );
   });
 
-  it("公開鍵の形が違う、入力が足りないときは 422、本文が大きすぎるときは 413", async () => {
+  it("returns 422 for malformed public keys or missing input and 413 for oversized bodies", async () => {
     const issued = await challenge("enroll");
     await expectProblem(
       await post("/v1/enrollments", {
@@ -346,8 +347,8 @@ describe("端末の登録", () => {
   });
 });
 
-describe("セッションの作り直し", () => {
-  it("インストールの鍵で署名すると、新しいセッションを返す", async () => {
+describe("Session renewal", () => {
+  it("issues a new session for a valid installation key signature", async () => {
     const device = await newDeviceKey();
     const enrolled = await (await enroll(device)).json<Enrolled>();
     const issued = await challenge("session");
@@ -366,7 +367,7 @@ describe("セッションの作り直し", () => {
     ).toBe(enrolled.account_id);
   });
 
-  it("ほかの鍵の署名、ないインストール、取り消したインストールは、同じ 401 で拒む", async () => {
+  it("returns the same 401 for the wrong signing key and missing or revoked installations", async () => {
     const device = await newDeviceKey();
     const enrolled = await (await enroll(device)).json<Enrolled>();
     const other = await newDeviceKey();
@@ -391,7 +392,7 @@ describe("セッションの作り直し", () => {
     await expectProblem(await attempt(device, enrolled.installation_id), 401);
   });
 
-  it("1 つのインストールがセッションを作り直しすぎると、429 を返す", async () => {
+  it("returns 429 when one installation renews too many sessions", async () => {
     const device = await newDeviceKey();
     const enrolled = await (await enroll(device)).json<Enrolled>();
     await expectLimitReached(5, async () => {
@@ -405,7 +406,7 @@ describe("セッションの作り直し", () => {
     });
   });
 
-  it("登録用のチャレンジや、登録の文への署名では、セッションを作れない", async () => {
+  it("rejects enrollment challenges and signatures over enrollment messages for session creation", async () => {
     const device = await newDeviceKey();
     const enrolled = await (await enroll(device)).json<Enrolled>();
     const enrollChallenge = await challenge("enroll");
@@ -429,7 +430,7 @@ describe("セッションの作り直し", () => {
     );
   });
 
-  it("同じチャレンジでセッションを 2 回作れない", async () => {
+  it("prevents using one challenge to create two sessions", async () => {
     const device = await newDeviceKey();
     const enrolled = await (await enroll(device)).json<Enrolled>();
     const issued = await challenge("session");
@@ -444,7 +445,7 @@ describe("セッションの作り直し", () => {
   });
 });
 
-/** r‖s の 64 バイトの署名を、DER (iOS の SecKeyCreateSignature の形) にする。 */
+/** Convert a 64-byte r‖s signature to DER as produced by SecKeyCreateSignature on iOS. */
 function toDer(raw: Uint8Array | undefined): Uint8Array {
   if (raw === undefined) throw new Error("signature is not Base64URL");
   const integer = (bytes: Uint8Array) => {

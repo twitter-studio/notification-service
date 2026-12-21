@@ -7,7 +7,7 @@ try {
   console.log(JSON.stringify(result));
   process.exitCode = result.status === "invalid" ? 1 : result.status === "alert" ? 2 : 0;
 } catch {
-  // パス、入力、パーサーの例外には秘密が入りうるため、診断も固定する。
+  // Use fixed diagnostics because paths, input, and parser exceptions may contain secrets.
   console.error(JSON.stringify({ status: "invalid" }));
   process.exitCode = 1;
 }

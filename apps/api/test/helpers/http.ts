@@ -1,6 +1,6 @@
 /**
- * テストの接続元の IP (文書用の 2001:db8::/32)。要求ごとに /64 を変え、IP ごとの回数の制限 (IPv6 は /64 で数える) に、
- * ほかのテストの要求を数えさせない (Miniflare も制限を数える)。
+ * Use test IPs from the documentation range 2001:db8::/32. Assign a different /64 per request so
+ * other tests cannot affect IPv6 rate limits, which Miniflare also enforces.
  */
 export function clientAddress(): string {
   const [high = 0, low = 0] = crypto.getRandomValues(new Uint16Array(2));

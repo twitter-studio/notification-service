@@ -5,8 +5,9 @@ import {
   verifyInstallationSignature,
 } from "../../src/security/installation-key";
 
-// iOS の CryptoKit (P256.Signing、macOS の swift で 2026-11 に作った) の公開鍵と署名。秘密鍵は作ってすぐ捨てた。
-// 公開鍵は x963Representation、署名は rawRepresentation と derRepresentation を、Base64URL (= なし) にしたもの。
+// CryptoKit P256.Signing fixtures generated with Swift on macOS in November 2026 for iOS
+// compatibility. The private key was discarded immediately. Encode the public x963Representation
+// and the rawRepresentation and derRepresentation signatures as unpadded Base64URL.
 const CRYPTOKIT = {
   publicKey:
     "BBx9BKRpzq8IUWlvUFWMZN5TBlmmctJmeqgCnxNRxdhVNJ7LU5YauHZYcecnf35rvPVGi0-k9nAK2M3kVeXVFaQ",
@@ -17,8 +18,8 @@ const CRYPTOKIT = {
     "MEUCIQCJiJ_AGNZH-g2vaG8HHrFKja8Li4vWPwXu45mfw4ID2gIgP64qBOwIXSoEwKdamxWC9-G52iEFJT8T9LuNO_PiZT0",
 };
 
-describe("端末の鍵の署名", () => {
-  it("CryptoKit の公開鍵 (x963Representation) と署名 (rawRepresentation) を確かめられる", async () => {
+describe("Device key signatures", () => {
+  it("verifies a CryptoKit public key (x963Representation) and signature (rawRepresentation)", async () => {
     const publicKey = parseInstallationPublicKey(CRYPTOKIT.publicKey);
     const message = enrollmentMessage(CRYPTOKIT.challenge, CRYPTOKIT.publicKey);
 
@@ -30,7 +31,7 @@ describe("端末の鍵の署名", () => {
     ).toBe(false);
   });
 
-  it("DER の署名 (derRepresentation、SecKeyCreateSignature の形) は受けない", async () => {
+  it("rejects DER signatures (derRepresentation or SecKeyCreateSignature format)", async () => {
     const publicKey = parseInstallationPublicKey(CRYPTOKIT.publicKey);
     const message = enrollmentMessage(CRYPTOKIT.challenge, CRYPTOKIT.publicKey);
 

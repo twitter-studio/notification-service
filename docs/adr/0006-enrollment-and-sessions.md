@@ -1,109 +1,109 @@
-# ADR-0006: 端末の登録とセッション
+# ADR-0006: Device enrollment and sessions
 
 Status: Accepted / 2026-11-04
 
-## 背景
+## Context
 
-設計書 v1.1 の §3 (手順 1〜3) と §4 は、チャレンジによる登録、鍵を持っていることの確かめ、短命のセッション、1 回だけ見せる中継の資格情報を求めている。App Attest は、使えるなら登録に結び付けるとしたうえで、安全に作れないなら試作のあいだは登録をテスト用のアカウントに限り、確かめていない登録をリリースを止める条件として書くことを求めている (§3)。
+Sections 3 (steps 1–3) and 4 of design v1.1 require challenge-based enrollment, proof of key possession, short-lived sessions and a relay credential shown only once. Section 3 also calls for binding App Attest to enrollment when available. If we cannot implement that safely during prototyping, we must restrict enrollment to test accounts and document unverified enrollment as a release blocker.
 
-## 決定
+## Decision
 
-### 端末の鍵と署名
+### Device keys and signatures
 
-- **端末の鍵**: ECDSA P-256。iOS の Secure Enclave (CryptoKit の `SecureEnclave.P256.Signing.PrivateKey`) で作る。
-  - 公開鍵は X9.63 の非圧縮の点 (65 バイト、0x04 で始まる。CryptoKit の `x963Representation`)。
-  - 署名は r‖s の 64 バイト (CryptoKit の `rawRepresentation`)。署名の対象は文を SHA-256 にしたもの (CryptoKit の `signature(for:)` と同じ)。CryptoKit で作った公開鍵と署名を、テストのフィクスチャに置いている (`test/security/installation-key.test.ts`)。
-  - Simulator には Secure Enclave がない。開発のビルドに限り、Keychain に置いたソフトウェアの鍵 (`P256.Signing.PrivateKey`) を使ってよい。サーバーからは区別できないので、確かめていない登録として扱う (下の「試作のあいだの制限」)。
-- **バイト列の書き方**: 公開鍵、署名、チャレンジの中身は Base64URL で、余白の `=` を付けない。最後の文字の使わないビットは 0 にする。これ以外の書き方 (`=` 付き、`+` と `/`、使わないビットが 0 でないもの) は、同じバイト列でも受けない。
-  - 公開鍵は文字列のまま DB に置き、同じ鍵かを文字列で比べる。書き方の違いを受けると、同じ鍵で別のアカウントを作れ、止めたアカウントの 403 もすり抜けられる。
-  - iOS の `base64EncodedString()` は標準の Base64 (`+`、`/`、`=` 付き) を返すので、アプリで `-`、`_` に置き換え、`=` を除く。
-- **署名する文**: 用途、チャレンジ、署名の対象を改行で並べる。用途を入れて、ほかの用途の署名を使い回させない。
-  - 登録: `twitter-studio/enroll/v1\n<チャレンジ>\n<公開鍵>`
-  - セッション: `twitter-studio/session/v1\n<チャレンジ>\n<インストールの ID>`
+- **Device key.** Generate an ECDSA P-256 key in the iOS Secure Enclave (CryptoKit's `SecureEnclave.P256.Signing.PrivateKey`).
+  - Encode the public key as an uncompressed X9.63 point (65 bytes starting with 0x04, CryptoKit's `x963Representation`).
+  - Use a 64-byte r‖s signature (CryptoKit's `rawRepresentation`). Sign the SHA-256 digest of the message, matching CryptoKit's `signature(for:)`. A test fixture includes a public key and signature generated with CryptoKit (`test/security/installation-key.test.ts`).
+  - Simulator lacks a Secure Enclave. Development builds only may use a software key (`P256.Signing.PrivateKey`) stored in Keychain. The server cannot distinguish these keys, so treat enrollment as unverified (see “Prototype restrictions” below).
+- **Byte encoding.** Encode public keys, signatures and challenge contents as Base64URL without `=` padding. Set unused bits in the final character to zero. Reject other encodings (padding, `+` and `/`, or nonzero unused bits), even if they decode to the same bytes.
+  - Store public keys as strings and compare them as strings. Accepting multiple encodings would allow separate accounts for the same key and bypass a suspended account's 403 response.
+  - On iOS, `base64EncodedString()` returns standard Base64 with `+`, `/` and `=`. The app replaces the first two with `-` and `_` and removes `=`.
+- **Signed message.** Separate the purpose, challenge and subject with newlines. Including the purpose prevents signature reuse across operations.
+  - Enrollment uses `twitter-studio/enroll/v1\n<challenge>\n<public key>`.
+  - Sessions use `twitter-studio/session/v1\n<challenge>\n<installation ID>`.
 
-### チャレンジ
+### Challenges
 
-- サーバーの秘密 (`CHALLENGE_SIGNING_KEY`) の HMAC で署名した値 (`c1.<内容>.<HMAC>`)。内容は nonce、用途 (enroll、session、中継の資格情報の入れ替えの relay_credential (ADR-0007)、端末の登録の device (ADR-0008))、期限 (5 分)。
-- 出すときには DB に書かない。名前を名乗らない呼び出しで、D1 の書き込み (無料のプランで 1 日 10 万行) を使わせないため。
-- 使ったときに、その nonce を `used_challenges` に記録する。登録やセッションと同じバッチの先頭で書くので、同じチャレンジの 2 回目は、何も作る前に 409 になる。署名が違うときは記録しないので、同じチャレンジを正しい署名で使い直せる。
-- 記録は、期限からサーバーどうしの時計のずれの幅 (1 分) を過ぎたら、定期の掃除で消す。時計の遅れたサーバーがまだ期限内として受けるうちに記録を消すと、使い回せてしまうため。
-- `CHALLENGE_SIGNING_KEY` は、デバイストークンの鍵 (ADR-0005) と別の値にし、環境ごとに作る。読むときに、`DEVICE_TOKEN_KEY_CHECKS` の確かめの値と比べ、同じ鍵なら失敗にする。確かめの値が空のあいだ (本番の鍵を作る前) は、この確かめは効かない。`DEVICE_TOKEN_KEY_CHECKS` が壊れているときは、チャレンジも作れない (閉じる側に倒す)。
+- Sign each value (`c1.<content>.<HMAC>`) with an HMAC using a server secret (`CHALLENGE_SIGNING_KEY`). Include a nonce, purpose and expiration (5 minutes). Purposes are enroll, session, relay_credential for relay credential rotation (ADR-0007) and device for device registration (ADR-0008).
+- Avoid database writes at issuance so anonymous callers cannot consume the D1 write quota (100,000 rows per day on the free plan).
+- On use, write the nonce to `used_challenges` as the first operation of the enrollment or session batch. Reusing the challenge returns 409 before creating anything. Invalid signatures leave no record, allowing another attempt with the correct signature.
+- Periodic cleanup deletes the record after expiration plus the allowed clock skew between servers (1 minute). Deleting earlier could permit reuse on a server whose clock is behind.
+- Generate `CHALLENGE_SIGNING_KEY` separately per environment and keep it distinct from device token keys (ADR-0005). On load, compare it against the check values in `DEVICE_TOKEN_KEY_CHECKS` and fail on a match. The check has no effect while the check values are empty, before production keys exist. If `DEVICE_TOKEN_KEY_CHECKS` is malformed, fail closed and issue no challenges.
 
-### 登録 (`POST /v1/enrollments`)
+### Enrollment (`POST /v1/enrollments`)
 
-- 招待のコード、チャレンジ、公開鍵、署名で、アカウント、インストール、中継の資格情報、セッションを 1 つのバッチで作る (201)。中継の資格情報 (`tsr_…`) は、この応答でだけ返す。資格情報の ID (`relay_credential_id`) も返し、入れ替えと取り消し (AUTH-002) で使う。
-- 同じ公開鍵で登録し直したときは、鍵の持ち主の状態で決める。
-  - 有効なインストール: 前の応答を受け取れなかったなど。署名で鍵を持っていることを確かめたうえで、前のアカウントのセッションだけを返す (200)。中継の資格情報は返さない。作り直すには、入れ替え (AUTH-002) を使う。同時に 2 回呼んでも、アカウントは 1 つだけできる。
-  - 取り消したインストール、止めたアカウント: 403。
-  - 消したアカウント: インストールの行も消してあるので、新しいアカウントとして登録する (201)。
-- **鍵をなくしたとき** (アプリを消した、端末を替えた、Secure Enclave の鍵が消えた): 新しい鍵で、新しいアカウントとして登録し直す。前のアカウントには、X の ID、APNs のトークン、送り手が名乗る UUID で結び付けない (ADR-0001 §2)。
-  - 利用者は、新しい中継の資格情報を、自分の Worker に入れ直す。
-  - 同じ APNs のトークンを新しいインストールで確かめると、端末の行は新しい方へ移る (ADR-0004) ので、前のアカウントの資格情報で送っても、その端末には届かない。
-  - 前のアカウントは、持ち主が鍵で操作できないまま残る。同じ端末で同じ APNs のトークンを新しいインストールが確かめると、前の端末の行は確かめを外されて送り先から外れ、有効な行なら 30 日で消える (notification-service#14)。利用者が止めていた行と、端末を替えて引き継がれなかった行 (確かめたまま) は残る。これらは、アカウントと一緒に、180 日使われなかったら消す (ADR-0010)。
+- Use an invitation code, challenge, public key and signature to create an account, installation, relay credential and session in one batch (201). Return the relay credential (`tsr_…`) only in this response. Also return its ID (`relay_credential_id`) for rotation and revocation (AUTH-002).
+- On enrollment with the same public key, use the key holder's state to decide the outcome.
+  - **Active installation.** The caller may have missed the previous response. Verify possession of the key through the signature, then return only a session for the previous account (200). Omit the relay credential. Use rotation (AUTH-002) to replace it. Two concurrent requests still create just one account.
+  - **Revoked installation or suspended account.** Return 403.
+  - **Deleted account.** The installation row is gone, so enroll as a new account (201).
+- **Lost key.** After app deletion, device replacement or loss of a Secure Enclave key, enroll as a new account with a new key. Never link to the previous account by X ID, APNs token or a UUID asserted by the sender (ADR-0001 §2).
+  - The user must install the new relay credential in their Worker.
+  - When the new installation verifies the same APNs token, ownership moves to the new installation (ADR-0004). Messages sent using the old account's credential no longer reach that device.
+  - The old account remains inaccessible to its owner without the key. If a new installation verifies the same APNs token on the same device, the old device row loses verification and drops out of delivery. An active row is then deleted after 30 days (notification-service#14). User-disabled rows remain, as do still-verified rows that never transferred when the user changed devices. Delete these with the account after 180 days of inactivity (ADR-0010).
 
-### セッション
+### Sessions
 
-- 1 時間の bearer (`tss_…`)。端末の鍵でチャレンジに署名して作り直す (`POST /v1/sessions`)。設計書の API の一覧には作り直す入口がないので、ここで足す。
-- 確かめるとき (`requireSession`) は、期限、取り消し、インストールとアカウントが有効なことを見る。
-- 1 つのインストールが持てるセッションは 5 つまで。作るときに、新しいものから 4 つを残して、ほかを消す (期限切れ、取り消し済みも含めて)。
-- インストールを取り消すとき、アカウントを消すときは、セッションの行も消す。
-- インストールがないときも、決まった鍵 (P-256 の生成元の点) で署名を確かめる。かかる時間で、インストールの ID があるかを探らせない。
+- Issue a one-hour bearer token (`tss_…`). Renew it by signing a challenge with the device key (`POST /v1/sessions`). We add this endpoint because the design's API list omits renewal.
+- During validation (`requireSession`), check expiration, revocation and the active status of both installation and account.
+- Allow up to 5 sessions per installation. When creating one, retain the 4 newest existing sessions and remove the rest, including expired and revoked sessions.
+- Remove session rows when revoking an installation or deleting an account.
+- Even for a missing installation, verify the signature using a fixed key (the P-256 generator point) to prevent timing from revealing whether an installation ID exists.
 
-### トークンの置き方
+### Token storage
 
-- セッションと中継の資格情報は 32 バイトの乱数。DB には SHA-256 だけを置く (鍵のない SHA-256 でも、乱数なので総当たりで探せない)。頭の印 (`tss_`、`tsr_`) で、秘密の走査で見つけやすくする。
-- `/v1` の応答には `Cache-Control: no-store` を付け、途中の cache に秘密を残させない。
+- Generate session and relay credentials from 32 random bytes. Store only SHA-256 digests in the database. The randomness makes exhaustive search infeasible even with unkeyed SHA-256. Prefixes (`tss_` and `tsr_`) aid secret scanning.
+- Set `Cache-Control: no-store` on `/v1` responses to keep secrets out of intermediate caches.
 
-### 回数の制限
+### Rate limits
 
-- Workers の Rate Limiting のバインディングで数える (`wrangler.jsonc` の `ratelimits`)。超えたら 429 と `Retry-After: 60` を返す。
-  - 接続元の IP ごと (`CLIENT_RATE_LIMITER`): チャレンジ、登録、セッションの作り直しを合わせて、1 分に 20 回 (1 回の登録で 2 回)。この入口には、IP のほかに数える単位がない (Rate Limiting の文書は、IP は多くの人で共有されうるとして勧めていない)。
-    - IPv6 は /64 にまとめて数える。回線や VPS は 1 人に /64 以上を配るので、アドレスを変えるだけで越えさせないため。家庭の回線は /56 や /48 を配ることも多く、その人は /64 を変えて越えられる。書き込みに届くのは招待のコードを持つ人だけなので、今は /64 で足りるとし、越える人が出たら /48 で数える 2 つ目の制限を足す。
-    - IPv4 を写した IPv6 (`::ffff:0:0/96`) と NAT64 (`64:ff9b::/96`) は、書き方によらず IPv4 として数える。前の 64 ビットが 0 のアドレス (IPv4 互換、ループバックなど) はまとめない。まとめると、ほかの書き方で届いた IPv4 の人が 1 つの単位を分け合い、1 人で全員の登録を止められる (Cloudflare は IPv4 の人を `192.0.2.1` の形で送るので、今は届かない)。
-  - インストールごと (`INSTALLATION_RATE_LIMITER`): 署名を確かめたあとにセッションを作るもの (セッションの作り直しと、同じ鍵での登録し直し) を合わせて、1 分に 5 回。署名の後に数えて、ほかの人にその枠を使わせない。中継の資格情報の入れ替えと取り消しも、このバインディングで、別の単位として数える (ADR-0007)。
-  - `namespace_id` は、Cloudflare のアカウントの中で共有される。notification-service は 1001、1002、1003 (ADR-0008)、1004 (ADR-0009)、1005 (認証前の検索) を使う。同じアカウントに置くほかの Worker (staging、オーナーが試す notification-worker など) には、別の番号を付ける。
-- 数は Cloudflare の場所ごとのおおよその数で、少し超えることがある。総当たりと、D1 の書き込みの使い切りを遅らせるためのもの。招待のコードの総当たりは、コードの長さ (128 ビット以上) で防ぐ。
-- 手元のテスト (Miniflare) でも数える。テストは要求ごとに違う IP (`CF-Connecting-IP`) を付ける。
-- 無料のプランで使えるかは、2026-11 の公式の文書 (バインディングの説明、料金、GA の告知) に書かれていない。本番の Worker を作る前に、オーナーが確かめる (`wrangler deploy --dry-run` では分からない)。
+- Count requests with Workers Rate Limiting bindings (`ratelimits` in `wrangler.jsonc`). Return 429 and `Retry-After: 60` when a limit is exceeded.
+  - **Per source IP (`CLIENT_RATE_LIMITER`).** Allow 20 requests per minute across challenges, enrollment and session renewal (one enrollment uses 2 requests). These endpoints have no other available grouping key. The Rate Limiting documentation discourages IP-based limits because many users may share an IP.
+    - Group IPv6 by /64. ISPs and VPS providers allocate at least a /64 to individual users, so changing just the address must not bypass the limit. Many residential connections receive a /56 or /48, allowing a user to switch /64s. Only invitation code holders can reach writes, so a /64 is sufficient for now. Add a second limit by /48 if bypasses occur.
+    - Count IPv4-mapped IPv6 (`::ffff:0:0/96`) and NAT64 (`64:ff9b::/96`) as IPv4 regardless of representation. Do not group addresses whose first 64 bits are zero (IPv4-compatible addresses, loopback and similar cases). Grouping them could combine IPv4 users arriving in another representation into one bucket, letting one person block enrollment for all. Cloudflare currently sends IPv4 clients as `192.0.2.1`, so this case does not arise.
+  - **Per installation (`INSTALLATION_RATE_LIMITER`).** Allow 5 requests per minute across operations that create sessions after signature verification (session renewal and re-enrollment with the same key). Count only after verification to keep other callers from exhausting the quota. Count relay credential rotation and revocation with the same binding under separate keys (ADR-0007).
+  - Cloudflare shares `namespace_id` across an account. notification-service uses 1001, 1002, 1003 (ADR-0008), 1004 (ADR-0009) and 1005 (pre-authentication lookups). Give other Workers on the same account different IDs, including staging and an owner's trial notification-worker.
+- Counts are approximate per Cloudflare location and may slightly exceed limits. They slow brute-force attempts and exhaustion of D1 writes. Invitation codes rely on length (at least 128 bits) for brute-force resistance.
+- Local tests (Miniflare) also count requests. Supply a different IP (`CF-Connecting-IP`) per request in tests.
+- The November 2026 official documentation (binding description, pricing and GA announcement) did not specify availability on the free plan. The owner must check before creating the production Worker. `wrangler deploy --dry-run` cannot establish availability.
 
-### 試作のあいだの制限
+### Prototype restrictions
 
-- 登録には、秘密 `ENROLLMENT_INVITE_CODE` と同じ招待のコードが要る。秘密がない、または 22 文字 (16 バイトの Base64URL) より短いときは、登録を受け付けない。短いときは、isolate ごとに 1 回ログに出す (値は出さない)。
-- 受け付けていないときと、コードが違うときは、同じ 403 にする。受け付けていないときも比べる手間をかけ、応答の文と時間で、秘密を置いたかを探らせない。
-- コードは 16 バイト以上の乱数で作り (`node -e 'console.log(crypto.randomBytes(16).toString("base64url"))'`)、オーナーがテストをする人に配る。アプリには埋め込まない (アプリから取り出せるため)。利用者が入力する。
-- App Attest を確かめるまで (AUTH-003、notification-service#15)、この制限を外さない。確かめていない登録が残るあいだは、リリースしない。
+- Enrollment requires an invitation code matching the `ENROLLMENT_INVITE_CODE` secret. Reject enrollment when the secret is missing or shorter than 22 characters (16 bytes in Base64URL). Log a short code warning once per isolate without printing its value.
+- Return the same 403 when enrollment is closed and when a code is incorrect. Perform the comparison even when closed so response contents and timing do not reveal whether a secret is configured.
+- Generate the code from at least 16 random bytes (`node -e 'console.log(crypto.randomBytes(16).toString("base64url"))'`). The owner distributes it to testers, who enter it themselves. Never embed it in the app, where it could be extracted.
+- Keep this restriction until App Attest verification is in place (AUTH-003, notification-service#15). Unverified enrollment blocks release.
 
-### エラー
+### Errors
 
-- 本文が JSON として読めないときは 400、`application/json` でないときは 415、4 KiB を超えるときは 413。
-- 入力の誤りは 422。どの値が違うかは返さない。
-- チャレンジや署名の誤りは 401。インストールがないときと署名が違うときは、同じ応答にする。
-- 招待の誤り、登録を受け付けていないとき、取り消したインストールや止めたアカウントの鍵は 403。
-- チャレンジの使い回しは 409。回数の制限を超えたら 429。
+- Return 400 for malformed JSON, 415 for a content type other than `application/json` and 413 for bodies over 4 KiB.
+- Return 422 for invalid input without identifying the incorrect value.
+- Return 401 for invalid challenges or signatures. Give the same response for a missing installation and a bad signature.
+- Return 403 for an invalid invitation, closed enrollment or a key belonging to a revoked installation or suspended account.
+- Return 409 for replayed challenges and 429 for rate limits.
 
-## 採らなかった案
+## Alternatives considered
 
-- **チャレンジを、出すときに DB に置く**: 名前を名乗らない呼び出しのたびに書き込みが要り、書き込みを使い切られる。
-- **回数を D1 で数える**: 名前を名乗らない呼び出しのたびに書き込みが要る (チャレンジを DB に置く案と同じ)。正確に数えられるが、この用途 (総当たりと使い切りを遅らせる) には、おおよその数で足りる。
-- **署名を DER の形で受ける**: iOS の `SecKeyCreateSignature` は DER を返すが、Web Crypto は r‖s を受ける。CryptoKit の `rawRepresentation` ならそのまま渡せる。
-- **セッションを、署名した自己完結のトークン (JWT など) にする**: 取り消しを即座に効かせられない。D1 に置けば、取り消しと削除がすぐ効く。
-- **テストをする人ごとの招待のコード (D1 にハッシュを置く)**: 配った人ごとに止められるが、表と管理の手順が要る。テストをする人が少ないあいだは、1 つのコードを入れ替えて足りる。人が増えたら考える。
+- **Store challenges at issuance.** Every anonymous request would require a write and could exhaust the write quota.
+- **Track rate limits in D1.** As with storing challenges at issuance, every anonymous call would require a write. Exact counts are possible, but approximate counts suffice to slow brute force and quota exhaustion.
+- **Accept DER signatures.** iOS `SecKeyCreateSignature` returns DER, while Web Crypto accepts r‖s. CryptoKit's `rawRepresentation` works directly.
+- **Use signed, self-contained session tokens such as JWTs.** Revocation could not take effect immediately. Storing sessions in D1 makes revocation and deletion immediate.
+- **Issue individual invitation codes with hashes in D1.** This allows individual revocation but requires a table and administrative procedures. Rotating a single code suffices for a small test group. Reconsider as the group grows.
 
-## 影響
+## Consequences
 
-- アプリ (IOS-001) は、Secure Enclave で鍵を作り、上の形 (`=` なしの Base64URL) で公開鍵と署名を送る。招待のコードは利用者が入力する。
-- 秘密 `CHALLENGE_SIGNING_KEY` と `ENROLLMENT_INVITE_CODE` は、本番の Worker を作るときにオーナーが置く。
-- 本番の Worker を作る前に、Rate Limiting のバインディングが使えるプランかを確かめる。
-- 定期の掃除で、期限を過ぎた使ったチャレンジとセッションの記録も消す。
+- The app (IOS-001) generates a Secure Enclave key and sends the public key and signature using the specified format (Base64URL without `=`). Users enter their invitation codes.
+- The owner sets `CHALLENGE_SIGNING_KEY` and `ENROLLMENT_INVITE_CODE` when creating the production Worker.
+- Check whether the plan supports Rate Limiting bindings before creating the production Worker.
+- Periodic cleanup also removes expired used-challenge records and sessions.
 
-## AUTH-003による更新
+## AUTH-003 update
 
-App Attestの初回証明、再登録とセッション更新のassertion、招待制からの切り替えは[ADR-0014](0014-app-attest.md)で定める。以下の試作時の制限は、ADR-0014の`invite_only`モードに適用する。
+[ADR-0014](0014-app-attest.md) defines initial App Attest attestation, assertions for re-enrollment and session renewal, and the transition away from invitations. The prototype restrictions described above apply to ADR-0014's `invite_only` mode.
 
-## 認証用の検索の前の制限 (2026-11-16、#84)
+## Rate limits before authentication lookups (2026-11-16, #84)
 
-セッションと中継の資格情報の認証前に、`AUTH_RATE_LIMITER` (namespace 1005) で接続元ごとに 120 回/60 秒に制限する。IPv6 は既存の `clientAddressKey` で /64 にまとめる。登録の 20 回/分とは分け、同じ回線の複数端末と、同じ送信元からの複数アカウントの中継を許容する。認証後のアカウント単位の 30 回/分と日次上限は維持する。拒否時は D1 を検索せず、429 と `Retry-After: 60` を返す。
+Before authenticating sessions and relay credentials, use `AUTH_RATE_LIMITER` (namespace 1005) to limit each source to 120 requests per 60 seconds. Group IPv6 by /64 using the existing `clientAddressKey`. Keep this separate from the 20-per-minute enrollment limit to accommodate multiple devices on one connection and relays for multiple accounts from one source. Retain the post-authentication limit of 30 per minute per account and the daily cap. On rejection, skip the D1 lookup and return 429 with `Retry-After: 60`.
 
-Cloudflare の場所ごとの近似制限であり、分散した接続元を含む総要求数や費用の厳密な上限ではない。WAF の設定・実際の配置と稼働確認は #84 と notification-docs#66 に別に記録する。[Cloudflare の仕様](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) を 2026-11-16 に確認。
+Cloudflare approximates the limit per location. It cannot strictly cap total requests from distributed sources or overall cost. Record WAF configuration, actual deployment and operational verification separately in #84 and notification-docs#66. We checked the [Cloudflare specification](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) on 2026-11-16.
 
-Cloudflare の cross-zone Worker subrequest の `CF-Connecting-IP` は固定の `2a06:98c0:3600::103` になる。この値のときは IP を使わず、Cloudflare が全 `fetch` subrequest に付ける `CF-Worker` の所有 zone で数える。workers.dev のアカウントや同じ zone の複数 Worker は枠を共有する。通常の IP から渡された `CF-Worker` は識別に使わない。固定 IP なのに zone が読めない要求は `worker:unknown` の共通枠で制限し、無制限に通さない。ゾーンを大量に作る攻撃は止められない。仕様と workers.dev の挙動は [Cloudflare のヘッダーの文書](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker) と [workers-sdk#4367](https://github.com/cloudflare/workers-sdk/issues/4367) を参照。実際の稼働環境でのヘッダー照合は配置後の必須確認とする。
+Cloudflare sets `CF-Connecting-IP` to the fixed value `2a06:98c0:3600::103` for cross-zone Worker subrequests. For this value, count by the owning zone in `CF-Worker`, which Cloudflare adds to every `fetch` subrequest. Workers under a workers.dev account or in the same zone share a quota. Ignore `CF-Worker` for identification when the source is a regular IP. If the fixed IP is present but the zone is unreadable, apply the shared `worker:unknown` limit to avoid unlimited access. This cannot stop an attacker creating many zones. See [Cloudflare's header documentation](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-worker) and [workers-sdk#4367](https://github.com/cloudflare/workers-sdk/issues/4367) for the specification and workers.dev behavior. Verifying these headers in the live environment after deployment is mandatory.

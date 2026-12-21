@@ -1,5 +1,5 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 
-// 本番と同じ migration を、テストの D1 に当てる。
+// Apply the production migrations to the test D1 database.
 await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);

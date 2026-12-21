@@ -45,7 +45,7 @@
         },
         "responses": {
           "200": {
-            "description": "APNs に1回だけ送った結果。端末への到達は別に確認する。",
+            "description": "Result of a single APNs send. Verify delivery to the device separately.",
             "content": {
               "application/json": {
                 "schema": {
@@ -157,7 +157,7 @@
             }
           },
           "400": {
-            "description": "秘密や要求の値を含まない problem details。",
+            "description": "Problem details without secrets or request values.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -191,7 +191,7 @@
             }
           },
           "401": {
-            "description": "秘密や要求の値を含まない problem details。",
+            "description": "Problem details without secrets or request values.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -225,7 +225,7 @@
             }
           },
           "413": {
-            "description": "秘密や要求の値を含まない problem details。",
+            "description": "Problem details without secrets or request values.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -259,7 +259,7 @@
             }
           },
           "415": {
-            "description": "秘密や要求の値を含まない problem details。",
+            "description": "Problem details without secrets or request values.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -293,7 +293,7 @@
             }
           },
           "422": {
-            "description": "秘密や要求の値を含まない problem details。",
+            "description": "Problem details without secrets or request values.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -327,7 +327,7 @@
             }
           },
           "500": {
-            "description": "秘密や要求の値を含まない problem details。",
+            "description": "Problem details without secrets or request values.",
             "content": {
               "application/problem+json": {
                 "schema": {

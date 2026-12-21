@@ -6,10 +6,12 @@ import type { BearerTokenHash } from "./types";
 
 export type ActiveRelayCredential = { id: string; accountId: string };
 
-/** 使った時刻を書き直す間隔。中継のたびに D1 へ書かないよう、これより前に書いたときだけ書き直す。 */
+/** Minimum interval between last-use writes to avoid writing to D1 on every relay request. */
 export const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000;
 
-/** 中継の資格情報を置く。DB に置くのはハッシュだけ (平文の秘密は呼ぶ側が 1 回だけ見せる。AUTH-002)。 */
+/**
+ * Store only the relay credential hash. The caller displays the plaintext secret once (AUTH-002).
+ */
 export async function createRelayCredential(
   db: Db,
   input: { accountId: string; secretHash: BearerTokenHash; expiresAt?: Date },
@@ -25,8 +27,9 @@ export async function createRelayCredential(
 }
 
 /**
- * 使える資格情報 (取り消しておらず、期限内で、アカウントが有効で、取り消していないインストールがある) をハッシュで探す。
- * 送り先のアカウントは、これだけで決まる。インストールを取り消したアカウントの資格情報は、持ち主がもう取り消せないので使わせない。
+ * Look up an unrevoked, unexpired credential by hash. Require an active account with an unrevoked
+ * installation. This lookup alone identifies the destination account. After installation
+ * revocation the owner can no longer revoke credentials, so reject them.
  */
 export async function findActiveRelayCredential(
   db: Db,
@@ -60,17 +63,24 @@ export async function findActiveRelayCredential(
   return rows[0];
 }
 
-/** 1 つのアカウントが 1 時間に作れる中継の資格情報の数 (登録で作ったものを含む)。行が残るので、DB で正確に数える。 */
+/**
+ * Hourly credential issuance limit per account, including enrollment. Retained rows allow exact
+ * counting in the database.
+ */
 export const MAX_RELAY_CREDENTIALS_PER_HOUR = 10;
 
 export type RelayCredentialRotation =
   | { kind: "rotated"; credentialId: string }
-  /** インストールがそのアカウントの有効なものでない、または 1 時間に作れる数を超えた。何も変えていない。 */
+  /**
+   * The installation is inactive or belongs to another account, or the hourly issuance limit was
+   * reached. No data changed.
+   */
   | { kind: "rejected" };
 
 /**
- * 中継の資格情報を入れ替える。チャレンジを使ったものとして記録し (2 回目は UNIQUE で失敗する)、アカウントの使える資格情報を
- * すべて取り消して、新しいものを置く (1 つのバッチ)。端末の鍵の署名は、呼ぶ側が確かめてから呼ぶ。
+ * Rotate credentials in one batch. Record the challenge as used (UNIQUE rejects reuse), revoke all
+ * active credentials on the account, and insert the replacement. The caller must first verify the
+ * device key signature.
  */
 export async function rotateRelayCredential(
   db: Db,
@@ -83,8 +93,9 @@ export async function rotateRelayCredential(
   now = new Date(),
 ): Promise<RelayCredentialRotation> {
   const id = crypto.randomUUID();
-  // 取り消しと置き直しの両方を、同じ条件で絞る。署名を確かめてからバッチまでのあいだにインストールやアカウントが止まったとき、
-  // 上限を超えたときに、前の資格情報だけを取り消して、使える資格情報のないアカウントにしない。
+  // Apply identical conditions to revocation and issuance. If the account or installation becomes
+  // inactive or hits the limit between signature verification and the batch, preserve the old
+  // credential so the account retains access.
   const allowed = `EXISTS (
       SELECT 1 FROM installations
       INNER JOIN notification_accounts ON notification_accounts.id = installations.account_id
@@ -126,7 +137,10 @@ export async function rotateRelayCredential(
   return credentialId === undefined ? { kind: "rejected" } : { kind: "rotated", credentialId };
 }
 
-/** 取り消してから `before` より前になった資格情報を、`limit` 件まで消し、消した数を返す (定期の掃除で使う)。 */
+/**
+ * Delete up to `limit` credentials revoked before `before` and return the count for scheduled
+ * cleanup.
+ */
 export async function deleteRevokedRelayCredentials(
   db: Db,
   before: Date,
@@ -141,7 +155,7 @@ export async function deleteRevokedRelayCredentials(
   return result.meta.changes;
 }
 
-/** アカウントの資格情報を取り消す。ほかのアカウントのもの、取り消し済みのものなら false。 */
+/** Revoke an account credential. Return false for foreign or already revoked credentials. */
 export async function revokeRelayCredential(
   db: Db,
   input: { accountId: string; credentialId: string },
@@ -161,7 +175,10 @@ export async function revokeRelayCredential(
   return rows.length > 0;
 }
 
-/** 使った時刻を残す。取り消したもの、ほかのアカウントのものには書かない。`LAST_USED_RESOLUTION_MS` より前に書いたときだけ書き直す。 */
+/**
+ * Record last use only for this account's unrevoked credentials and only after
+ * `LAST_USED_RESOLUTION_MS` has elapsed.
+ */
 export async function markRelayCredentialUsed(
   db: Db,
   input: { accountId: string; credentialId: string },
@@ -183,7 +200,10 @@ export async function markRelayCredentialUsed(
     );
 }
 
-/** 再送の前に、受け付けた資格情報の取り消し・期限をアカウント内で確かめる。 */
+/**
+ * Recheck revocation and expiry of the credential used at acceptance within the account before
+ * retrying.
+ */
 export async function isRelayCredentialActive(
   db: Db,
   input: { accountId: string; credentialId: string },
@@ -214,7 +234,7 @@ export async function isRelayCredentialActive(
   return rows.length !== 0;
 }
 
-/** 設定に出す自分のアカウントの資格情報。秘密・ハッシュを選択しない。 */
+/** Retrieve credential metadata for the account's settings without selecting secrets or hashes. */
 export async function findCurrentRelayCredential(db: Db, accountId: string, now = new Date()) {
   const rows = await db
     .select({ id: relayCredentials.id, expiresAt: relayCredentials.expiresAt })

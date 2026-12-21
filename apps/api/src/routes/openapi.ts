@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
-// 入口どうしで共通の OpenAPI の部品。
+// Shared OpenAPI components.
 
 const ProblemSchema = z
   .object({
@@ -17,53 +17,56 @@ export const problemResponse = (description: string) => ({
   content: { "application/problem+json": { schema: ProblemSchema } },
 });
 
-/** 待ってやり直せるエラー。待つ秒数は入口と理由ごとに違うので、Retry-After で返す。 */
+/** Retryable error. The delay depends on the route and failure, so return it in Retry-After. */
 export const retryableProblemResponse = (description: string) => ({
   ...problemResponse(description),
   headers: {
     "Retry-After": {
-      description: "やり直すまで待つ秒数",
+      description: "Seconds to wait before retrying",
       required: true,
       schema: { type: "integer" as const, minimum: 0 },
     },
   },
 });
 
-/** どの入口でも返しうるエラー。 */
+/** Errors common to all routes. */
 export const commonProblems = {
-  400: problemResponse("本文が JSON として読めない"),
-  413: problemResponse("本文が 4 KiB を超える"),
-  415: problemResponse("Content-Type が application/json でない"),
-  422: problemResponse("入力の誤り"),
-  429: retryableProblemResponse("回数の制限を超えた"),
-  500: problemResponse("サーバーの誤り"),
+  400: problemResponse("Invalid JSON body"),
+  413: problemResponse("Request body exceeds 4 KiB"),
+  415: problemResponse("Content-Type must be application/json"),
+  422: problemResponse("Invalid input"),
+  429: retryableProblemResponse("Rate limit exceeded"),
+  500: problemResponse("Internal server error"),
 };
 
 const SESSION_UNAUTHORIZED =
-  "セッションがない、または使えない (WWW-Authenticate を付ける。セッションを作り直す)";
+  "Missing or invalid session. The response includes WWW-Authenticate. Renew the session";
 
-/** アカウントのセッションが要る入口で返しうるエラー。 */
+/** Errors for routes requiring an account session. */
 export const sessionProblems = {
   401: problemResponse(SESSION_UNAUTHORIZED),
 };
 
-/** セッションに加えて、端末の鍵の署名でも確かめる入口で返しうるエラー。 */
+/** Errors for routes requiring both a session and a device key signature. */
 export const signedSessionProblems = {
   401: problemResponse(
-    `${SESSION_UNAUTHORIZED}。WWW-Authenticate がなければ、チャレンジか署名が正しくないか、インストールが使えない (セッションを作り直しても直らない)`,
+    `${SESSION_UNAUTHORIZED}. Without WWW-Authenticate, the challenge or signature is invalid or the installation is unavailable. Renewing the session will not help`,
   ),
 };
 
 /**
- * サーバーが返した ID を送る欄。返した文字列 (小文字の UUID) をそのまま送る。
- * サーバーで小文字にそろえないのは、インストールの ID が署名する文に入り、送られた文字のまま確かめるため。
+ * Accept the exact lowercase UUID returned by the server. Normalizing case here would change
+ * installation IDs in signed messages, which we verify as sent.
  */
 export const idSchema = (description: string) =>
   z.uuid().openapi({
-    description: `${description}。サーバーが返した文字列 (小文字の UUID) をそのまま送る`,
+    description: `${description}. Send the exact lowercase UUID returned by the server`,
   });
 
-/** 端末の鍵の署名で確かめる入口の本文。チャレンジは用途ごとに出したもの。 */
+/**
+ * Request body for routes that verify a device key signature. Use a challenge issued for the
+ * intended operation.
+ */
 export const InstallationProofSchema = z
   .object({ challenge: z.string().max(512), signature: z.string().max(128) })
   .openapi("InstallationProof");

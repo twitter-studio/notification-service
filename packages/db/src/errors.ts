@@ -1,7 +1,7 @@
 /**
- * D1 の一意の制約の違反か。どの制約かは、SQLite が出す列の並び (`devices.token_fingerprint, …`) で見分ける。
- * いちばん内側のエラー (D1 のエラー) の先頭だけを見る。Drizzle が包んだエラーの文にはクエリのパラメータが入るので、
- * 文の途中まで探すと、パラメータの値で誤って判定してしまうため。
+ * Identify D1 uniqueness violations by SQLite's column list (`devices.token_fingerprint, …`).
+ * Check only the start of the innermost D1 error. Drizzle wraps messages with query parameters
+ * whose values could produce a false match.
  */
 export function isUniqueViolation(error: unknown, columns: string): boolean {
   let innermost: unknown = error;

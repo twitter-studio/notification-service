@@ -9,8 +9,8 @@ function keyOf(address?: string): string {
   );
 }
 
-describe("回数の制限で数える単位", () => {
-  it("IPv6 は /64 ごとに数え、書き方 (省略、大文字、先頭の 0、末尾の IPv4) が違っても同じ単位にする", () => {
+describe("Rate limit keys", () => {
+  it("groups IPv6 by /64 across compressed, uppercase, zero-padded, and dotted IPv4 forms", () => {
     const key = keyOf("2001:db8:1:2::1");
 
     for (const same of [
@@ -24,7 +24,7 @@ describe("回数の制限で数える単位", () => {
     expect(keyOf("2001:db8:1:3::1")).not.toBe(key);
   });
 
-  it("IPv4 を写した IPv6 と NAT64 は、書き方によらず IPv4 として数える", () => {
+  it("counts IPv4-mapped IPv6 and NAT64 as IPv4 in any notation", () => {
     for (const same of [
       "192.0.2.1",
       "::ffff:192.0.2.1",
@@ -37,13 +37,13 @@ describe("回数の制限で数える単位", () => {
     expect(keyOf("::ffff:192.0.2.2")).toBe("ip:192.0.2.2");
   });
 
-  it("前の 64 ビットが 0 のアドレスはまとめず、アドレスごとに数える", () => {
+  it("counts addresses with 64 leading zero bits individually", () => {
     expect(keyOf("::192.0.2.1")).not.toBe(keyOf("::192.0.2.2"));
     expect(keyOf("::1")).not.toBe(keyOf("::2"));
     expect(keyOf("::1")).toBe(keyOf("0:0:0:0:0:0:0:1"));
   });
 
-  it("読めない書き方と、IP がないときは、値のまま数える", () => {
+  it("uses the raw value if an IP is missing or unparseable", () => {
     for (const unreadable of [
       "2001:db8::1::2",
       "1:2:3",

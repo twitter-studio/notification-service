@@ -41,10 +41,11 @@ const settingsRoute = createRoute({
   operationId: "getNotificationSettings",
   middleware: [requireSession] as const,
   security: [{ session: [] }],
-  summary: "自分のインストールの通知状態と、中継の資格情報の公開メタデータを返す",
+  summary:
+    "Get this installation's notification status and public metadata for the account's relay credentials",
   responses: {
     200: {
-      description: "通知の設定 (秘密は含めない)",
+      description: "Notification settings without secrets",
       content: {
         "application/json": {
           schema: z
@@ -68,14 +69,17 @@ const deleteRoute = createRoute({
   operationId: "deleteNotificationAccount",
   middleware: [requireSession] as const,
   security: [{ session: [] }],
-  summary: "自分の通知アカウントの秘密と端末情報を削除する。削除専用の新しい署名を求める",
+  summary:
+    "Delete notification account secrets and device information using a fresh signature specific to deletion",
   request: {
     body: { required: true, content: { "application/json": { schema: InstallationProofSchema } } },
   },
   responses: {
-    204: { description: "削除した。セッションと中継の資格情報はもう使えない" },
+    204: {
+      description: "Account data deleted. Sessions and relay credentials are no longer valid",
+    },
     ...signedSessionProblems,
-    409: problemResponse("チャレンジはもう使われた"),
+    409: problemResponse("Challenge already used"),
     ...commonProblems,
   },
 });
@@ -85,10 +89,11 @@ const testRoute = createRoute({
   operationId: "sendTestNotification",
   middleware: [requireSession] as const,
   security: [{ session: [] }],
-  summary: "自分の確認済みで通知が有効なインストールに、固定のテスト通知を送る",
+  summary:
+    "Send a fixed test notification to the current verified installation with notifications enabled",
   responses: {
     200: {
-      description: "APNs への送信または再送の予約 (画面に届いた証明ではない)",
+      description: "Sent to APNs or scheduled for retry. Device display is unconfirmed",
       content: {
         "application/json": {
           schema: z
@@ -98,8 +103,8 @@ const testRoute = createRoute({
       },
     },
     ...sessionProblems,
-    409: problemResponse("端末がない、未確認、または通知が停止・無効"),
-    503: retryableProblemResponse("送れなかった"),
+    409: problemResponse("Device missing, unverified, paused, or invalid"),
+    503: retryableProblemResponse("Delivery failed"),
     ...commonProblems,
   },
 });

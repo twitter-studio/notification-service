@@ -1,6 +1,6 @@
-# 実際の値は置かない。APNs の .p8 は Mac から出さず、短命の署名済み JWT だけを渡す。
+# Never put actual values here. Keep the APNs .p8 file on the Mac and pass only a short-lived signed JWT.
 APNS_PROVIDER_TOKEN=
-# 32 バイトの乱数の Base64URL。検証の呼び出しを認証する。
+# Base64URL-encoded 32-byte random value for authenticating probe requests.
 PROBE_AUTH_TOKEN=
-# ISO 8601 UTC。検証窓は最長15分。期限後は、認証済みでも送らない。
+# ISO 8601 UTC. The probe window lasts at most 15 minutes. Reject even authenticated sends after expiry.
 PROBE_EXPIRES_AT=

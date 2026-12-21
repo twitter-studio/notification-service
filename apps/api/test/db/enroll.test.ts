@@ -7,8 +7,8 @@ import {
 import { describe, expect, it } from "vitest";
 import { consumedChallenge, testDb, testHash, unique } from "./helpers";
 
-describe("登録 (アカウント、インストール、中継の資格情報)", () => {
-  it("アカウントは X の ID と関係のない UUID で、インストールと資格情報と一緒に作る", async () => {
+describe("Enrollment of accounts, installations, and relay credentials", () => {
+  it("creates an account with a UUID independent of the X ID along with an installation and credential", async () => {
     const db = testDb();
     const secretHash = testHash();
 
@@ -25,7 +25,7 @@ describe("登録 (アカウント、インストール、中継の資格情報)"
     expect((await findActiveRelayCredential(db, secretHash))?.accountId).toBe(enrolled.accountId);
   });
 
-  it("同じ公開鍵で呼び直すと、新しく作らず、前のアカウントとインストールを返す", async () => {
+  it("returns the existing account and installation on retries with the same public key", async () => {
     const db = testDb();
     const publicKey = unique("key");
     const first = await enrollInstallation(db, {
@@ -47,7 +47,7 @@ describe("登録 (アカウント、インストール、中継の資格情報)"
     });
   });
 
-  it("途中で失敗したら、アカウントもインストールも残さない", async () => {
+  it("leaves no account or installation after a partial failure", async () => {
     const db = testDb();
     const takenHash = testHash();
     await enrollInstallation(db, {
@@ -73,7 +73,7 @@ describe("登録 (アカウント、インストール、中継の資格情報)"
     expect(installation?.count).toBe(0);
   });
 
-  it("1 つのアカウントに、有効なインストールは 1 つだけ", async () => {
+  it("allows only one active installation per account", async () => {
     const enrolled = await enrollInstallation(testDb(), {
       publicKey: unique("key"),
       relaySecretHash: testHash(),
@@ -87,7 +87,7 @@ describe("登録 (アカウント、インストール、中継の資格情報)"
     await expect(second.run()).rejects.toThrow(/UNIQUE/);
   });
 
-  it("止めたアカウントの公開鍵で呼び直しても、そのアカウントは返さない", async () => {
+  it("refuses to return a disabled account on retry with its public key", async () => {
     const db = testDb();
     const publicKey = unique("key");
     const first = await enrollInstallation(db, {

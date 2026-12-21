@@ -4,8 +4,8 @@ import { createApp } from "../src/app";
 import { openApiDocument } from "../src/openapi";
 import { jsonHeaders } from "./helpers/http";
 
-describe("OpenAPI の文書", () => {
-  it("所有確認の成功は必ず端末を返し、設定の端末だけが null を許す", () => {
+describe("OpenAPI specification", () => {
+  it("always returns a device after successful verification and allows null only in settings", () => {
     const schemas = openApiDocument(createApp()).components?.schemas;
     expect(schemas?.Device).toMatchObject({ type: "object" });
     expect(schemas?.NotificationSettings).toMatchObject({
@@ -13,13 +13,13 @@ describe("OpenAPI の文書", () => {
     });
   });
 
-  it("リポジトリに置いた openapi.json と同じ (API を変えたら、pnpm --filter @notification-service/api openapi で作り直す)", async () => {
+  it("matches the checked-in openapi.json (regenerate with pnpm --filter @notification-service/api openapi)", async () => {
     const document = openApiDocument(createApp());
 
     await expect(`${JSON.stringify(document, null, 2)}\n`).toMatchFileSnapshot("../openapi.json");
   });
 
-  it("セッションと中継の資格情報の要る入口に、認証の形を書く", () => {
+  it("declares security schemes for session and relay credential routes", () => {
     const { paths = {} } = openApiDocument(createApp());
     const security = (path: string, method: string) =>
       (paths[path] as Record<string, { security?: unknown }> | undefined)?.[method]?.security;
@@ -36,7 +36,7 @@ describe("OpenAPI の文書", () => {
     expect(security("/v1/enrollments", "post")).toBeUndefined();
   });
 
-  it("Authorization なしで 401 を返す入口と、文書で認証の形を書いた入口が一致する", async () => {
+  it("documents authentication on exactly the routes returning 401 without Authorization", async () => {
     const app = createApp();
     const { paths = {} } = openApiDocument(app);
     const operations = Object.entries(paths).flatMap(([path, methods]) =>

@@ -14,9 +14,10 @@ import {
 } from "./schema";
 
 /**
- * インストールを取り消す (鍵をなくしたときのリセットなど)。端末の行も消し、持っていたトークンを手放す。
- * アカウントの中継の資格情報も取り消す。v1 のアカウントはインストールを 1 つだけ持ち、取り消した後は、持ち主が資格情報を
- * 取り消す手段 (セッション) を持てないため (ADR-0007)。ほかのアカウントのもの、取り消し済みのものなら false。
+ * Revoke an installation, for example after key loss. Remove the device row to release its token
+ * and revoke the account's relay credentials. A v1 account has only one installation, so the owner
+ * loses the session needed for revocation (ADR-0007). Return false for another account's
+ * installation or a prior revocation.
  */
 export async function revokeInstallation(
   db: Db,
@@ -88,8 +89,9 @@ export async function revokeInstallation(
 }
 
 /**
- * アカウントを消す (ADR-0001 §5)。秘密と端末の情報 (インストール、端末、中継の資格情報、受け付けの記録) を消し、
- * アカウントの行は `deleted` として残す。外部キーは CASCADE にしていないので、子の行から順に、1 つのバッチで消す。
+ * Delete an account (ADR-0001 §5). Remove secrets and device data including installations,
+ * devices, relay credentials, and acceptance records. Keep the account row marked `deleted`.
+ * Without cascading foreign keys, delete child rows first in one batch.
  */
 export async function deleteAccount(
   db: Db,
@@ -131,18 +133,21 @@ export async function deleteAccount(
   return results[8].length > 0;
 }
 
-/** 使われなくなったとみなすまでの期間。アプリの起動の間隔より十分に長くする (notification-service#20、ADR-0010)。 */
+/**
+ * Allow much longer than the usual interval between launches before treating an account as
+ * abandoned (notification-service#20, ADR-0010).
+ */
 export const ABANDONED_ACCOUNT_AFTER_MS = 180 * 24 * 60 * 60 * 1000;
 
 /**
- * 使われなくなったアカウントの条件 (`notification_accounts` の行について)。有効なアカウントで、`since` (引数 `since`) より後に、
- * 次のどれもない。
- * - アプリが使ったインストール (`last_used_at`)。取り消したインストールは、取り消した時刻も使った時刻とみなす (取り消した鍵での
- *   登録し直しを拒む 403 を、取り消してから期間のあいだ続けるため)。
- * - 使われた、取り消していない中継の資格情報で、アカウントに送れる端末 (確かめた端末で、有効なもの) があるもの。アプリを開かずに
- *   通知だけを受けている利用者は消さない。送れる端末のないアカウントの資格情報 (鍵をなくした後の古い資格情報、漏れた資格情報) が
- *   使われても、使ったとはみなさない。APNs が無効と返した確かめた端末も、端末の掃除で消えるまで (30 日) は送れる端末に数える
- *   (サーバーの設定の誤り、sandbox と production の取り違えなどでも無効と返るので、その夜に利用者を消さないため)。
+ * A `notification_accounts` row is abandoned if the account is active and has neither installation
+ * use nor qualifying relay activity since `since`. Include revocation time as installation use
+ * alongside `last_used_at` to preserve the 403 response to re-enrollment with a revoked key
+ * throughout retention. Relay activity requires use of an unrevoked credential and a verified,
+ * eligible device. This protects users who receive notifications without opening the app. Ignore
+ * leaked or stale credential use when no device can receive notifications. Count verified devices
+ * invalidated by APNs until cleanup after 30 days so configuration errors or a sandbox/production
+ * mix-up cannot delete users overnight.
  */
 function abandoned(since: string): string {
   return `
@@ -163,7 +168,7 @@ function abandoned(since: string): string {
           AND devices.state IN ('active', 'invalidated') AND devices.verified_at IS NOT NULL))`;
 }
 
-/** 使われなくなったアカウントを、`afterRowid` より後ろ (rowid の順) から `limit` 件まで探す。 */
+/** Find up to `limit` abandoned accounts in rowid order after `afterRowid`. */
 export async function findAbandonedAccounts(
   db: Db,
   input: { since: Date; afterRowid?: number },
@@ -182,9 +187,10 @@ export async function findAbandonedAccounts(
 }
 
 /**
- * 使われなくなったアカウントを消す (`deleteAccount` と同じものを消す)。消す直前にもう一度確かめ、使われていたら何もしない。
- * 1 つのバッチで、先にアカウントに消した印 (`deleted` と、この呼び出しの時刻) を付け、その印が付いたときだけ子の行を消す。
- * 端末の行は、状態に関わらず消す (利用者が止めた行、引き継がれなかった確かめたままの行も)。消したら true。
+ * Recheck for activity before deleting the same data as `deleteAccount`. In one batch, mark the
+ * account `deleted` with this call's timestamp and delete child rows only if that marker was set.
+ * Remove devices in every state, including paused devices and verified devices whose tokens have
+ * not transferred. Return true on deletion.
  */
 export async function deleteAbandonedAccount(
   db: Db,
@@ -217,7 +223,10 @@ export async function deleteAbandonedAccount(
   return (mark?.results.length ?? 0) > 0;
 }
 
-/** 端末の鍵を確かめた削除。チャレンジ消費・権限の再確認・秘密の削除を同じバッチで行う (ADR-0012)。 */
+/**
+ * Device-key-authorized deletion. Consume the challenge, recheck permissions, and remove secrets
+ * in the same batch (ADR-0012).
+ */
 export async function deleteAccountFromInstallation(
   db: Db,
   input: {
@@ -241,7 +250,8 @@ export async function deleteAccountFromInstallation(
         SELECT 1 FROM installations WHERE id = ?2 AND account_id = ?1 AND revoked_at IS NULL
       ) RETURNING id`)
       .bind(input.accountId, input.installationId, now.getTime()),
-    // 先に親を deleted にして、取り消されたインストールからは子を消さない。既に deleted の子を掃除してもよい。
+    // Mark the parent deleted first so revoked installations cannot remove children. Cleaning up
+    // children of an already deleted account is safe.
     ...[
       "DELETE FROM delivery_dedup WHERE account_id = ?1",
       "DELETE FROM relay_usage WHERE account_id = ?1",

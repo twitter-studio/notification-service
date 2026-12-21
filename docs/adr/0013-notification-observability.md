@@ -1,72 +1,72 @@
-# ADR-0013: 通知の集計ログと監視の判定
+# ADR-0013: Aggregate notification logs and alert rules
 
 Status: Accepted / 2026-11-04
 
-## 背景
+## Context
 
-QA-001 で、通常配信・Queue の経路・通知タップの実機証拠はそろった。一方、再送・破棄・HTTP エラーを識別子や本文なしで集計する記録と、警報の判定が不足していた。外部の例外では `message` だけでなく `name` にも秘密が入りうる。
+QA-001 collected physical-device evidence for normal delivery, the queue path and notification taps. We still needed aggregate records of retries, discards and HTTP errors without identifiers or bodies, plus rules for triggering alerts. External exceptions may contain secrets in both `message` and `name`.
 
-## 決定
+## Decision
 
-- `src/telemetry.ts` のイベント別スキーマで項目と値を限定する。余分な項目は取り除き、不正なイベントは記録せず、配信を止めない。
-- `console.info` にオブジェクトを渡す。Workers Logs が構造のあるフィールドとして扱える形にし、既存の固定エラーログも併用する。
-- `http_request`: サーバーが生成した `request_id` と HTTP `status` のみ。要求の URL、path、query、ヘッダー、本文、IP は渡さない。
-- `notification_accepted`: `request_id` と `accepted` / `duplicate`。APNs への到達とは区別する。送り先なしでも accepted となる。
-- `apns_response`: HTTP status と alert / background のみ。APNs の200は受け付けであり、実機表示の証拠とはしない。
-- `delivery_retry`: 最初の Queue 投入 / consumer の再予約、consumer 試行番号、遅延秒数のみ。
-- `delivery_discarded`: 試行上限、不正形式、期限外、権限失効、端末の停止・更新による不一致を固定の理由で区別する。
-- アカウント、インストール、端末、通知、APNs の ID、指紋、トークン、暗号文、署名鍵、JWT、所有確認 code、外部の応答本文、例外の値は新しい集計へ含めない。既存の例外名・掃除失敗のアカウントIDのログも除く。
-- `redact_query_string = true` でプラットフォームが残す URL から query を除く。invocation logs と traces は引き続き無効にする。プラットフォームが付ける metadata までアプリのテストで安全と証明したとはみなさず、実環境で別に確認する。認証ヘッダーの自動秘匿には依存しない。
+- Restrict fields and values with per-event schemas in `src/telemetry.ts`. Strip extra fields and skip logging malformed events without blocking delivery.
+- Pass objects to `console.info` so Workers Logs can treat them as structured fields. Keep existing fixed error logs alongside them.
+- `http_request` includes only the server-generated `request_id` and HTTP `status`. Omit the request URL, path, query, headers, body and IP.
+- `notification_accepted` includes `request_id` and `accepted` or `duplicate`. This measures relay acceptance separately from APNs delivery. Even events without destinations may be accepted.
+- `apns_response` includes only HTTP status and alert or background. APNs 200 indicates acceptance and cannot establish on-device display.
+- `delivery_retry` includes only initial enqueue or consumer rescheduling, consumer attempt number and delay in seconds.
+- `delivery_discarded` uses fixed reasons to distinguish exhausted attempts, malformed data, expiration, lost authorization and a mismatch after device disabling or update.
+- Exclude account, installation, device, notification and APNs IDs, fingerprints, tokens, ciphertext, signing keys, JWTs, verification codes, external response bodies and exception values from new aggregates. Remove existing logs of exception names and account IDs on cleanup failures too.
+- Set `redact_query_string = true` to remove queries from platform-recorded URLs. Keep invocation logs and traces disabled. Application tests cannot establish the safety of metadata added by the platform. Check it separately in the live environment. Never rely on automatic authentication header redaction.
 
-## 警報の判定
+## Alert rules
 
-`src/monitoring.ts` は5分の完全な集計を検証する。項目の欠落、余分な項目、負数、総数と矛盾する分類数は `invalid`。取得失敗を0件へ置き換えない。集計値と raw logs は別の入力であり、CLI に raw logs を渡さない。
+`src/monitoring.ts` validates a complete five-minute aggregate. Missing or extra fields, negative counts and subtotals inconsistent with the total are `invalid`. Never replace a retrieval failure with zero. Aggregate data and raw logs are distinct inputs. Never pass raw logs to the CLI.
 
-| 条件                      | 初期閾値                                  |
-| ------------------------- | ----------------------------------------- |
-| APNs の403 / 再送打ち切り | 1件以上                                   |
-| HTTP の5xx                | 5件以上、かつ5%以上                       |
-| HTTP の401・403           | 計20件以上、かつ10%以上                   |
-| HTTP の429                | 10件以上、かつ20%以上                     |
-| APNs の5xx                | 5件以上、かつ5%以上                       |
-| APNs の429                | 5件以上、かつ10%以上                      |
-| Queue の停滞              | 件数またはbytes > 0、最古の age >= 3300秒 |
+| Condition                     | Initial threshold                                 |
+| ----------------------------- | ------------------------------------------------- |
+| APNs 403 or exhausted retries | At least 1                                        |
+| HTTP 5xx                      | At least 5 and at least 5%                        |
+| HTTP 401 and 403              | At least 20 combined and at least 10%             |
+| HTTP 429                      | At least 10 and at least 20%                      |
+| APNs 5xx                      | At least 5 and at least 5%                        |
+| APNs 429                      | At least 5 and at least 10%                       |
+| Stalled queue                 | Count or bytes > 0 and oldest age >= 3300 seconds |
 
-Queue の閾値は、5xx の初回990秒と次の1980秒、通信の待ち時間を含む通常の上限より長くする。一定の通知量を保証する SLO ではなく、招待制 sandbox の初期値。運用後の観測で調整する。
+Set the queue threshold above the normal maximum, including the initial 990-second and subsequent 1980-second delays for 5xx and network waits. These starting values for the invitation-only sandbox provide no SLO for notification volume. Tune them based on operational observations.
 
-`pnpm --filter @notification-service/api check-alerts <aggregate.json>` は正常0、警報2、不正・読取失敗1で終了する。固定の警報名だけを出力する。定期取得、Cloudflare Monitors の登録、メール等への送信は行わない。実際のデータ取得、定期判定、受信先への到達は運用の受け入れゲートとして別に確認する。
+`pnpm --filter @notification-service/api check-alerts <aggregate.json>` exits with 0 for healthy, 2 for an alert and 1 for invalid input or a read failure. It prints only fixed alert names. It performs no scheduled polling, Cloudflare Monitors registration or email or other delivery. Verify live data retrieval, scheduled evaluation and receipt by the destination separately as operational acceptance gates.
 
-## 採らなかった案
+## Alternatives considered
 
-- すべての要求や例外を保存して後から秘匿する: 秘密がいったん保存されてしまう。
-- アカウントIDやトークンの指紋で集計する: 配信異常の検知には総数で足り、不要な識別子を運営ログへ増やす。
-- APNs の再送を短縮して実験する: Apple の5xxの待機条件と実運用を確かめる試験にならない。
-- 運営 Worker に障害注入用の公開入口を足す: 実端末・実 DB の配信と混ざる。実環境の故障試験は分離した構成で行う。
+- **Save all requests and exceptions, then redact them.** Secrets would already have been stored.
+- **Aggregate by account ID or token fingerprint.** Totals suffice to detect delivery anomalies. Additional identifiers in operator logs are unnecessary.
+- **Shorten APNs retry delays for experiments.** This would fail to test Apple's 5xx wait requirement or real operating conditions.
+- **Expose a fault injection endpoint on the operator's Worker.** Tests would mix with real devices and database-backed delivery. Use an isolated configuration for live fault tests.
 
-## 根拠
+## References
 
-- [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/): オブジェクトのログと invocation logs の無効化
-- [Monitors](https://developers.cloudflare.com/notifications/monitors/): 定期 query と検知・通知
-- [Telemetry query API](https://developers.cloudflare.com/api/resources/workers/subresources/observability/subresources/telemetry/methods/query/): 現行の必要権限は Workers Observability Write
+- [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) covers logging objects and disabling invocation logs.
+- [Monitors](https://developers.cloudflare.com/notifications/monitors/) covers scheduled queries, detection and notification.
+- [Telemetry query API](https://developers.cloudflare.com/api/resources/workers/subresources/observability/subresources/telemetry/methods/query/) currently requires Workers Observability Write.
 
-## 実環境の metadata (2026-11-04)
+## Live metadata (2026-11-04)
 
-専用の観測用トークンで実環境の集計 API が200になった。既存のアプリログ2件の metadata には HTTP method・URL・path があり、headers はなかった。アプリのログを限定してもプラットフォーム側の URL が消えるとは限らないため、query の秘匿設定を明示する。path は引き続き残りうる。URL に資格情報を載せない API 契約は維持し、任意の path を含めた完全な匿名化を達成したとはしない。
+The aggregate API in the live environment returned 200 with a dedicated observability token. Metadata for two existing application logs contained HTTP method, URL and path, with no headers. Restricting app logs may leave platform URLs intact, so explicitly configure query redaction. Paths may still remain. Retain the API contract forbidding credentials in URLs. We cannot claim complete anonymization of arbitrary paths.
 
-## SQL監視の具体化
+## SQL monitoring implementation
 
-[制約 #35](https://github.com/twitter-studio/notification-service/issues/35) により、statusのJSON属性をCASE / countIf内で集計するSQLは422となった。検証済みstatusから `server_error_count`・`auth_error_count`・`throttled_count` の0/1値を作り、直接のSUMとCOUNTで同じ件数・割合の閾値を表す。受信したカウンターの値は使わない。
+Due to [limitation #35](https://github.com/twitter-studio/notification-service/issues/35), SQL aggregating a status JSON attribute inside CASE or countIf returned 422. Derive 0/1 values for `server_error_count`, `auth_error_count` and `throttled_count` from validated statuses and use direct SUM and COUNT to apply the same count and percentage thresholds. Ignore incoming counter values.
 
-Queueは既存Workerの5分Cronで `metrics()` を呼び、件数と最古の待機秒数だけを `queue_state` に記録する。取得失敗や最古時刻の欠落は固定の `queue_metrics_unavailable` とし、正常な空の状態にしない。5分Cronは1日288回。要求・CPU・ログの使用量が増えるため招待数拡大前の費用検証に含める。
+The existing Worker calls `metrics()` from a five-minute Cron and records only queue count and oldest wait in seconds in `queue_state`. On retrieval failure or missing oldest timestamp, emit the fixed `queue_metrics_unavailable` event. Never report a healthy empty queue on failure. The five-minute Cron runs 288 times per day. Include the additional requests, CPU and logs in cost checks before expanding invitations.
 
-`ops/notification-monitors.json` は宛先をプレースホルダーにした無効状態の定義。対象は固定アカウントと通知Workerのみ。基本8条件に加え、Queueの観測失敗1件、10分間のQueue heartbeat欠測にも警報を出す。実アカウントでカスタム監視の上限が5件だったため、条件を変えず、重大異常・HTTP率・APNs率・heartbeat欠測の4系統にまとめる。評価は5分ごと、再通知は1時間ごと。実アカウントの `logs.workersLogs` は5分の無効policyを受理した。この結果をLog Explorerの最小10分の制約へ一般化しない。
+`ops/notification-monitors.json` contains disabled definitions with placeholder destinations. Scope them to the fixed account and notification Worker only. In addition to the 8 base conditions, alert on a single queue observation failure or 10 minutes without a queue heartbeat. The live account allowed only 5 custom monitors, so preserve all conditions in 4 groups covering critical failures, HTTP rates, APNs rates and missing heartbeats. Evaluate every 5 minutes and repeat notifications hourly. The live account's `logs.workersLogs` accepted a disabled five-minute policy. This result does not change the separate 10-minute minimum in Log Explorer.
 
-API Tokens の権限は Workers Observability Edit に加え、オーナーが Account Analytics Read と Notifications Edit を承認・追加した。秘密は引き続きMacの保護ファイルのみで読む。メール宛先や資格情報を定義ファイルへ書き込まない。定期評価と到達の確認前に、警報運用が完了したとはしない。
+In addition to Workers Observability Edit, the owner approved and added Account Analytics Read and Notifications Edit to the API token permissions. Continue reading secrets only from protected files on the Mac. Keep email destinations and credentials out of the definitions. Verify scheduled evaluation and actual delivery before declaring alerting operational.
 
-## 概算の件数とbytesの併用
+## Use both approximate counts and bytes
 
-隔離した実Queueで、再送待ちのデータが残る間に件数0・bytes559・最古時刻ありを観測した。後の読み取りでは件数1となった。APIは分散したbest-effortの概算値であるため、件数だけでageを0へ変えない (#39)。件数とbytesは観測値のまま記録し、どちらかが正なら最古時刻からageを計算する。最古時刻が不明なら取得不能とする。CLIと定期監視も両方を判定に使う。識別子・内容は追加しない。
+A real isolated queue with pending retry data reported count 0, bytes 559 and an oldest timestamp. A later read returned count 1. The distributed API gives best-effort estimates, so a zero count alone must never reset age to zero (#39). Keep the observed count and bytes unchanged. If either is positive, compute age from the oldest timestamp. Report metrics as unavailable if that timestamp is unknown. Both the CLI and scheduled monitoring check both values. Add no identifiers or content.
 
-SQL内へJSONのOR条件を増やすと422 `recursion limit exceeded` になった。浅いOR条件は200、JSON値の加算は422、判定済みの単一数値属性は200だった。検証済みの件数・bytesから `backlog_present` の0/1だけを導出し、native監視はこれを比較する。呼び出し元が渡す `backlog_present` は使わない。件数やbytesの実測値は書き換えない。
+Adding JSON OR conditions to SQL produced 422 `recursion limit exceeded`. Shallow OR conditions returned 200, addition of JSON values returned 422 and a single precomputed numeric attribute returned 200. Derive a 0/1 `backlog_present` from validated count and bytes for native monitors to compare. Ignore any caller-supplied `backlog_present`. Preserve measured count and bytes.
 
-App Attestのassertion拒否では、固定の処理段階（decode / authenticator / counter / signature_format / signature_check）だけを記録する。署名、key ID、receipt、入力と例外は記録しない。
+On App Attest assertion rejection, log only a fixed processing stage (decode / authenticator / counter / signature_format / signature_check). Omit signatures, key IDs, receipts, inputs and exceptions.

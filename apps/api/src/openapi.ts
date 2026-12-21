@@ -1,8 +1,9 @@
 import type { createApp } from "./app";
 
 /**
- * 公開の API の OpenAPI 3.1 の文書 (設計書 §4)。アプリの Swift のクライアント (IOS-002) は、これから作る。
- * Worker の入口としては出さない (運営の API の形を外から探る手がかりにしないため)。リポジトリの openapi.json に置き、テストで比べる。
+ * OpenAPI 3.1 specification for the public API (design §4). Generate the app's Swift client from
+ * it (IOS-002). Keep it in openapi.json and compare it in tests. Avoid exposing a Worker endpoint
+ * that reveals API structure.
  */
 export function openApiDocument(app: ReturnType<typeof createApp>) {
   return app.getOpenAPI31Document({
@@ -10,7 +11,7 @@ export function openApiDocument(app: ReturnType<typeof createApp>) {
     info: {
       title: "notification-service",
       version: "1",
-      description: "Tweetbox の通知の中継 API (twitter-studio/notification-service)。",
+      description: "Tweetbox notification relay API (twitter-studio/notification-service).",
     },
   });
 }

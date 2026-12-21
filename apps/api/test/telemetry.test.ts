@@ -6,8 +6,8 @@ const CANARY = "private-canary-do-not-log";
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("秘密を含めない監視", () => {
-  it("App Attestの拒否は固定段階だけを残す", () => {
+describe("Monitoring without secrets", () => {
+  it("records only a predefined stage for App Attest rejections", () => {
     const logs = vi.spyOn(console, "info").mockImplementation(() => {});
     const event = {
       event: "app_attest_assertion_rejected" as const,
@@ -28,7 +28,7 @@ describe("秘密を含めない監視", () => {
     expect(JSON.stringify(logs.mock.calls)).not.toContain(CANARY);
   });
   it.each([200, 401, 403, 429, 503])(
-    "HTTP %s をサーバーの request ID で1回だけ数える",
+    "counts HTTP %s once using the server's request ID",
     async (status) => {
       const logs = vi.spyOn(console, "info").mockImplementation(() => {});
       const app = createApp();
@@ -63,7 +63,7 @@ describe("秘密を含めない監視", () => {
   );
 
   it.each([200, 401, 403, 429, 499, 500, 599])(
-    "APNs %s のカウンターはstatusだけから決まる",
+    "derives APNs %s counters solely from status",
     (status) => {
       const logs = vi.spyOn(console, "info").mockImplementation(() => {});
       recordTelemetry({ event: "apns_response", status, push_type: "alert" });
@@ -82,7 +82,7 @@ describe("秘密を含めない監視", () => {
     },
   );
 
-  it("Queueの待機判定は受け取ったカウンターを使わず、件数とbytesから決まる", () => {
+  it("determines queue backlog from count and bytes, ignoring supplied counters", () => {
     const logs = vi.spyOn(console, "info").mockImplementation(() => {});
     Reflect.apply(recordTelemetry, undefined, [
       {
@@ -108,7 +108,7 @@ describe("秘密を含めない監視", () => {
     expect(JSON.stringify(logs.mock.calls)).not.toContain(CANARY);
   });
 
-  it("型を通らない呼び出しでも、未宣言の値や不正なログを記録しない", () => {
+  it("drops undeclared values and invalid logs even for untyped calls", () => {
     const logs = vi.spyOn(console, "info").mockImplementation(() => {});
     Reflect.apply(recordTelemetry, undefined, [
       {
@@ -138,7 +138,7 @@ describe("秘密を含めない監視", () => {
     expect(JSON.stringify(logs.mock.calls)).not.toContain(CANARY);
   });
 
-  it("例外の name・message・cause に入った値を500の応答にもログにも残さない", async () => {
+  it("excludes exception names, messages, and causes from 500 responses and logs", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const logs = vi.spyOn(console, "info").mockImplementation(() => {});
     const app = createApp();

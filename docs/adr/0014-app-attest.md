@@ -1,45 +1,45 @@
-# ADR-0014: App Attestによる登録とセッション更新
+# ADR-0014: Enrollment and session renewal with App Attest
 
-Status: Accepted / 2026-11-04（sandbox実機検証済み）
+Status: Accepted / 2026-11-04 (verified on a physical device in the sandbox)
 
-## 背景
+## Context
 
-AUTH-003は、招待コードだけで受け付けていた登録にAppleの検証結果を結び付ける。Secure Enclaveのインストール鍵は維持し、App Attestの鍵で同じ要求を証明する。確認済みの登録を招待コードだけの認証へ戻さない。
+AUTH-003 binds Apple verification to enrollment, which previously required only an invitation code. Keep the Secure Enclave installation key and prove the same request with the App Attest key. Never downgrade a verified enrollment to invitation-only authentication.
 
-## 決定
+## Decision
 
-- 登録・セッション更新の`app_attest`は、`kind`（attestation / assertion）、32バイトの`key_id`、CBORの`data`を持つ。バイト列は既存の正規Base64URLで送る。clientDataはADR-0006の署名対象のUTF-8、Appleへ渡すclientDataHashはそのSHA-256。同じチャレンジ・用途・インストール鍵またはIDへ両方の証明を結び付ける。
-- CBORはcborg、ASN.1・X.509・CMSはPKI.js / ASN1.js、暗号処理はWorkersのWebCryptoを使う。公開から3日以上経過した版に固定する。AppleのApp Attestation RootとApple Root CA G3はコードに公開の定数として固定し、要求や環境変数からtrust anchorを受けない。検証中にAIA・OCSP等の外部URLを取得しない。
-- attestationの証明書の署名・有効期間・CA制約・固定rootまでの鎖、nonce拡張、P-256公開鍵、key ID、credential ID、COSE鍵を照合する。RP ID、初回counter=0、AAGUID、配布区分も検証する。開発はcategory 3、productionはTestFlightの2とApp Storeの4だけ。Enterprise / ad-hoc等は受けない。
-- Apple公式検証ガイドのattestationサンプルは、拡張を含んでもflagsが`0x40`でED bitが0だった（2026-11-04に公開CBORを解析して確認）。同日のiPhone 16 / iOS 27.3のassertionは`0xc0`で、37バイトのヘッダー直後にAppleの拡張があった。構造をAT bitだけで決めず、処理の用途で決め、ED bitの有無に関わらず拡張を必ず解析・検証する。attestationは`0x40/0xc0`、assertionは`0x00/0x80/0xc0`を受け付け、それ以外は拒む。RP ID・配布区分・署名・増加counterの検証はすべて必須とする。
-- receiptは別にCMS署名とApple Root CA G3までの鎖を検証し、App ID・attested key・ATTEST・生成から5分以内（未来の許容は1分）を照合する。署名証明書はApple公開例のApp Attest receipt用OID `1.2.840.113635.100.12.15`を必要とする。これは署名用途を限定するサービスのポリシーであり、Apple公開例から推定した条件。開発用実機の初回証明でも確認した。
-- 初回の検証結果は`installation_attestations`に保存し、`installations.attestation_state=verified`にする。key IDは全インストールで一意。receiptは`DEVICE_TOKEN_KEYS`の現行AES-GCM鍵で、独立した用途名・形式`ar1`・暗号鍵ID・App Attest key IDをAADとして暗号化する。平文・暗号文・鍵ID・証明書・key IDをログへ出さない。
-- 鍵のローテーションではAPNsトークンだけでなくreceiptの`ar1.<鍵ID>.`の行も数える。古いreceiptが残るあいだ古い暗号鍵を削除しない。receiptを別用途・別key IDへコピーして復号できない。アカウントの明示削除と180日未使用の削除でreceiptの行も消す。取り消し済みinstallationの行は従来の保持期間まで残す。
-- assertionの署名対象はAppleの手順に従い、`nonce = SHA256(authenticatorData || SHA256(clientData))`とする。ECDSA-SHA256のWebCryptoにはnonceを渡す。合成データを直接渡す署名は受けない。
-- 確認済みの登録では再登録とセッション更新に同じApp Attest鍵のassertionを必要とする。RP ID・配布区分・署名・増加counterを検証し、D1の同じバッチでチャレンジ消費、counterの比較交換、セッション作成を行う。counter更新の直後の`changes()=1`でセッション作成を限定する。同じcounterの競合は1件だけ成功する。初回昇格時には古い未確認セッションを削除する。
-- App Attest鍵がinvalidKeyとなった場合は、新しい鍵の初回attestationと既存のインストール鍵の署名で置き換える。新しいkey IDを必要とし、旧key IDのCAS、receipt更新、counter=0、旧セッション破棄を同じバッチで行う。App Attestの検証省略や招待コードだけの鍵置換は許さない。
-- 確認済みの登録の再登録は既存installationだけを更新する。読み取り後に削除が競合しても、assertionだけで新しいpending登録を作らない。
-- 初回attestationが必要な登録、または保存済みkey IDと異なる鍵のassertionが来たら、インストール鍵の署名を検証した後に428を返す。App Attestが成功した後に通信が切れても、クライアントはまず同じ鍵のassertionで回復を試し、サーバーに未登録と確認できた場合に限り初回attestationをやり直せる。
-- 登録の本文だけ96KiB、セッション更新だけ16KiBに上限を広げ、他のAPIは4KiBを維持する。復号後のattestationは64KiB、assertionは8KiBまで。入力の詳細を含まない固定エラーを返す。
+- For enrollment and session renewal, `app_attest` contains `kind` (attestation or assertion), a 32-byte `key_id` and CBOR `data`. Use the existing canonical Base64URL encoding for bytes. Use the UTF-8 signed message from ADR-0006 as clientData and its SHA-256 as the clientDataHash sent to Apple. Bind both proofs to the same challenge, purpose and installation key or ID.
+- Use cborg for CBOR, PKI.js / ASN1.js for ASN.1, X.509 and CMS, and Workers Web Crypto for cryptographic operations. Pin versions released at least 3 days earlier. Pin Apple's App Attestation Root and Apple Root CA G3 as public constants in code. Reject trust anchors from requests or environment variables. Never fetch external URLs such as AIA or OCSP during verification.
+- Verify attestation certificate signatures, validity periods, CA constraints and the chain to the pinned root. Match the nonce extension, P-256 public key, key ID, credential ID and COSE key. Also validate the RP ID, initial counter of 0, AAGUID and distribution category. Allow category 3 in development and only TestFlight (2) and App Store (4) in production. Reject Enterprise, ad hoc and other distribution methods.
+- Apple's official validation guide attestation sample had flags `0x40` with the ED bit clear despite including extensions, confirmed by parsing the public CBOR on 2026-11-04. An iPhone 16 running iOS 27.3 that day produced an assertion with `0xc0` and Apple extensions directly after the 37-byte header. Determine the structure by operation. The AT bit alone is insufficient. Always parse and validate extensions regardless of the ED bit. Allow `0x40/0xc0` for attestations and `0x00/0x80/0xc0` for assertions. Reject all other values. Always verify the RP ID, distribution category, signature and increasing counter.
+- Independently verify the receipt's CMS signature and chain to Apple Root CA G3. Check App ID, attested key, ATTEST and issuance within 5 minutes, allowing 1 minute of future skew. Require the signing certificate to include Apple's App Attest receipt OID `1.2.840.113635.100.12.15`. This service policy restricts signing purpose based on an inference from Apple's public example. We also confirmed it during initial attestation on a physical development device.
+- Store the initial verification result in `installation_attestations` and set `installations.attestation_state=verified`. Keep key IDs unique across installations. Encrypt the receipt with the current AES-GCM key in `DEVICE_TOKEN_KEYS`. Use a distinct purpose, format `ar1`, encryption key ID and App Attest key ID as AAD. Never log plaintext, ciphertext, encryption key IDs, certificates or App Attest key IDs.
+- During rotation count both APNs token rows and receipt rows beginning with `ar1.<key ID>.`. Retain old encryption keys while old receipts remain. A receipt copied to another purpose or key ID cannot be decrypted. Delete receipt rows on explicit account deletion and after 180 days of inactivity. Retain rows for revoked installations through the existing retention period.
+- Follow Apple's procedure for the assertion signature input, `nonce = SHA256(authenticatorData || SHA256(clientData))`. Pass the nonce to Web Crypto ECDSA-SHA256. Reject signatures made by passing the concatenated data directly.
+- For verified enrollments, require an assertion from the same App Attest key on re-enrollment and session renewal. Validate RP ID, distribution category, signature and increasing counter. In one D1 batch, consume the challenge, compare and swap the counter and create the session. Gate session creation on `changes()=1` immediately after the counter update. Only one concurrent request with the same counter succeeds. On first promotion to verified, delete old unverified sessions.
+- If an App Attest key returns invalidKey, replace it using initial attestation for a new key and a signature from the existing installation key. Require a new key ID. In one batch, compare and swap the old key ID, update the receipt, reset the counter to 0 and discard old sessions. Never skip App Attest verification or replace a key using an invitation alone.
+- Re-enrollment of a verified installation updates only that installation. Even if deletion races with the read, an assertion alone must never create a new pending enrollment.
+- When enrollment requires initial attestation or an assertion uses a key different from the stored key ID, verify the installation key signature before returning 428. If the connection drops after App Attest succeeds, the client first attempts recovery with an assertion from the same key. Repeat initial attestation only after confirming that the server lacks the registration.
+- Raise the body size limit to 96 KiB for enrollment and 16 KiB for session renewal only. Keep other APIs at 4 KiB. Limit decoded attestations to 64 KiB and assertions to 8 KiB. Return fixed errors without input details.
 
-## 開発・未対応環境と切り替え
+## Development, unsupported environments and rollout
 
-`APP_ATTEST_POLICY` は mode、appId、environment を指定する。不正な設定では処理を閉じる。ビルド番号は判定に使わず、アプリの更新だけで Worker を再配置する必要はない。
+`APP_ATTEST_POLICY` specifies mode, appId and environment. Fail closed on invalid configuration. Ignore build numbers so app updates alone require no Worker redeployment.
 
-- `invite_only`：sandbox導入中の設定。登録には有効な招待コードも必要。証明を提供できないSimulator等はpendingのまま登録できる。提供した証明が不正なら招待コードへfallbackしない。確認済みの登録は証明を省略できない。
-- `required`：公開時の設定。招待コードを必要とせず、検証済みの登録だけを受ける。Simulator・App Attest未対応端末・Apple障害は登録を拒否する。既存pendingのbearerも拒否し、初回証明を付けたセッション更新で昇格させる。`not_supported`というクライアント申告を信頼しない。
-- `required_with_invite`：配布前の実機検証用。登録には有効な招待コードとApp Attest証明の両方を求める。セッションの発行・利用には `required` と同じ証明・検証状態を求める。
-- environmentを跨いで鍵を使わない。App ID prefixはTeam IDと同一とは限らないため、Apple Developerの対象IDで照合する。旧版の署名済みentitlementと実機検証で確認した値は`PU5HXZ4FZ2.com.twitter-studio.Tweetbot`。Tweetbox は [ADR-0016](0016-tweetbox.md) の設定を別途照合する。
-- iOSはApp Attestのkey IDをThisDeviceOnlyのKeychainでインストール鍵と一緒に保存する。要求を直列化し、assertionの生成・送信順序を保つ。AppleのserverUnavailableでは同じ鍵とclientDataHashを再試行する。鍵の作り直しを要求のたびに行わない。再インストールは新しいidentityとする。
-- fraud metricの取得・refreshは含めない。Appleへreceiptを送る処理とDeviceCheckの署名秘密は別の運用判断とする。現行のtopic限定APNs鍵を流用しない。
+- `invite_only` is the sandbox rollout mode. Enrollment also requires a valid invitation code. Environments unable to produce proof, such as Simulator, may enroll as pending. Never fall back to the invitation code on invalid proof. Verified enrollments cannot omit proof.
+- `required` is the public mode. Require verified enrollment without an invitation code. Reject enrollment from Simulator, unsupported devices or during an Apple outage. Reject existing pending bearer tokens too. Promote pending installations through session renewal with initial attestation. Never trust a client's `not_supported` claim.
+- `required_with_invite` is for pre-distribution device testing. Require both a valid invitation and App Attest proof at enrollment. Apply the same proof and verification state requirements as `required` to session issuance and use.
+- Keep keys separate by environment. The App ID prefix may differ from the Team ID. Check it against the target identifier in Apple Developer. The previous app's signed entitlement and physical-device testing confirmed `PU5HXZ4FZ2.com.twitter-studio.Tweetbot`. Check the Tweetbox settings in [ADR-0016](0016-tweetbox.md) separately.
+- On iOS, store the App Attest key ID with the installation key in Keychain using ThisDeviceOnly. Serialize requests to preserve assertion generation and transmission order. On Apple's serverUnavailable, retry with the same key and clientDataHash. Avoid regenerating keys per request. Treat a reinstall as a new identity.
+- Exclude fraud metric retrieval and refresh. Sending receipts to Apple and managing a DeviceCheck signing secret require a separate operational decision. Never reuse the current topic-specific APNs key.
 
-## 検証と配置のゲート
+## Verification and deployment gates
 
-合成CA・鍵をその場で生成し、実際の証明書署名・CMS署名・assertion署名をworkerdで検証する。偽CA、改ざん、challenge・App ID・環境の不一致、期限切れ、counter再利用、同時更新とアカウント削除を検証する。合成fixtureはApple実機との互換性の証拠にしない。
+Generate synthetic CAs and keys at test time and verify actual certificate, CMS and assertion signatures in workerd. Test fake CAs, tampering, challenge, App ID and environment mismatches, expiration, counter reuse, concurrent updates and account deletion. Synthetic fixtures cannot establish compatibility with physical Apple devices.
 
-実機で初回attestationと次のassertionを確認するまで招待制を外さない。最新のApple資料の拡張名・receiptの鍵フィールド・署名用途の実形式もその際に照合する。Appleのcapability・プロファイル変更、D1 migrationとWorker配置はオーナーの承認後に行う。自動署名を維持する。production切り替えは別に承認を得る。
+Keep invitations mandatory until a physical device completes both initial attestation and the next assertion. At that time, check actual extension names, receipt key fields and signing purposes against the latest Apple documentation. Obtain owner approval before changing Apple capabilities or profiles, migrating D1 or deploying a Worker. Retain automatic signing. Obtain separate approval for production cutover.
 
-## 参照（2026-11-04確認）
+## References (checked 2026-11-04)
 
 - [Validating apps that connect to your server](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server)
 - [Establishing your app’s integrity](https://developer.apple.com/documentation/devicecheck/establishing-your-app-s-integrity)
@@ -47,5 +47,5 @@ AUTH-003は、招待コードだけで受け付けていた登録にAppleの検�
 - [Attestation object validation guide](https://developer.apple.com/documentation/devicecheck/attestation-object-validation-guide)
 - [Apple Private PKI](https://www.apple.com/certificateauthority/private/)
 
-- [appattest-swift の assertion 検証（df0d85a）](https://github.com/zunda-pixel/appattest-swift/blob/df0d85a46f091c4b0affb6d1ee1e9b4cfc75ad1e/Sources/AppAttest/VerifyAssertion.swift): nonceをDataとしてP256の署名検証へ渡す実装を照合。
-- [同 assertion の構造](https://github.com/zunda-pixel/appattest-swift/blob/df0d85a46f091c4b0affb6d1ee1e9b4cfc75ad1e/Sources/AppAttest/Assertion.swift): iOS 27のAT flagとoffset 37の扱いを照合。
+- [appattest-swift assertion verification (df0d85a)](https://github.com/zunda-pixel/appattest-swift/blob/df0d85a46f091c4b0affb6d1ee1e9b4cfc75ad1e/Sources/AppAttest/VerifyAssertion.swift) confirmed the implementation passes the nonce as Data to P256 signature verification.
+- [Assertion structure in the same version](https://github.com/zunda-pixel/appattest-swift/blob/df0d85a46f091c4b0affb6d1ee1e9b4cfc75ad1e/Sources/AppAttest/Assertion.swift) confirmed handling of the AT flag and offset 37 on iOS 27.

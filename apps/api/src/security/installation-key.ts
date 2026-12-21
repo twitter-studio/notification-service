@@ -1,15 +1,16 @@
 import { fromBase64Url } from "./encoding";
 
-// 端末 (インストール) の鍵 (ECDSA P-256)。iOS の Secure Enclave (CryptoKit の SecureEnclave.P256.Signing) で作る (ADR-0006)。
-// 公開鍵は X9.63 の非圧縮の点 (65 バイト、0x04 で始まる) の Base64URL、署名は r‖s の 64 バイト (CryptoKit の
-// rawRepresentation) の Base64URL で受ける。署名する文は、用途と、署名の対象を、改行で区切って並べたもの。
+// Device installation key (ECDSA P-256), generated in the iOS Secure Enclave via CryptoKit's
+// SecureEnclave.P256.Signing (ADR-0006). Accept the Base64URL-encoded X9.63 uncompressed point (65
+// bytes starting with 0x04) and Base64URL-encoded 64-byte r‖s signature (CryptoKit
+// rawRepresentation). Separate the purpose and signed fields with newlines.
 
-/** 公開鍵の形が違う (422)。 */
+/** Invalid public key format (422). */
 export class InvalidInstallationKeyError extends Error {
   override name = "InvalidInstallationKeyError";
 }
 
-/** 公開鍵を確かめて読む。形が違えば投げる。 */
+/** Parse and validate a public key. Throw on invalid format. */
 export function parseInstallationPublicKey(encoded: string): Uint8Array<ArrayBuffer> {
   const bytes = fromBase64Url(encoded);
   if (bytes === undefined || bytes.length !== 65 || bytes[0] !== 0x04) {
@@ -18,19 +19,20 @@ export function parseInstallationPublicKey(encoded: string): Uint8Array<ArrayBuf
   return bytes;
 }
 
-/** 登録で署名する文。チャレンジと公開鍵を結び付ける (ほかの鍵の登録に、署名を使い回させない)。 */
+/** Bind the enrollment challenge to the public key to prevent signature reuse for another key. */
 export function enrollmentMessage(challenge: string, publicKey: string): string {
   return ["twitter-studio/enroll/v1", challenge, publicKey].join("\n");
 }
 
-/** セッションの作り直しで署名する文。チャレンジとインストールを結び付ける。 */
+/** Bind the session renewal challenge to the installation. */
 export function sessionMessage(challenge: string, installationId: string): string {
   return ["twitter-studio/session/v1", challenge, installationId].join("\n");
 }
 
 /**
- * 端末 (APNs のトークン) の登録で署名する文。チャレンジ、インストール、環境、topic、トークン (小文字の 16 進数)、通知を
- * 受け取るか (`true`、`false`、省いたら空) を結び付け、セッションだけで、ほかのトークンや環境、設定に書き換えさせない。
+ * For APNs device registration, sign the challenge, installation, environment, topic, lowercase
+ * hex token, and opt-in value (`true`, `false`, or empty if omitted). A session alone cannot
+ * change the token, environment, or settings.
  */
 export function deviceMessage(
   challenge: string,
@@ -53,12 +55,12 @@ export function deviceMessage(
   ].join("\n");
 }
 
-/** 中継の資格情報の入れ替えで署名する文。セッションだけでは入れ替えさせず、端末の鍵を持っていることも求める。 */
+/** Rotating a relay credential requires a device key signature in addition to a session. */
 export function relayCredentialMessage(challenge: string, installationId: string): string {
   return ["twitter-studio/relay-credential/v1", challenge, installationId].join("\n");
 }
 
-/** 署名を確かめる。公開鍵が曲線の上の点でない、署名の形が違うときも false。 */
+/** Verify the signature. Return false for off-curve public keys or malformed signatures. */
 export async function verifyInstallationSignature(
   publicKey: Uint8Array<ArrayBuffer>,
   message: string,
@@ -85,7 +87,9 @@ export async function verifyInstallationSignature(
   }
 }
 
-/** アカウント削除専用の署名。ほかの操作の署名を削除に使い回させない。 */
+/**
+ * A dedicated signature for account deletion prevents replay of signatures from other operations.
+ */
 export function deleteAccountMessage(challenge: string, installationId: string): string {
   return ["twitter-studio/delete-account/v1", challenge, installationId].join("\n");
 }

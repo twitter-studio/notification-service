@@ -1,20 +1,20 @@
-# ADR-0001: Lint と整形に Biome を使う
+# ADR-0001: Use Biome for linting and formatting
 
 Status: Accepted / 2026-11-04
 
-## 背景
+## Context
 
-設計書 (§8) で、ESLint か Biome の一方を選び、ADR に残すことになっている。
+The design (§8) requires a choice between ESLint and Biome and an ADR documenting that choice.
 
-## 決定
+## Decision
 
-Biome (`@biomejs/biome`) で Lint と整形を行う。設定は `biome.json`。
+Use Biome (`@biomejs/biome`) for linting and formatting. Configure it in `biome.json`.
 
-## 採らなかった案
+## Alternatives considered
 
-- ESLint と Prettier: プラグイン (型を使うルールなど) は多いが、道具と設定が 2 つになり、依存も増える。今のコードの大きさでは、型を使うルールが要る場面がない。型を使うルールが要るようになったら見直す。
+- ESLint and Prettier offer many plugins, including type-aware rules, but require two tools, two configurations and more dependencies. The current codebase is small enough to do without type-aware rules. Revisit the decision if they become necessary.
 
-## 影響
+## Consequences
 
-- `pnpm lint` (`biome check .`) を CI で動かす。整形は `pnpm format`。
-- `wrangler types` が作る `worker-configuration.d.ts` は、生成物なので対象から外す。
+- CI runs `pnpm lint` (`biome check .`). Use `pnpm format` for formatting.
+- Exclude `worker-configuration.d.ts` because `wrangler types` generates it.

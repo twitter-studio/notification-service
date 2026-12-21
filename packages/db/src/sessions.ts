@@ -3,7 +3,9 @@ import type { Db } from "./db";
 import type { ConsumedChallenge, NewAttestation, NewSession } from "./enroll";
 import { installationAttestations, installations, notificationAccounts, sessions } from "./schema";
 
-/** 有効なインストール (取り消しておらず、アカウントが有効) を ID で探す。セッションを作り直すときの署名の確かめに使う。 */
+/**
+ * Find an unrevoked installation on an active account by ID to verify session renewal signatures.
+ */
 export async function findActiveInstallation(db: Db, installationId: string) {
   const rows = await db
     .select({
@@ -28,7 +30,7 @@ export async function findActiveInstallation(db: Db, installationId: string) {
   return rows[0];
 }
 
-/** 登録済みの鍵からアカウントを決める読み。取り消し済みの鍵はenrollInstallation側で拒む。 */
+/** Resolve the account from its enrolled key. enrollInstallation handles revoked keys. */
 export async function findInstallationByPublicKey(db: Db, publicKey: string) {
   const [row] = await db
     .select({ id: installations.id })
@@ -45,14 +47,17 @@ export type SessionAttestation =
   | { kind: "initial"; value: NewAttestation; previousKeyId?: string }
   | { kind: "assertion"; keyId: string; previousCounter: number; counter: number };
 
-/** 1 つのインストールが同時に持てるセッションの数。作るときに、これを超える古いものを消す (DB の行を増やし続けさせない)。 */
+/**
+ * Maximum concurrent sessions per installation. Prune older rows at creation to bound database
+ * growth.
+ */
 export const MAX_SESSIONS_PER_INSTALLATION = 5;
 
 /**
- * セッションを作る。チャレンジを使ったものとして記録し (同じチャレンジの 2 回目は UNIQUE で失敗する)、
- * インストールがそのアカウントの有効なものなら、セッションを置く (1 つのバッチ)。作れたらセッションの ID。
- * 新しく置くものを含めて `MAX_SESSIONS_PER_INSTALLATION` 個になるよう、そのインストールの古いセッション
- * (期限切れ、取り消し済みを含む) を消す。
+ * In one batch, record the challenge as used (UNIQUE prevents replay) and create a session for the
+ * account's active installation. Return its ID on success. Remove older sessions for the
+ * installation, including expired and revoked entries, keeping up to
+ * `MAX_SESSIONS_PER_INSTALLATION` including the new one.
  */
 export async function createSession(
   db: Db,
@@ -140,7 +145,8 @@ export async function createSession(
       .prepare("INSERT INTO used_challenges (nonce, expires_at) VALUES (?1, ?2)")
       .bind(input.challenge.nonce, input.challenge.expiresAt.getTime()),
     ...authorize,
-    // counterのCASと隣接させる。同じcounterを並行送信した敗者にはセッションを作らない。
+    // Keep this next to the counter compare-and-swap. Only the winner of a race on the same
+    // counter may create a session.
     db.$client
       .prepare(`INSERT INTO sessions (id, account_id, installation_id, token_hash, created_at, expires_at)
       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE changes() = 1 RETURNING id`)
@@ -179,7 +185,10 @@ export async function createSession(
 
 export type ActiveSession = { sessionId: string; accountId: string; installationId: string };
 
-/** セッションのトークンのハッシュから、使えるセッション (期限内で、取り消しておらず、インストールとアカウントが有効) を探す。 */
+/**
+ * Look up an unexpired and unrevoked session by token hash. Require both the installation and
+ * account to be active.
+ */
 export async function findActiveSession(
   db: Db,
   tokenHash: string,
@@ -229,7 +238,10 @@ export async function findActiveSession(
   return rows[0];
 }
 
-/** 期限を過ぎたチャレンジとセッションの記録を、それぞれ `limit` 件まで消し、表ごとに消した数を返す (定期の掃除で使う)。 */
+/**
+ * Delete up to `limit` expired challenges and sessions per table. Return each count for scheduled
+ * cleanup.
+ */
 export async function deleteExpiredAuthRecords(
   db: Db,
   now: Date,

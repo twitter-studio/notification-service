@@ -41,7 +41,7 @@ type Provider = {
   token?: { issuedAt: number; value: Promise<string> };
 };
 
-/** APNS-001 の実機到達確認を根拠に、APNs の endpoint へ直接送る (ADR-0011)。 */
+/** Send directly to APNs based on the APNS-001 device delivery test (ADR-0011). */
 export class ApnsClient {
   private readonly providers: Provider[] | undefined;
   private readonly send: typeof fetch;
@@ -62,7 +62,7 @@ export class ApnsClient {
       }
       this.providers = keys.map((configuration) => ({ configuration }));
     } catch {
-      // Zod のエラーは入力 (秘密鍵) を含みうるので、外へ渡さない。
+      // Zod errors can contain input such as private keys. Keep them internal.
       this.providers = undefined;
     }
   }
@@ -189,14 +189,16 @@ export class ApnsClient {
       if (response.status === 400 && errorBody?.reason === "BadDeviceToken")
         return { kind: "invalid_token", invalidatedBefore: startedAt };
       if (response.status === 429) return { kind: "retry", delaySeconds: 60 };
-      // Apple は 5xx の再試行に15分の待機を求める。HTTP 要求の中で短い間隔の再送をしない。
+      // Apple requires a 15-minute wait after 5xx responses. Avoid short retries within the HTTP
+      // request.
       if (response.status >= 500 && response.status <= 599)
         return { kind: "retry", delaySeconds: 900 };
       if (response.status === 403)
         console.error(JSON.stringify({ event: "apns_auth_failed", status: 403 }));
       return { kind: "failed" };
     } catch {
-      // fetch の例外は送信先 URL (デバイストークン) を含みうる。文も元の例外も出さない。
+      // A fetch exception may include the URL and device token. Suppress both the message and
+      // exception.
       if (signal.aborted) return { kind: "retry", delaySeconds: 60 };
       console.error(JSON.stringify({ event: "apns_transport_or_signing_failed" }));
       return { kind: "retry", delaySeconds: 60 };

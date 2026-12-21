@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
-// テストは Workers の実行環境 (workerd) で動かす。Node.js で動かすと、本番と違う API で通ってしまうため。
+// Test in the Workers runtime (workerd) because Node.js could pass tests against APIs unavailable
+// in production.
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(
     fileURLToPath(new URL("../../packages/db/migrations", import.meta.url)),
@@ -32,7 +33,7 @@ export default defineConfig(async () => {
             }),
             QA_MIGRATIONS: qaMigrations,
             APNS_PROVIDER_KEYS: "",
-            // テストだけの鍵 (本物の秘密ではない)。本物の鍵は Cloudflare の秘密に置く (ADR-0005)。
+            // Test keys only. Keep real keys in Cloudflare secrets (ADR-0005).
             DEVICE_TOKEN_KEYS: JSON.stringify({
               current: "test-1",
               keys: { "test-1": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=" },
@@ -45,7 +46,7 @@ export default defineConfig(async () => {
               keys: { "test-1": "8242446efc984a7c" },
             }),
           },
-          // migration をデータの入った D1 に当てるテストのための、テストだけの D1。
+          // Dedicated test D1 database for applying migrations to existing data.
           d1Databases: { MIGRATION_DB: "migration-test", QA_DB: "qa-lab-test" },
         },
       }),

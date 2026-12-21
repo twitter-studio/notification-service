@@ -31,7 +31,7 @@ const Snapshot = z
       ctx.addIssue({ code: "custom", message: "invalid aggregate" });
   });
 
-/** 5分の完全な集計だけを評価する。未取得のメトリクスを0として扱わない (ADR-0013)。 */
+/** Evaluate only complete five-minute windows. Missing metrics are unknown (ADR-0013). */
 export function evaluateMonitoring(input: unknown) {
   const parsed = Snapshot.safeParse(input);
   if (!parsed.success) return { status: "invalid" } as const;

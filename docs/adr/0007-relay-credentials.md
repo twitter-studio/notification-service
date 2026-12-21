@@ -1,47 +1,47 @@
-# ADR-0007: 中継の資格情報の入れ替えと取り消し
+# ADR-0007: Relay credential rotation and revocation
 
 Status: Accepted / 2026-11-04
 
-## 背景
+## Context
 
-設計書 v1.1 の §3 と §4 は、利用者の Worker が使う中継の資格情報 (relay secret) を、1 回だけ見せ、利用者が入れ替えと取り消しをできるようにすることを求めている。入れ替えには、アカウントのセッションに加えて、新しい証明 (fresh proof) が要る。最初の資格情報は、登録のときに作る (ADR-0006)。
+Sections 3 and 4 of design v1.1 require showing the relay credential (relay secret) for the user's Worker only once and letting the user rotate or revoke it. Rotation requires fresh proof in addition to the account session. Enrollment creates the first credential (ADR-0006).
 
-## 決定
+## Decision
 
-- **形と置き方**: ADR-0006 のとおり。`tsr_` と 32 バイトの乱数。DB には SHA-256 だけを置き、平文は作った応答でだけ返す。
-  - DB の関数は、ハッシュをブランドの型 (`BearerTokenHash`。作れるのは `hashBearerToken` だけ) で受ける。表には、43 文字の Base64URL (SHA-256 の Base64URL の形) の CHECK を付け、平文のトークン (47 文字) を置かせない。セッションのハッシュも同じ。トークンから頭の印を除いた乱数そのもの (43 文字) は、形では区別できないので、守りの本体はブランドの型。
-- **確かめ** (`requireRelayCredential`): `Authorization: Bearer tsr_…` のハッシュで、取り消しておらず、期限内で、アカウントが有効な資格情報を引く。送り先のアカウントは、これだけで決める (ADR-0001)。
-  - ハッシュは DB の索引で引く。引く時間からハッシュの一部が分かっても、256 ビットの乱数の元の値は探せないので、時間をそろえる比べ方はしない。
-  - 使った時刻 (`last_used_at`) を、1 時間に 1 回まで書く。応答を待たせず (`waitUntil`)、書けなくても中継は通す。使われなくなったアカウントを見つけるのに使う (ADR-0010)。API では読めない。
-  - 中継の入口の回数の制限は、ADR-0009 (アカウントごと)。利用者の Worker からの要求は Cloudflare の IP から届き、多くの利用者で同じ IP になりうるので、IP ごとの制限 (`CLIENT_RATE_LIMITER`) はそのまま使えないと考えている (文書でも、デプロイした Worker でもまだ確かめていない。API-003 で確かめる)。
-  - アカウントに、取り消していないインストールがあることも見る。インストールを取り消すと (`revokeInstallation`)、そのアカウントの資格情報も同じバッチで取り消す。v1 のアカウントはインストールを 1 つだけ持ち、取り消した後は、持ち主が資格情報を取り消すためのセッションを作れないため。中継は 401 になり、利用者の Worker から利用者に伝わる。
-- **入れ替え** (`POST /v1/relay-credentials/rotate`): アカウントのセッションと、端末の鍵の署名で行う (201)。
-  - 署名する文は `twitter-studio/relay-credential/v1\n<チャレンジ>\n<インストールの ID>`。チャレンジは用途 `relay_credential` で出したもの。インストールはセッションのもの。
-  - 1 つのバッチで、チャレンジを使ったものとして記録し、アカウントの使える資格情報をすべて取り消し、新しいものを置く。続けて、または同時に入れ替えても、使えるのは最後のものだけ。
-  - 取り消しと置き直しは、同じ条件で絞る。署名を確かめてからバッチまでのあいだにインストールやアカウントが止まったとき、1 時間に作れる数を超えたときは、何も変えず、前の資格情報を残す。
-  - 1 つのアカウントが 1 時間に作れる資格情報は 10 まで (登録で作ったものを含む)。行が残るので、DB で正確に数える。超えたら 429 (`Retry-After: 3600`)。
-  - 応答で、新しい資格情報の ID と秘密を返す。秘密を返すのは、この応答だけ。
-  - インストールごとに、署名を確かめた後に数えて、1 分に 5 回まで (`INSTALLATION_RATE_LIMITER`、`relay-credential-rotate:<インストールの ID>`)。セッションの作り直しや、取り消しとは別に数え、漏れたセッションで入れ替えの枠を使わせない。
-  - アプリは、入れ替えを 1 つずつ送る (2 つ送ると、先に返った秘密がもう取り消されていることがある)。応答を受け取れなかったときは、前の資格情報は取り消されているので、新しいチャレンジで入れ替え直す (同じチャレンジでは 409)。送り直すときは、いつも新しいチャレンジを取る (1 時間の上限の 429 ではチャレンジを使ったことになり、1 分の制限の 429 ではならない)。
-- **取り消し** (`DELETE /v1/relay-credentials/{id}`): アカウントのセッションで行う (204)。
-  - ほかのアカウントのもの、取り消し済み、ないものは、区別せずに 404。
-  - 取り消すと、使える資格情報がなくなり、中継は 401 になる。使い直すには、入れ替えで新しいものを作る。
-  - インストールごとに 1 分に 5 回まで (`relay-credential-revoke:<インストールの ID>`)。入れ替えとは別に数えるので、ここを使い切られても、持ち主は入れ替えで前のものを取り消せる。
-- **掃除**: 取り消してから 7 日を過ぎた資格情報の行は、定期の掃除で消す (1 時間に作れる数を数えるのに使うので、それより長く残す)。
-- **鍵をなくしたとき** (ADR-0006): 新しいアカウントとして登録し直し、前のインストールは取り消さない。前のアカウントの資格情報は、持ち主が取り消せないまま使える状態で残る。同じトークンを新しいインストールが確かめれば、前の端末の行は送り先から外れる (有効な行なら 30 日で消える。notification-service#14)。端末を替えて引き継がれなかった行は、確かめたまま残り、前の資格情報で送ると、前の端末へ届く。これらの行と前のアカウントは、アプリも資格情報も 180 日使われなかったら消す (ADR-0010)。
-- **期限**: 既定では付けない。資格情報は利用者の Worker に置かれ、期限で切れると、利用者が気づかないまま通知が止まるため。表には期限の列があり、確かめでは期限を見る。期限を付けるときは、切れる前に知らせる仕組みと一緒に決める。
-- 利用者の Worker は、中継の 401 をやり直さない。資格情報を入れ替えたら、利用者が Worker の秘密 (`RELAY_TOKEN`) を新しい値にする (USER-001)。
+- **Format and storage.** Follow ADR-0006. Prefix 32 random bytes with `tsr_`. Store only the SHA-256 digest in the database and return plaintext only in the creation response.
+  - Database functions accept a branded hash type (`BearerTokenHash`, constructed only by `hashBearerToken`). A table CHECK requires 43 Base64URL characters (the encoded SHA-256 format), excluding 47-character plaintext tokens. The same applies to session hashes. The random part alone after stripping the token prefix is also 43 characters, so the branded type provides the primary protection.
+- **Validation (`requireRelayCredential`).** Look up the hash of the token in `Authorization: Bearer tsr_…`. Require an unrevoked, unexpired credential for an active account. This alone determines the destination account (ADR-0001).
+  - Use a database index for the hash lookup. Even if lookup timing revealed part of the hash, it would be infeasible to recover the original 256-bit random value. We omit constant-time comparison here.
+  - Write the last use time (`last_used_at`) at most once per hour. Use `waitUntil` to avoid delaying responses and allow relay delivery even if the write fails. This field helps identify abandoned accounts (ADR-0010) and is inaccessible through the API.
+  - ADR-0009 specifies per-account limits for the relay endpoint. Requests from users' Workers originate from Cloudflare IPs, which many users may share. We expect that the per-IP limit (`CLIENT_RATE_LIMITER`) cannot apply unchanged. We have yet to confirm this in documentation or on a deployed Worker. API-003 will check it.
+  - Also require an unrevoked installation on the account. Revoking an installation (`revokeInstallation`) revokes the account's credentials in the same batch. A v1 account has only one installation, so after revocation its owner cannot create a session to revoke credentials. The relay returns 401 and the user's Worker informs them.
+- **Rotation (`POST /v1/relay-credentials/rotate`).** Require the account session and a signature from the device key (201).
+  - Sign `twitter-studio/relay-credential/v1\n<challenge>\n<installation ID>` using a challenge issued for `relay_credential` and the session's installation.
+  - In one batch, mark the challenge used, revoke all usable credentials for the account and insert the new one. After consecutive or concurrent rotations only the last credential works.
+  - Apply identical conditions to revocation and replacement. If the installation or account becomes inactive between signature verification and the batch, or the hourly issuance cap is exceeded, leave the existing credential unchanged.
+  - Allow up to 10 credentials per account per hour, including the one issued at enrollment. Retained rows allow an exact database count. Return 429 (`Retry-After: 3600`) over the cap.
+  - Return the new credential ID and secret. Only this response includes the secret.
+  - Count after signature verification and allow 5 rotations per installation per minute (`INSTALLATION_RATE_LIMITER`, `relay-credential-rotate:<installation ID>`). Count separately from session renewal and revocation so a leaked session cannot exhaust the rotation quota.
+  - The app sends rotations one at a time. With concurrent requests, the first secret returned may already be revoked. If the response is lost, assume the old credential is revoked and rotate again with a new challenge. Reusing a challenge returns 409. Always fetch a new challenge for retries because an hourly-cap 429 consumes the challenge while a per-minute 429 leaves it unused.
+- **Revocation (`DELETE /v1/relay-credentials/{id}`).** Require the account session (204).
+  - Return the same 404 for another account's credential, a revoked credential or a missing credential.
+  - Revocation leaves no usable credential, so the relay returns 401. Rotate to create a new credential and resume use.
+  - Allow 5 requests per installation per minute (`relay-credential-revoke:<installation ID>`). Count separately from rotation so the owner can still revoke the old credential through rotation if this quota is exhausted.
+- **Cleanup.** Periodically delete credential rows more than 7 days after revocation. Keep them longer than the one-hour issuance counting window.
+- **Lost key (ADR-0006).** Re-enroll as a new account without revoking the previous installation. The old credential remains usable and the owner cannot revoke it. If the new installation verifies the same token, the old device row drops out of delivery and an active row is deleted after 30 days (notification-service#14). A device row that never transferred after device replacement remains verified. Sending with the previous credential still reaches the old device. Delete those rows and the previous account after 180 days without use of either the app or the credential (ADR-0010).
+- **Expiration.** Omit expiration by default because credentials live in users' Workers and could silently stop notifications when they expire. The table includes an expiration column and validation checks it. Introduce expiration together with a mechanism to notify users in advance.
+- The user's Worker never retries a relay 401. After rotation, the user updates the Worker secret (`RELAY_TOKEN`) to the new value (USER-001).
 
-## 採らなかった案
+## Alternatives considered
 
-- **セッションだけで入れ替える**: 漏れたセッション (1 時間) で、新しい秘密を作れてしまう。取り消しは能力を失うだけなので、セッションだけでよい。
-- **入れ替えた後も、前の資格情報を少しのあいだ使えるようにする**: 漏れた資格情報を入れ替えて止めたいときに、すぐ止まらない。設計書も、入れ替えで前のものを取り消すとしている。
-- **サーバーの鍵の HMAC (pepper) で置く**: 32 バイトの乱数は、ハッシュから総当たりで探せないので、鍵の管理を増やす意味がない (ADR-0006)。
-- **資格情報の一覧を返す入口**: v1 のアカウントは使える資格情報を 1 つだけ持ち、ID は登録と入れ替えの応答で返す。要るようになったら足す。
+- **Rotate with a session alone.** A leaked one-hour session could create a new secret. A session suffices for revocation because it only removes access.
+- **Keep the old credential usable briefly after rotation.** A leaked credential would remain usable even when rotation was intended to stop it immediately. The design also specifies revocation on rotation.
+- **Store an HMAC with a server key (pepper).** Recovering 32 random bytes from the hash by exhaustive search is infeasible, so extra key management adds no benefit (ADR-0006).
+- **Provide a credential listing endpoint.** A v1 account has only one usable credential. Enrollment and rotation responses return its ID. Add a listing endpoint if needed.
 
-## 影響
+## Consequences
 
-- アプリ (IOS-001) は、設定に入れ替えと取り消しを置き、入れ替えたときは秘密を 1 回だけ見せる。
-- 利用者の Worker (USER-001) は、401 をやり直さず、利用者に知らせる。
-- 中継の入口 (API-003) は、`requireRelayCredential` を付け、アカウントごとの回数の制限を足す。偽のトークンで D1 を引かせる要求の数え方は、デプロイした Worker で IP を確かめてから決める (ADR-0009)。
-- 本番の前に (QA-001)、Workers Logs で `Authorization` ヘッダーの値が伏せられるかを確かめる。Workers の Tail の文書は、名前に "auth" を含むヘッダーを既定で伏せるとしているが、伏せ方は経験則で誤ることがあるとも書いている。
+- The app (IOS-001) offers rotation and revocation in settings and shows a rotated secret once.
+- The user's Worker (USER-001) informs the user on 401 and skips retries.
+- The relay endpoint (API-003) uses `requireRelayCredential` and per-account rate limits. Decide how to count requests that trigger D1 lookups with fake tokens after checking source IPs on a deployed Worker (ADR-0009).
+- Before production (QA-001), verify that Workers Logs redacts values in the `Authorization` header. Workers Tail documentation states that headers whose names contain "auth" are redacted by default but warns that the heuristic can fail.

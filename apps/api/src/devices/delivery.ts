@@ -2,7 +2,7 @@ import { type Db, listActiveDevices } from "@notification-service/db";
 
 export type TopicEnv = { APNS_TOPICS: string };
 
-/** 送ってよい topic (Bundle ID) の一覧。設定 `APNS_TOPICS` (カンマ区切り)。 */
+/** Allowed topics (bundle IDs) from the comma-separated `APNS_TOPICS` setting. */
 export function allowedTopics(env: TopicEnv): ReadonlySet<string> {
   return new Set(
     env.APNS_TOPICS.split(",")

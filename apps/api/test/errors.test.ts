@@ -4,8 +4,8 @@ import { createApp, MAX_BODY_BYTES } from "../src/app";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-describe("エラーの応答", () => {
-  it("ない path には、404 の problem+json と、サーバーが作った request_id を返す", async () => {
+describe("Error responses", () => {
+  it("returns a 404 problem+json with a server-generated request_id for unknown paths", async () => {
     const response = await exports.default.fetch("https://notification.test/unknown", {
       headers: { "X-Request-Id": "chosen-by-sender" },
     });
@@ -18,7 +18,7 @@ describe("エラーの応答", () => {
     expect(response.headers.get("X-Request-Id")).toBe(body.request_id);
   });
 
-  it("JSON として読めない本文は 400、application/json でない本文は 415 の problem+json にする", async () => {
+  it("returns problem+json with 400 for malformed JSON and 415 for the wrong media type", async () => {
     for (const [headers, body, status] of [
       [{ "Content-Type": "application/json" }, "{", 400],
       [{ "Content-Type": "text/plain" }, JSON.stringify({ purpose: "enroll" }), 415],
@@ -34,7 +34,7 @@ describe("エラーの応答", () => {
     }
   });
 
-  it("/v1 の応答は、本文が大きすぎるときも含め、途中の cache に残させない", async () => {
+  it("prevents intermediary caching of /v1 responses, including oversized body errors", async () => {
     const notFound = await exports.default.fetch("https://notification.test/v1/unknown");
     const tooLarge = await exports.default.fetch(
       "https://notification.test/v1/enrollments/challenge",
@@ -50,7 +50,7 @@ describe("エラーの応答", () => {
     expect(tooLarge.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("思わぬエラーは 500 の problem+json にし、エラーの文を応答にもログにも出さない", async () => {
+  it("returns 500 problem+json for unexpected errors and omits exception messages from responses and logs", async () => {
     const app = createApp();
     app.get("/boom", () => {
       throw new Error("token=secret-value");

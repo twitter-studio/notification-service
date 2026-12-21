@@ -22,7 +22,8 @@ export const reasons = z.enum([
 const measurement = {
   request_id: z.uuid(),
   elapsed_ms: z.number().nonnegative(),
-  // fetch の Response から HTTP の版と CPU 時間は取り出せない。測れた値と混ぜない。
+  // The fetch Response exposes neither HTTP version nor CPU time. Keep both separate from measured
+  // values.
   http_protocol: z.literal("not_exposed"),
   cpu_ms: z.null(),
 };

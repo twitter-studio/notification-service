@@ -1,27 +1,27 @@
-# APNs sandbox の到達確認 (APNS-001)
+# APNs sandbox delivery check (APNS-001)
 
-Cloudflare Workers の `fetch` から sandbox の APNs に送れるかを確かめる、検証専用の Worker。運営の API とは別に配置する。D1、Cron、X の接続は使わない。
+This dedicated Worker checks whether Cloudflare Workers can send to the APNs sandbox using `fetch`. Deploy it separately from the operator's API. It uses no D1, Cron or X connection.
 
-## 送るものと残すもの
+## What the probe sends and records
 
-- 送信先は `api.sandbox.push.apple.com`、topic は `com.twitter-studio.Tweetbox` に固定する。通知文も固定し、本文や送り先の指定を受けない。
-- `.p8` の鍵は Mac に残す。ローカルの Node.js で ES256 の JWT を作り、署名済みの provider token だけを Cloudflare の secret に置く。APNs の JWT 自体の有効期間は発行から最大1時間で、下の10分の入口制限とは別。
-- 検証用の bearer と有効期限を別に持つ。CLI が作る検証窓は10分で、Worker は期限切れと15分を超える窓を拒む。ブラウザ向けの CORS は許可しない。
-- デバイストークンは要求の本文で受け、保存しない。応答には写さない。要求・subrequest の自動ログと trace は無効にする。`wrangler tail` や、本文・ヘッダー・送信先を出すデバッグを使わない。
-- リダイレクト、再試行、HTTP/1.1 向けの代替経路は作らない。1回送って、APNs の status、UUID 形式の `apns-id`、許可した reason、経過時間だけを返す。
-- HTTP の版と CPU 時間は `Response` にないため、応答はそれぞれ `not_exposed` と `null`。経過時間を CPU 時間として書かない。
+- The destination is fixed at `api.sandbox.push.apple.com` and the topic at `com.twitter-studio.Tweetbox`. The notification text is also fixed. Callers cannot supply a message or destination.
+- Keep the `.p8` key on the Mac. Generate an ES256 JWT locally in Node.js and store only the signed provider token as a Cloudflare secret. An APNs JWT lasts at most one hour from issuance, independently of the 10-minute access window below.
+- Use a separate probe bearer token and expiration time. The CLI creates a 10-minute window. The Worker rejects expired windows and windows longer than 15 minutes. Browser CORS access is disabled.
+- Receive the device token in the request body without storing or echoing it. Disable automatic logging and tracing of requests and subrequests. Never use `wrangler tail` or debugging that prints bodies, headers or destinations.
+- Do not follow redirects, retry or fall back to HTTP/1.1. Send once and return only the APNs status, a UUID-formatted `apns-id`, an allowed reason and elapsed time.
+- `Response` exposes neither the HTTP version nor CPU time. Return `not_exposed` and `null` respectively. Never report elapsed time as CPU time.
 
-## 配置の前提
+## Deployment prerequisites
 
-実行前に、オーナーの明示の承認を得る。この節の CLI 配置は、AGENTS.md の「デプロイは、保護した GitHub の Environments と、範囲を絞った Cloudflare の資格情報で行う」に対する、一度限りの運用上の例外の承認も必要とする。承認がなければ、次の手順を実行せず、GitHub Environment を経由する配信を用意する。
+Obtain explicit owner approval before running the probe. Deploying from the CLI also requires approval for a one-time operational exception to the AGENTS.md rule requiring protected GitHub Environments and narrowly scoped Cloudflare credentials. Without this approval, skip the procedure below and arrange deployment through a GitHub Environment.
 
-承認の対象は、検証用 Worker の作成、短命の3つの secret の配置、実機への検証通知、測定後の Worker と短命のローカルファイルの削除。APNs の `.p8` 自体は Cloudflare や GitHub に渡さない。D1 や有料リソースは作らない。既存の Worker には触れない。
+Approval covers creating the probe Worker, installing three short-lived secrets, sending a test notification to a physical device and deleting the Worker and temporary local files after measurement. Never send the APNs `.p8` itself to Cloudflare or GitHub. Do not create a D1 database or paid resources. Leave existing Workers untouched.
 
-Apple Developer では、Sandbox・Topic Specific・Tweetbox だけに限定した鍵を使う。App Store Connect API 用の鍵とは別物。
+In Apple Developer, use a Sandbox, Topic Specific key restricted to Tweetbox. This key is separate from the App Store Connect API key.
 
-## ローカルの準備
+## Local preparation
 
-`apps/apns-probe` で実行する。Node.js と Wrangler はリポジトリの固定版を使う。
+Run these commands in `apps/apns-probe` using the repository's pinned versions of Node.js and Wrangler.
 
 ```sh
 mise exec -- pnpm typecheck
@@ -29,17 +29,17 @@ mise exec -- pnpm test
 mise exec -- pnpm build
 ```
 
-`.p8`、短命の secret、デバイストークンのファイルは Git 管理外で、ディレクトリを0700、ファイルを0600にする。CLI は Git 管理内への secret の書き出し、既存ファイルの上書き、他のユーザーが読める秘密ファイルを拒む。実機の token はログやチャットで回収せず、安全な取得経路が用意できるまで実送信をしない。
+Keep the `.p8`, short-lived secrets and device token files outside Git in a directory with mode 0700 and files with mode 0600. The CLI refuses to write secrets inside Git, overwrite existing files or use secret files readable by other users. Never collect a real device token through logs or chat. Wait until you have a secure way to retrieve it before sending.
 
-## 承認後だけ実行する手順
+## Run only after approval
 
-最初は secret がないので、Worker は要求を受け付けない。
+The Worker initially rejects requests because it has no secrets.
 
 ```sh
 mise exec -- pnpm exec wrangler deploy --config wrangler.jsonc
 ```
 
-配置結果の `*.workers.dev` origin が対象アカウントの検証 Worker のものかを確認する。`APNS_KEY_PATH`、`APNS_KEY_ID`、`APNS_TEAM_ID` は手元で指定する。値を含む秘密鍵をコマンド引数にせず、ファイルのパスだけを渡す。
+Verify that the deployed `*.workers.dev` origin belongs to the probe Worker in the intended account. Set `APNS_KEY_PATH`, `APNS_KEY_ID` and `APNS_TEAM_ID` locally. Pass only the path to the private key file on the command line. Never pass the key itself.
 
 ```sh
 APNS_PROBE_DIR=$(mktemp -d)
@@ -49,9 +49,9 @@ mise exec -- node scripts/probe.mjs prepare \
 mise exec -- pnpm exec wrangler secret bulk "$APNS_PROBE_DIR/credentials.json" --config wrangler.jsonc
 ```
 
-この `secret bulk` も公開中の Worker を更新する操作。CLI は値を標準出力に出さない。検証中に provider token を繰り返し作り直さず、同じ検証窓では同じファイルを使う。
+The `secret bulk` command also updates the live Worker. The CLI never prints secret values to standard output. Reuse the same file throughout a test window to avoid repeatedly generating provider tokens.
 
-`APNS_DEVICE_TOKEN_FILE` は `{"device_token":"小文字の16進数"}` というローカルの0600ファイルのパス。コマンド引数、環境変数の値、URL、スクリーンショット、ログへトークンを出さない。
+Set `APNS_DEVICE_TOKEN_FILE` to the path of a local file with mode 0600 containing `{"device_token":"lowercase hexadecimal digits"}`. Keep the token out of command arguments, environment variable values, URLs, screenshots and logs.
 
 ```sh
 mise exec -- node scripts/probe.mjs send \
@@ -59,31 +59,31 @@ mise exec -- node scripts/probe.mjs send \
   --token-file "$APNS_DEVICE_TOKEN_FILE"
 ```
 
-`send` は origin の余分な path、query、HTTP、HTTP リダイレクトを拒む。要求の内容は出力せず、返された結果も型を検証し、宣言外の項目を捨ててから出力する。CLI の終了コードが0でも、APNs の200を確認しただけで、実機への到達を保証しない。APNs の200以外と通信失敗では0以外で終わる。
+`send` rejects extra origin paths, query strings, HTTP and HTTP redirects. It never prints request contents. It validates the response types and drops undeclared fields before printing the result. An exit code of 0 confirms only that APNs returned 200. It cannot confirm delivery to a device. Other APNs statuses and network failures produce a nonzero exit code.
 
-## STOP/GO の記録
+## Record the STOP/GO decision
 
-Issue #7 に、秘密を含まない次の項目を残す。
+Record the following in issue #7 without any secrets.
 
-- 配置した commit、実行時刻、対象の sandbox / topic。
-- 応答の request ID、APNs status、`apns-id`、reason、経過時間。
-- 実機で通知を見たか。HTTP 200 だけでは到達済みとしない。
-- HTTP の版は直接観測できていないこと。APNs は HTTP/2 を要求するため、直接の sandbox endpoint が受け付け、実機に届けば、HTTP/2 で接続できたという推論の根拠にする。
-- Cloudflare の Analytics で確認できた CPU 時間と、対象の時間帯・要求件数・集計方法。確認できなければ未測定と書き、STOP/GO の未確認項目に残す。
+- Deployed commit, run time, target sandbox and topic.
+- Response request ID, APNs status, `apns-id`, reason and elapsed time.
+- Whether the notification appeared on a real device. HTTP 200 alone does not establish delivery.
+- The fact that the HTTP version was not directly observable. APNs requires HTTP/2, so acceptance by the direct sandbox endpoint followed by delivery to the device supports an inference that the connection used HTTP/2.
+- CPU time observed in Cloudflare Analytics, including the time window, request count and aggregation method. If unavailable, mark CPU time as unmeasured and leave it open in the STOP/GO checklist.
 
-届かなければ APNS-001 を閉じず、HTTP/2 を明示できる中継との比較を ADR に書く。HTTP/1.1 に黙って切り替えない。
+If the notification never arrives, keep APNS-001 open and write an ADR comparing this approach with a relay that can explicitly select HTTP/2. Never silently fall back to HTTP/1.1.
 
-測定を記録したら、承認した検証用 Worker を削除する。短命の secret と device token のローカルファイルも削除する。元の `.p8` は本人だけが読める Git 管理外の保存先に残す。
+After recording the measurements, delete the approved probe Worker. Also delete local files containing short-lived secrets or the device token. Keep the original `.p8` outside Git in a location readable only by its owner.
 
 ```sh
 mise exec -- pnpm exec wrangler delete --config wrangler.jsonc
 ```
 
-## 根拠
+## References
 
-- [APNs への接続: HTTP/2 と TLS の要件](https://developer.apple.com/documentation/usernotifications/establishing-a-connection-to-apns)
-- [APNs の JWT と更新間隔](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns)
-- [APNs への要求とヘッダー](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)
-- [Cloudflare Workers のログ](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+- [HTTP/2 and TLS requirements for APNs connections](https://developer.apple.com/documentation/usernotifications/establishing-a-connection-to-apns)
+- [APNs JWTs and refresh intervals](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns)
+- [APNs requests and headers](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)
+- [Cloudflare Workers logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
 
-この Worker は APNS-002 の本体ではない。JWT の長期更新、端末の所有確認、410 の無効化、通常の通知の送信と回数制限は、到達確認の結果を受けて APNS-002 に実装する。
+This Worker serves only as a probe. APNS-002 will use the delivery results to implement ongoing JWT renewal, device ownership verification, invalidation on 410, regular notification delivery and rate limits.

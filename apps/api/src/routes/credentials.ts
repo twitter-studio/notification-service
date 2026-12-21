@@ -26,7 +26,7 @@ import {
   signedSessionProblems,
 } from "./openapi";
 
-// 中継の資格情報の入れ替えと取り消し (設計書 §4、AUTH-002、ADR-0007)。
+// Relay credential rotation and revocation (design §4, AUTH-002, ADR-0007).
 
 const rotateRoute = createRoute({
   method: "post",
@@ -34,13 +34,14 @@ const rotateRoute = createRoute({
   operationId: "rotateRelayCredential",
   middleware: [requireSession] as const,
   security: [{ session: [] }],
-  summary: "中継の資格情報を入れ替える。前のものはすべて取り消し、新しい秘密をこの応答でだけ返す",
+  summary:
+    "Rotate relay credentials, revoke all previous credentials, and return the new secret only in this response",
   request: {
     body: { required: true, content: { "application/json": { schema: InstallationProofSchema } } },
   },
   responses: {
     201: {
-      description: "新しい中継の資格情報",
+      description: "New relay credential",
       content: {
         "application/json": {
           schema: z
@@ -50,7 +51,7 @@ const rotateRoute = createRoute({
       },
     },
     ...signedSessionProblems,
-    409: problemResponse("チャレンジはもう使われた"),
+    409: problemResponse("Challenge already used"),
     ...commonProblems,
   },
 });
@@ -61,12 +62,12 @@ const revokeRoute = createRoute({
   operationId: "revokeRelayCredential",
   middleware: [requireSession] as const,
   security: [{ session: [] }],
-  summary: "中継の資格情報を取り消す",
-  request: { params: z.object({ id: idSchema("中継の資格情報の ID") }) },
+  summary: "Revoke a relay credential",
+  request: { params: z.object({ id: idSchema("Relay credential ID") }) },
   responses: {
-    204: { description: "取り消した" },
+    204: { description: "Credential revoked" },
     ...sessionProblems,
-    404: problemResponse("このアカウントの使える資格情報にない"),
+    404: problemResponse("No active credential with this ID for the account"),
     ...commonProblems,
   },
 });
@@ -100,7 +101,8 @@ export function registerRelayCredentials(app: OpenAPIHono<AppEnv>) {
         body.signature,
       ));
     if (!verified) throw new ProblemError(401, "Unauthorized", "The signature is invalid.");
-    // 署名を確かめた後に数える。取り消しの入口 (セッションだけで呼べる) とは別の単位にし、漏れたセッションで枠を使わせない。
+    // Count after signature verification. Use a separate limit from session-only revocation so a
+    // leaked session cannot exhaust the rotation quota.
     await enforceRateLimit(
       c.env.INSTALLATION_RATE_LIMITER,
       `relay-credential-rotate:${session.installationId}`,
@@ -125,7 +127,7 @@ export function registerRelayCredentials(app: OpenAPIHono<AppEnv>) {
       throw error;
     }
     if (rotation.kind === "rejected") {
-      // インストールがまだ有効なら、1 時間に作れる数を超えた。
+      // If the installation is still active, the hourly issuance limit was reached.
       if ((await findActiveInstallation(db, session.installationId)) === undefined)
         throw new ProblemError(401, "Unauthorized", "The installation is not active.");
       throw new ProblemError(429, "Too Many Requests", undefined, { "Retry-After": "3600" });
@@ -136,7 +138,8 @@ export function registerRelayCredentials(app: OpenAPIHono<AppEnv>) {
   app.openapi(revokeRoute, async (c) => {
     const session = c.get("session");
     const { id } = c.req.valid("param");
-    // 入れ替えとは別の単位で数える (ここを使い切られても、持ち主は入れ替えで前のものを取り消せる)。
+    // Keep revocation separate so the owner can still rotate credentials to revoke old ones after
+    // hitting this limit.
     await enforceRateLimit(
       c.env.INSTALLATION_RATE_LIMITER,
       `relay-credential-revoke:${session.installationId}`,

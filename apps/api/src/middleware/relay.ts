@@ -13,9 +13,10 @@ import { authenticationSourceKey, enforceRateLimit } from "../security/rate-limi
 const RELAY_TOKEN = /^Bearer (tsr_[A-Za-z0-9_-]{43})$/;
 
 /**
- * 中継の資格情報 (`Authorization: Bearer tsr_…`) を確かめ、`c.get("relayCredential")` に置く。確かめられなければ 401。
- * 送り先のアカウントは、この資格情報だけで決める (本文の ID では決めない。ADR-0001)。
- * トークンはハッシュにして DB の索引で引く。256 ビットの乱数なので、引く時間からハッシュの一部が分かっても、元の値は探せない。
+ * Verify the relay credential (`Authorization: Bearer tsr_…`), store it in
+ * `c.get("relayCredential")`, or return 401 on failure. The credential alone determines the
+ * destination account (ADR-0001). Use the token hash for indexed lookup. The random 256-bit token
+ * remains impractical to recover even if timing reveals part of the hash.
  */
 export const requireRelayCredential = createMiddleware<RelayEnv>(async (c, next) => {
   await enforceRateLimit(c.env.AUTH_RATE_LIMITER, authenticationSourceKey(c.req.raw));
@@ -29,7 +30,8 @@ export const requireRelayCredential = createMiddleware<RelayEnv>(async (c, next)
     c.header("WWW-Authenticate", 'Bearer realm="notification-service"');
     return problem(c, 401, "Unauthorized");
   }
-  // 使っていない資格情報を見つけられるよう、使った時刻を残す (1 時間に 1 回まで書く)。応答を待たせず、失敗しても中継は通す。
+  // Record last use at most once per hour to identify unused credentials. Do not delay the
+  // response or block the relay on failure.
   const marking = markRelayCredentialUsed(db, {
     accountId: credential.accountId,
     credentialId: credential.id,
@@ -44,7 +46,7 @@ export const requireRelayCredential = createMiddleware<RelayEnv>(async (c, next)
   try {
     c.executionCtx.waitUntil(marking);
   } catch {
-    // 実行の文脈のない呼び出し (テストの app.request) では、待ってから進む。
+    // Without an execution context, as in test calls to app.request, wait for the write.
     await marking;
   }
   c.set("relayCredential", credential);

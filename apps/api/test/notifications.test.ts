@@ -28,7 +28,10 @@ async function keyOf(accountId: string, eventId: string): Promise<string> {
   return eventKeyOf(await loadDeviceTokenKeys(env), accountId, eventId);
 }
 
-/** 通知を、送らずに記録する app。`outcome` で、送り手の結果を決める。 */
+/**
+ * Test app that records notifications without sending. Set `outcome` to control the sender's
+ * result.
+ */
 function appWithPush(outcome: () => Promise<PushOutcome["kind"]> = async () => "sent") {
   const sent: Sent[] = [];
   const app = createApp({
@@ -47,7 +50,7 @@ function newApnsToken(): string {
   ).join("");
 }
 
-/** 登録して、トークンを持っていることを確かめた端末を持つアカウント。 */
+/** Account with a registered device and verified token ownership. */
 async function accountWithDevice(topic = TOPIC) {
   const { enrolled } = await enrollNewDevice();
   const apnsToken = newApnsToken();
@@ -91,8 +94,8 @@ async function relay(app: ReturnType<typeof createApp>, secret: string | undefin
   );
 }
 
-describe("中継の受け付け", () => {
-  it("許可対象から外れた登録済み端末には中継もテスト通知も送らない", async () => {
+describe("Relay intake", () => {
+  it("skips relay and test notifications for registered devices removed from the allowlist", async () => {
     const { app, sent } = appWithPush();
     const { enrolled } = await accountWithDevice("com.twitter-studio.Tweetbot");
     expect((await relay(app, enrolled.relay_secret, newEvent())).status).toBe(202);
@@ -110,12 +113,12 @@ describe("中継の受け付け", () => {
   });
 
   it.each(["mention", "reply", "quote", "retweet", "like"])(
-    "%s のプレビューを資格情報に紐づく端末だけに送る",
+    "sends %s previews only to devices associated with the credential",
     async (type) => {
       const { app, sent } = appWithPush();
       const recipient = await accountWithDevice();
       await accountWithDevice();
-      const preview = { author: "example", excerpt: "検証用のツイート" };
+      const preview = { author: "example", excerpt: "Sample tweet" };
       const routeID = crypto.randomUUID();
       const event = newEvent({ type, preview, route_id: routeID });
 
@@ -136,7 +139,7 @@ describe("中継の受け付け", () => {
     },
   );
 
-  it("公開アカウントの表示名とアイコンを、通知拡張の送った人として中継する", async () => {
+  it("relays a public account's display name and avatar as the extension's sender", async () => {
     const { app, sent } = appWithPush();
     const recipient = await accountWithDevice();
     const image = "https://pbs.twimg.com/profile_images/1/example_normal.jpg";
@@ -145,7 +148,7 @@ describe("中継の受け付け", () => {
       type: "like",
       preview: {
         author: "example",
-        excerpt: "検証用のツイート",
+        excerpt: "Sample tweet",
         author_name: "Example Name",
         author_image: image,
       },
@@ -157,7 +160,7 @@ describe("中継の受け付け", () => {
     expect((await relay(app, recipient.enrolled.relay_secret, event)).status).toBe(202);
     expect(sent[0]?.notification.payload).toEqual({
       aps: {
-        alert: { title: "@example", body: "検証用のツイート" },
+        alert: { title: "@example", body: "Sample tweet" },
         sound: "default",
         "mutable-content": 1,
       },
@@ -167,11 +170,11 @@ describe("中継の受け付け", () => {
       actor: { username: "example", name: "Example Name", image },
     });
     const logged = JSON.stringify(logs.map((spy) => spy.mock.calls));
-    for (const value of ["Example Name", image, "検証用のツイート"])
+    for (const value of ["Example Name", image, "Sample tweet"])
       expect(logged).not.toContain(value);
   });
 
-  it("いちばん大きいプレビューでも、APNs の 4KB に収まる", () => {
+  it("fits the largest preview within the 4 KB APNs limit", () => {
     const payload = notificationPayload({
       eventId: "large",
       type: "reply",
@@ -179,15 +182,15 @@ describe("中継の受け付け", () => {
       routeId: NotificationRouteID.parse(crypto.randomUUID()),
       preview: {
         author: "a".repeat(15),
-        excerpt: "界".repeat(280),
-        author_name: "界".repeat(100),
+        excerpt: "\u754c".repeat(280),
+        author_name: "\u754c".repeat(100),
         author_image: `https://pbs.twimg.com/profile_images/${"1".repeat(19)}/${"a".repeat(470)}`,
       },
     });
     expect(new TextEncoder().encode(JSON.stringify(payload)).length).toBeLessThanOrEqual(4096);
   });
 
-  it("DM の暗号文だけを受け付けて、定型文付きの通知として中継する", async () => {
+  it("accepts only encrypted DM content and relays it with fixed notification text", async () => {
     const { app, sent } = appWithPush();
     const recipient = await accountWithDevice();
     await accountWithDevice();
@@ -234,7 +237,7 @@ describe("中継の受け付け", () => {
     ["dm", { author: "example", excerpt: "preview" }],
     ["reply", { author: "other account", excerpt: "preview" }],
     ["mention", { author: "example", excerpt: "hello\u202eworld" }],
-    ["reply", { author: "example", excerpt: "界".repeat(281) }],
+    ["reply", { author: "example", excerpt: "\u754c".repeat(281) }],
     ["like", { author: "example", excerpt: "preview", author_name: "Exa\u202emple" }],
     ["like", { author: "example", excerpt: "preview", author_name: "N".repeat(101) }],
     ["like", { author: "example", excerpt: "preview", author_name: " padded" }],
@@ -285,7 +288,7 @@ describe("中継の受け付け", () => {
         author_image: "https://pbs.twimg.com/profile_images/1/a.jpg#",
       },
     ],
-  ])("不正なプレビューを持つ %s は送らない", async (type, preview) => {
+  ])("skips %s notifications with invalid previews", async (type, preview) => {
     const { app, sent } = appWithPush();
     const recipient = await accountWithDevice();
     expect(
@@ -305,7 +308,7 @@ describe("中継の受け付け", () => {
     ).toBe(422);
     expect(sent).toHaveLength(0);
   });
-  it("中継の資格情報のアカウントの端末へ、中身を運ばない一般的な通知を送り、202 を返す", async () => {
+  it("sends a generic notification without content to the relay credential's account and returns 202", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const event = newEvent();
@@ -332,7 +335,7 @@ describe("中継の受け付け", () => {
     });
   });
 
-  it("DM はアカウント経路があるときに定型の通知を送り、本文とツイートIDを受け付けない", async () => {
+  it("sends fixed DM text with an account route and rejects plaintext and tweet IDs", async () => {
     const { app, sent } = appWithPush();
     const recipient = await accountWithDevice();
     const secret = recipient.enrolled.relay_secret;
@@ -354,7 +357,7 @@ describe("中継の受け付け", () => {
     ]);
   });
 
-  it("アプリ内の経路を通知へ渡すが、その識別子が指す別のアカウントの端末へは送らない", async () => {
+  it("forwards the in-app route without sending to another account identified by that route", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const bob = await accountWithDevice();
@@ -368,7 +371,7 @@ describe("中継の受け付け", () => {
     expect(sent.map((item) => item.target.deviceId)).not.toContain(bob.deviceId);
   });
 
-  it("同じ event_id は 1 回だけ送り、やり直しには duplicate を返す。アカウントが違えば別のイベント", async () => {
+  it("sends each event_id once per account and returns duplicate on retries", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const bob = await accountWithDevice();
@@ -382,7 +385,7 @@ describe("中継の受け付け", () => {
     expect(sent.map((item) => item.target.deviceId)).toEqual([alice.deviceId, bob.deviceId]);
   });
 
-  it("同じイベントを送っている途中のやり直しは、409 と Retry-After", async () => {
+  it("returns 409 and Retry-After for a retry while the same event is in flight", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const event = newEvent();
@@ -398,7 +401,7 @@ describe("中継の受け付け", () => {
     expect(sent).toEqual([]);
   });
 
-  it("送る途中で失敗したら 503 と Retry-After を返し、やり直しを受け付ける", async () => {
+  it("returns 503 and Retry-After on delivery failure and accepts a retry", async () => {
     const alice = await accountWithDevice();
     const event = newEvent();
     const failing = appWithPush(async () => {
@@ -416,7 +419,7 @@ describe("中継の受け付け", () => {
     expect(working.sent).toHaveLength(1);
   });
 
-  it("APNs がトークンを無効と返したら、端末を止める", async () => {
+  it("disables the device when APNs reports an invalid token", async () => {
     const { app } = appWithPush(async () => "invalid_token");
     const alice = await accountWithDevice();
 
@@ -425,7 +428,7 @@ describe("中継の受け付け", () => {
     expect(await listActiveDevices(createDb(env.DB), alice.enrolled.account_id)).toEqual([]);
   });
 
-  it("確かめた端末がなければ、送らずに受け付ける。APNs へ送る仕組みがなくても受け付ける", async () => {
+  it("accepts without sending when no device is verified, even if no APNs sender is configured", async () => {
     const { app, sent } = appWithPush();
     const { enrolled } = await enrollNewDevice();
     const alice = await accountWithDevice();
@@ -435,7 +438,7 @@ describe("中継の受け付け", () => {
     expect((await relay(createApp(), alice.enrolled.relay_secret, newEvent())).status).toBe(202);
   });
 
-  it("本文で、送り先、X の ID、トークン、文、URL を受けない。種類、ID、時刻の形も確かめる", async () => {
+  it("rejects destinations, X IDs, tokens, text, and URLs in the body and validates event type, ID, and timestamp", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
 
@@ -463,7 +466,7 @@ describe("中継の受け付け", () => {
     expect(sent).toEqual([]);
   });
 
-  it("古すぎるイベント (受け付けの記録が消えた後のやり直し) と、先の時刻のイベントは 422", async () => {
+  it("returns 422 for events older than the deduplication window and events too far in the future", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const now = Date.now();
@@ -491,7 +494,7 @@ describe("中継の受け付け", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("中継の資格情報がない、セッションのトークン、取り消した資格情報は 401 で、秘密を返さない", async () => {
+  it("returns 401 without secrets for missing relay credentials, session tokens, and revoked credentials", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const revoked: Enrolled = (await enrollNewDevice()).enrolled;
@@ -509,7 +512,7 @@ describe("中継の受け付け", () => {
     expect(sent).toEqual([]);
   });
 
-  it("アカウントごとに数え、多すぎると 429", async () => {
+  it("counts requests per account and returns 429 over the limit", async () => {
     const { app } = appWithPush();
     const alice = await accountWithDevice();
 
@@ -518,7 +521,7 @@ describe("中継の受け付け", () => {
     );
   });
 
-  it("形の違う本文も、アカウントごとの回数に数える", async () => {
+  it("counts malformed bodies toward the per-account limit", async () => {
     const { app } = appWithPush();
     const alice = await accountWithDevice();
 
@@ -531,7 +534,7 @@ describe("中継の受け付け", () => {
   });
 
   it.each(["ExampleUser", undefined])(
-    "follow の通知にフォローした人を渡す (%s)",
+    "includes the follower in follow notifications (%s)",
     async (username) => {
       const { app, sent } = appWithPush();
       const alice = await accountWithDevice();
@@ -556,48 +559,48 @@ describe("中継の受け付け", () => {
   );
 
   const followerImage = "https://pbs.twimg.com/profile_images/1/example_normal.jpg";
-  it.each([{ name: "表示名" }, { image: followerImage }, { name: "表示名", image: followerImage }])(
-    "フォロー元のプロフィールを actor として渡し、ログには残さない (%o)",
-    async (profile) => {
-      const { app, sent } = appWithPush();
-      const alice = await accountWithDevice();
-      const route_id = crypto.randomUUID();
-      const username = "ExampleUser";
-      const logs = ["log", "info", "warn", "error"].map((level) =>
-        vi.spyOn(console, level as "log").mockImplementation(() => {}),
-      );
-      const response = await relay(
-        app,
-        alice.enrolled.relay_secret,
-        newEvent({
-          type: "follow",
-          post_id: undefined,
-          route_id,
-          follower_username: username,
-          follower_name: profile.name,
-          follower_image: profile.image,
-        }),
-      );
-
-      expect(response.status).toBe(202);
-      expect(sent[0]?.notification.payload).toEqual({
-        aps: {
-          alert: { title: "Tweetbox", "loc-key": "You have a new notification." },
-          sound: "default",
-          "mutable-content": 1,
-        },
-        event_type: "follow",
+  it.each([
+    { name: "Display name" },
+    { image: followerImage },
+    { name: "Display name", image: followerImage },
+  ])("passes the follower profile as the actor without logging it (%o)", async (profile) => {
+    const { app, sent } = appWithPush();
+    const alice = await accountWithDevice();
+    const route_id = crypto.randomUUID();
+    const username = "ExampleUser";
+    const logs = ["log", "info", "warn", "error"].map((level) =>
+      vi.spyOn(console, level as "log").mockImplementation(() => {}),
+    );
+    const response = await relay(
+      app,
+      alice.enrolled.relay_secret,
+      newEvent({
+        type: "follow",
+        post_id: undefined,
         route_id,
         follower_username: username,
-        actor: { username, ...profile },
-      });
-      const logged = JSON.stringify(logs.map((spy) => spy.mock.calls));
-      for (const value of [username, ...Object.values(profile)])
-        expect(logged).not.toContain(value);
-    },
-  );
+        follower_name: profile.name,
+        follower_image: profile.image,
+      }),
+    );
 
-  it("フォロー元のプロフィールが最大長でも APNs の 4 KB に収まる", async () => {
+    expect(response.status).toBe(202);
+    expect(sent[0]?.notification.payload).toEqual({
+      aps: {
+        alert: { title: "Tweetbox", "loc-key": "You have a new notification." },
+        sound: "default",
+        "mutable-content": 1,
+      },
+      event_type: "follow",
+      route_id,
+      follower_username: username,
+      actor: { username, ...profile },
+    });
+    const logged = JSON.stringify(logs.map((spy) => spy.mock.calls));
+    for (const value of [username, ...Object.values(profile)]) expect(logged).not.toContain(value);
+  });
+
+  it("fits the largest follower profile within the 4 KB APNs limit", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const response = await relay(
@@ -608,7 +611,7 @@ describe("中継の受け付け", () => {
         post_id: undefined,
         route_id: crypto.randomUUID(),
         follower_username: "a".repeat(15),
-        follower_name: "界".repeat(100),
+        follower_name: "\u754c".repeat(100),
         follower_image: "https://pbs.twimg.com/profile_images/1/".padEnd(512, "a"),
       }),
     );
@@ -619,15 +622,15 @@ describe("中継の受け付け", () => {
   });
 
   it.each([
-    { follower_username: undefined, follower_name: "表示名" },
+    { follower_username: undefined, follower_name: "Display name" },
     { follower_username: undefined, follower_image: followerImage },
     { follower_name: "A\u202eB" },
-    { follower_name: "界".repeat(101) },
+    { follower_name: "\u754c".repeat(101) },
     { follower_image: "https://example.com/profile_images/1/a.jpg" },
     { follower_image: `${followerImage}?name=large` },
-    { follower_name: "表示名", type: "like", post_id: "123" },
+    { follower_name: "Display name", type: "like", post_id: "123" },
     { follower_image: followerImage, type: "dm", route_id: crypto.randomUUID() },
-  ])("不正なフォロー元の情報は受けない (%o)", async (change) => {
+  ])("rejects invalid follower details (%o)", async (change) => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const event = newEvent({
@@ -642,8 +645,12 @@ describe("中継の受け付け", () => {
 
   it.each([
     {},
-    { follower_username: "ExampleUser", follower_name: "表示名", follower_image: followerImage },
-  ])("Worker の接続テスト通知は汎用文言で送る (%o)", async (follower) => {
+    {
+      follower_username: "ExampleUser",
+      follower_name: "Display name",
+      follower_image: followerImage,
+    },
+  ])("uses generic text for Worker connection test notifications (%o)", async (follower) => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const route_id = crypto.randomUUID();
@@ -668,7 +675,7 @@ describe("中継の受け付け", () => {
     });
   });
 
-  it("処理中のまま 2 分を過ぎた記録は、やり直しで引き継いで送る", async () => {
+  it("takes over and delivers a retry for a processing record stalled for two minutes", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const event = newEvent();
@@ -687,7 +694,7 @@ describe("中継の受け付け", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("端末に送れなかった (やり直し、失敗、読めない暗号文) ときも 202 で、error のログに数を出し、秘密を出さない", async () => {
+  it("returns 202 and logs only counts at error level for retries, failures, and unreadable ciphertext", async () => {
     for (const outcome of ["retry_later", "failed"] as const) {
       const { app } = appWithPush(async () => outcome);
       const alice = await accountWithDevice();
@@ -716,7 +723,7 @@ describe("中継の受け付け", () => {
     errors.mockRestore();
   });
 
-  it("受け付けの記録を書けないときは 503、送った後に済みにできないときは 202", async () => {
+  it("returns 503 on acceptance write failure and 202 on completion write failure after delivery", async () => {
     const alice = await accountWithDevice();
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     const { app, sent } = appWithPush();
@@ -742,7 +749,7 @@ describe("中継の受け付け", () => {
     quiet.mockRestore();
   });
 
-  it("1 日に受け付けられる数を超えると 429 で、送らない。済んだ重複と処理中のやり直しの答えは変えない", async () => {
+  it("returns 429 without sending above the daily limit and preserves responses to completed and in-flight retries", async () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const done = newEvent();
@@ -758,7 +765,7 @@ describe("中継の受け付け", () => {
 
     const response = await relay(app, alice.enrolled.relay_secret, newEvent());
 
-    // 次の UTC の 0 時まで待ってもらう。
+    // Ask the caller to wait until midnight UTC.
     const retryAfter = Number(response.headers.get("Retry-After"));
     expect(retryAfter).toBeGreaterThan(0);
     expect(retryAfter).toBeLessThanOrEqual(24 * 60 * 60);
@@ -770,7 +777,8 @@ describe("中継の受け付け", () => {
     });
     await expectProblem(await relay(app, alice.enrolled.relay_secret, processing), 409);
 
-    // 止まった処理中の記録は、最初に受け付けたときに数えているので、上限の後でも引き継いで送る。
+    // We counted this stalled event when we first accepted it. Take over and deliver it even
+    // after reaching the limit.
     const stale = newEvent();
     await beginEvent(
       createDb(env.DB),
@@ -787,7 +795,7 @@ describe("中継の受け付け", () => {
     expect(sent).toHaveLength(2);
   });
 
-  it("送り先の端末がなければ、受け付けの記録も 1 日の数も書かない", async () => {
+  it("skips writing acceptance records and daily counts when no device is eligible", async () => {
     const { app } = appWithPush();
     const { enrolled } = await enrollNewDevice();
 
@@ -803,7 +811,7 @@ describe("中継の受け付け", () => {
     }
   });
 
-  it("送り手に、送る時間の上限の signal を渡す。上限を過ぎたら送らず、error のログに出す", async () => {
+  it("passes a deadline signal to the sender, stops sending after expiry, and logs an error", async () => {
     const first = appWithPush();
     const alice = await accountWithDevice();
     await relay(first.app, alice.enrolled.relay_secret, newEvent());
@@ -825,12 +833,12 @@ describe("中継の受け付け", () => {
     errors.mockRestore();
   });
 
-  it("送っている間に、ほかの要求に引き継がれたら、済みにせず、ログに出す", async () => {
+  it("logs a takeover during delivery and avoids marking the record complete", async () => {
     const alice = await accountWithDevice();
     const event = newEvent();
     const eventKey = await keyOf(alice.enrolled.account_id, event.event_id);
     const { app } = appWithPush(async () => {
-      // 送っている間にリースが切れ、ほかの要求が引き継いだ。
+      // The lease expired and another request took over during delivery.
       await env.DB.prepare(
         "UPDATE delivery_dedup SET lease_id = 'other' WHERE account_id = ? AND event_key = ?",
       )
@@ -852,7 +860,7 @@ describe("中継の受け付け", () => {
     errors.mockRestore();
   });
 
-  it("受け付けの記録には、event_id の生の値を置かない", async () => {
+  it("keeps raw event_id values out of acceptance records", async () => {
     const { app } = appWithPush();
     const alice = await accountWithDevice();
     const event = newEvent({ event_id: "mention:1234567890123456789" });
@@ -875,7 +883,7 @@ function relayHeaders(secret: string | undefined): Record<string, string> {
   return headers;
 }
 
-/** SQL が `pattern` に合う文だけを失敗させる D1 (それ以外は、そのまま渡す)。 */
+/** D1 wrapper that fails only SQL statements matching `pattern` and forwards all others. */
 function failingD1(db: D1Database, pattern: RegExp): D1Database {
   return new Proxy(db, {
     get(target, property, receiver) {

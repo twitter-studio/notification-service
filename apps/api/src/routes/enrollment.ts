@@ -34,9 +34,9 @@ import {
 import { clientAddressKey, enforceRateLimit } from "../security/rate-limit";
 import { commonProblems, idSchema, problemResponse } from "./openapi";
 
-// 端末の登録と、セッションの作り直し (設計書 §3 の手順 1〜3、ADR-0006)。
+// Device enrollment and session renewal (steps 1–3 in design §3, ADR-0006).
 
-/** セッションの長さ。短くし、端末の鍵の署名で作り直す。 */
+/** Short session lifetime. Renew by signing with the device key. */
 export const SESSION_TTL_MS = 60 * 60 * 1000;
 
 const SessionSchema = z.object({ token: z.string(), expires_at: z.string() }).openapi("Session");
@@ -46,7 +46,7 @@ const challengeRoute = createRoute({
   path: "/v1/enrollments/challenge",
   operationId: "issueChallenge",
   summary:
-    "登録、セッションの作り直し、中継の資格情報の入れ替え、端末の登録で、端末の鍵に署名させるチャレンジを出す",
+    "Issue a challenge for the device key to sign during enrollment, session renewal, relay credential rotation, or device registration",
   request: {
     body: {
       required: true,
@@ -69,7 +69,7 @@ const challengeRoute = createRoute({
   },
   responses: {
     200: {
-      description: "チャレンジ (5 分で期限切れ。1 回だけ使える)",
+      description: "Single-use challenge valid for five minutes",
       content: {
         "application/json": {
           schema: z.object({ challenge: z.string(), expires_at: z.string() }).openapi("Challenge"),
@@ -84,7 +84,7 @@ const enrollRoute = createRoute({
   method: "post",
   path: "/v1/enrollments",
   operationId: "enroll",
-  summary: "端末を登録し、アカウント、セッション、中継の資格情報を作る",
+  summary: "Enroll a device and create an account, a session, and a relay credential",
   request: {
     body: {
       required: true,
@@ -105,7 +105,8 @@ const enrollRoute = createRoute({
   },
   responses: {
     201: {
-      description: "登録した。中継の資格情報 (relay_secret) は、この応答でだけ返す",
+      description:
+        "Enrollment succeeded. Only this response contains the relay secret (relay_secret)",
       content: {
         "application/json": {
           schema: z
@@ -114,7 +115,7 @@ const enrollRoute = createRoute({
               installation_id: z.string(),
               session: SessionSchema,
               relay_secret: z.string(),
-              /** 中継の資格情報の ID。入れ替えと取り消し (AUTH-002) で、どの資格情報かを示すのに使う。 */
+              /** Relay credential ID used for rotation and revocation (AUTH-002). */
               relay_credential_id: z.string(),
             })
             .openapi("Enrollment"),
@@ -123,7 +124,7 @@ const enrollRoute = createRoute({
     },
     200: {
       description:
-        "同じ鍵で、すでに登録していた。セッションだけを返す (中継の資格情報は入れ替えで作り直す。AUTH-002)",
+        "Key already enrolled. Returns only a session. Rotate the relay credential to obtain a new one (AUTH-002)",
       content: {
         "application/json": {
           schema: z
@@ -132,12 +133,12 @@ const enrollRoute = createRoute({
         },
       },
     },
-    401: problemResponse("チャレンジか署名が正しくない"),
+    401: problemResponse("Invalid challenge or signature"),
     403: problemResponse(
-      "登録を受け付けていない、招待のコードが違う、または取り消したインストールか止めたアカウントの鍵",
+      "Enrollment closed, incorrect invite code, or key associated with a revoked installation or disabled account",
     ),
-    428: problemResponse("このインストールには初回のApp Attestが必要"),
-    409: problemResponse("チャレンジはもう使われた"),
+    428: problemResponse("This installation requires initial App Attest verification"),
+    409: problemResponse("Challenge already used"),
     ...commonProblems,
   },
 });
@@ -146,7 +147,7 @@ const sessionRoute = createRoute({
   method: "post",
   path: "/v1/sessions",
   operationId: "createSession",
-  summary: "端末の鍵の署名で、セッションを作り直す",
+  summary: "Renew a session with a device key signature",
   request: {
     body: {
       required: true,
@@ -154,7 +155,7 @@ const sessionRoute = createRoute({
         "application/json": {
           schema: z
             .object({
-              installation_id: idSchema("インストールの ID"),
+              installation_id: idSchema("Installation ID"),
               app_attest: AppAttestProof.optional(),
               challenge: z.string().max(512),
               signature: z.string().max(128),
@@ -166,16 +167,16 @@ const sessionRoute = createRoute({
   },
   responses: {
     201: {
-      description: "セッション",
+      description: "Session",
       content: {
         "application/json": {
           schema: z.object({ session: SessionSchema }).openapi("SessionResult"),
         },
       },
     },
-    401: problemResponse("チャレンジ、インストール、署名のどれかが正しくない"),
-    428: problemResponse("このインストールには初回のApp Attestが必要"),
-    409: problemResponse("チャレンジはもう使われた"),
+    401: problemResponse("Invalid challenge, installation, or signature"),
+    428: problemResponse("This installation requires initial App Attest verification"),
+    409: problemResponse("Challenge already used"),
     ...commonProblems,
   },
 });
@@ -187,19 +188,24 @@ async function newSession(now: Date) {
 }
 
 /**
- * 招待のコードの形。16 バイト (128 ビット) 以上の乱数の Base64URL (22 文字以上)。総当たりで探せない長さにする。
- * 形だけを見るので、乱数で作るのはオーナーの手順 (ADR-0006) で守る。
+ * Invite codes need at least 16 random bytes (128 bits) encoded as Base64URL (22 or more
+ * characters) to resist guessing. Validation checks only the format. The owner's procedure ensures
+ * randomness (ADR-0006).
  */
 const INVITE_CODE_SHAPE = /^[A-Za-z0-9_-]{22,}$/;
 
-/** P-256 の生成元の点。インストールがないときも、同じ手間の署名の確かめをして、かかる時間でインストールがあるかを探らせない。 */
+/**
+ * Use the P-256 generator point for missing installations to run the same verification work and
+ * avoid revealing existence through timing.
+ */
 const UNKNOWN_INSTALLATION_KEY = parseInstallationPublicKey(
   "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU",
 );
 
 /**
- * 招待のコードを確かめる。秘密 `ENROLLMENT_INVITE_CODE` がない、または短いときは、登録を受け付けない
- * (試作のあいだの制限。ADR-0006)。受け付けていないときとコードが違うときは、同じ応答にする (秘密を置いたかを探らせない)。
+ * For the prototype, reject enrollment when `ENROLLMENT_INVITE_CODE` is missing or short
+ * (ADR-0006). Return the same response as an incorrect code to conceal whether the secret is
+ * configured.
  */
 async function checkInvite(
   c: Context<AppEnv>,
@@ -209,17 +215,20 @@ async function checkInvite(
   const expected = c.env.ENROLLMENT_INVITE_CODE ?? "";
   const open = INVITE_CODE_SHAPE.test(expected);
   if (expected.length > 0 && !open && !warnings.shortInviteCode) {
-    // 値は出さない。要求のたびに出すとログを埋められるので、アプリ (isolate) ごとに 1 回だけ出す。
+    // Omit the value and log once per app instance (isolate) to prevent log flooding.
     warnings.shortInviteCode = true;
     console.error(JSON.stringify({ event: "enrollment_invite_code_too_short" }));
   }
-  // 受け付けていないときも比べ、かかる時間で秘密を置いたかを探らせない。
+  // Compare even when enrollment is closed to avoid leaking secret configuration through timing.
   const matches = await constantTimeEquals(inviteCode, expected);
   if (!open || !matches) throw new ProblemError(403, "Forbidden", "Enrollment is not available.");
 }
 
 export function registerEnrollment(app: OpenAPIHono<AppEnv>, verifier: AppAttestVerifier) {
-  /** 設定の誤りのログを、もう出したか。アプリごとに持つ (本番では isolate ごとに 1 つのアプリ)。 */
+  /**
+   * Track whether this app instance has logged a configuration error. Production runs one instance
+   * per isolate.
+   */
   const warnings = { shortInviteCode: false };
 
   app.openapi(challengeRoute, async (c) => {
@@ -315,8 +324,9 @@ export function registerEnrollment(app: OpenAPIHono<AppEnv>, verifier: AppAttest
           201,
         );
       }
-      // 同じ鍵で登録し直した (前の応答を受け取れなかったなど)。鍵を持っていることは署名で確かめたので、セッションだけを作る。
-      // セッションの作り直しと同じく、インストールごとに数える (この入口で、制限を越えて作り直させない)。
+      // Re-enrollment with the same key can follow a lost response. The signature proves
+      // ownership, so issue only a session. Share the per-installation limit with session renewal
+      // to prevent bypass.
       await enforceRateLimit(
         c.env.INSTALLATION_RATE_LIMITER,
         `installation:${enrolled.installationId}`,
@@ -349,8 +359,8 @@ export function registerEnrollment(app: OpenAPIHono<AppEnv>, verifier: AppAttest
       if (isUniqueViolation(error, "used_challenges.nonce"))
         throw new ProblemError(409, "Conflict", "The challenge has already been used.");
       if (isUniqueViolation(error, "installations.public_key")) {
-        // 同じ鍵が、取り消したインストールか、止めたアカウントのものだった。消したアカウントのインストールの行は
-        // 消してあるので、同じ鍵でも新しいアカウントとして登録できる (ADR-0006)。
+        // This key belongs to a revoked installation or disabled account. Account deletion removes
+        // installation rows, allowing the key to enroll a new account (ADR-0006).
         throw new ProblemError(403, "Forbidden", "The installation key cannot be enrolled.");
       }
       throw error;
@@ -376,8 +386,8 @@ export function registerEnrollment(app: OpenAPIHono<AppEnv>, verifier: AppAttest
     }
     const db = createDb(c.env.DB);
     const installation = await findActiveInstallation(db, body.installation_id);
-    // インストールがないときと、署名が違うときは、同じ応答にする (インストールの ID があるかを探られないため)。
-    // ないときも、決まった鍵で署名を確かめ、かかる時間をそろえる。
+    // Missing installations and invalid signatures return the same response to prevent ID
+    // enumeration. Verify with a fixed key when missing to keep timing consistent.
     const verified = await verifyInstallationSignature(
       installation === undefined
         ? UNKNOWN_INSTALLATION_KEY
@@ -387,7 +397,8 @@ export function registerEnrollment(app: OpenAPIHono<AppEnv>, verifier: AppAttest
     );
     if (installation === undefined || !verified)
       throw new ProblemError(401, "Unauthorized", "The credentials are invalid.");
-    // 鍵を持つ端末が、セッションを作り直し続けるのを止める (署名を確かめた後に数え、ほかの人に枠を使わせない)。
+    // Limit renewals from devices holding the key. Count only verified signatures so others cannot
+    // exhaust the quota.
     await enforceRateLimit(c.env.INSTALLATION_RATE_LIMITER, `installation:${body.installation_id}`);
 
     const attestation = await registrationProof({
@@ -427,7 +438,10 @@ export function registerEnrollment(app: OpenAPIHono<AppEnv>, verifier: AppAttest
   });
 }
 
-/** DB に置いた公開鍵 (登録のときに確かめた形) を読む。読めなければ空にし、署名の確かめで失敗させる。 */
+/**
+ * Read the public key validated during enrollment. On failure, use an empty value so signature
+ * verification fails.
+ */
 function parseInstallationPublicKeyOrEmpty(encoded: string): Uint8Array<ArrayBuffer> {
   try {
     return parseInstallationPublicKey(encoded);

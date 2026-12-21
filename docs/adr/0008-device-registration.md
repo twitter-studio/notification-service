@@ -1,71 +1,71 @@
-# ADR-0008: 端末の登録と、トークンを持っていることの確かめ
+# ADR-0008: Device registration and proof of token possession
 
 Status: Accepted / 2026-11-04
 
-## 背景
+## Context
 
-設計書 v1.1 の §4 は、`PUT /v1/devices/{id}` (アカウントのセッションとインストールの署名で、APNs のトークンと環境を登録・入れ替える) と `DELETE /v1/devices/{id}` (アカウントのセッションで止める) を求めている。ADR-0004 は、端末がそのトークンを持っていることを確かめるまで送らないと決め、確かめ方を API-002 に残した。トークンは秘密ではないので (ADR-0001)、トークンを知っているだけの人の登録で、本物の端末への通知を奪わせない。
+Section 4 of design v1.1 requires `PUT /v1/devices/{id}` to register or replace the APNs token and environment using an account session and installation signature, and `DELETE /v1/devices/{id}` to disable delivery using an account session. ADR-0004 requires proof of token possession before delivery and leaves the verification method to API-002. Tokens are not secrets (ADR-0001). Knowing a token must never be enough to register and take notifications away from the real device.
 
-## 決定
+## Decision
 
-### 登録 (`PUT /v1/devices/{id}`)
+### Registration (`PUT /v1/devices/{id}`)
 
-- `{id}` はインストールの ID。v1 の端末はインストールごとに 1 つなので、アプリが知っている ID で指す。セッションのインストールでない ID は、あるかを区別せずに 404。
-- アカウントのセッションと、端末の鍵の署名で行う (200)。
-  - 署名する文は `twitter-studio/device/v1\n<チャレンジ>\n<インストールの ID>\n<環境>\n<topic>\n<トークン>\n<enabled>`。トークンは小文字の 16 進数。`enabled` は `true`、`false`、省いたら空。チャレンジは用途 `device` で出したもの。セッションだけで、ほかのトークンや環境、設定に書き換えさせない。
-  - チャレンジは、端末の行の書き込みと同じバッチで使ったものとして記録する (2 回目は 409)。
-- 環境は `sandbox` と `production` のどちらも受ける (開発のビルドは sandbox)。topic (Bundle ID) は、設定 `APNS_TOPICS` (カンマ区切り、`wrangler.jsonc` の vars) にあるものだけを受ける (ほかは 422)。
-- トークンは ADR-0005 のとおり、端末の行に結び付けて暗号化し、指紋と一緒に置く。
-- `enabled` (省いてよい): `true` で通知を受け取る、`false` で止める。省くと今のまま。アプリは起動のたびにトークンを送り直すので、トークンの入れ替えで、利用者が止めた設定を戻さない。
-- 応答は、端末の ID、状態、確かめたか、確かめの push を送ったか。
+- Use the installation ID as `{id}`. Each v1 installation has one device, so the app already knows the ID. Return 404 for any ID outside the session's installation, regardless of whether it exists.
+- Require the account session and a device key signature (200).
+  - Sign `twitter-studio/device/v1\n<challenge>\n<installation ID>\n<environment>\n<topic>\n<token>\n<enabled>`. Use lowercase hexadecimal for the token. Encode `enabled` as `true`, `false` or an empty string when omitted. Issue the challenge for the `device` purpose. A session alone cannot change the token, environment or settings.
+  - Mark the challenge used in the same batch that writes the device row. A second use returns 409.
+- Accept both `sandbox` and `production` environments. Development builds use sandbox. Accept only topics (Bundle IDs) listed in `APNS_TOPICS`, a comma-separated setting in `wrangler.jsonc` vars. Return 422 for other topics.
+- Bind the token to the device row during encryption and store it with its fingerprint per ADR-0005.
+- The optional `enabled` field turns notifications on with `true` and off with `false`. Omission preserves the current setting. The app resubmits the token on every launch, so token changes must respect a user's decision to disable notifications.
+- Return the device ID, state, verification status and whether a verification push was sent.
 
-### トークンを持っていることの確かめ
+### Proof of token possession
 
-- 登録した端末を確かめていなければ、確かめの code (`tsv_` と 32 バイトの乱数) を作り、push で端末に送る。
-  - DB (`device_verifications`) には、code の SHA-256 と、code を送るトークン (この要求の指紋、環境、topic)、期限 (10 分) を置く。端末ごとに 1 つで、送り直したら置き換える。
-  - 記録は、端末の行が今そのトークンで、まだ確かめていないときだけ置き、置けたときだけ push を送る。行の値を写すと、同じインストールの登録が並んだとき (トークン A の登録と B の登録)、行の B の値で記録を作り、その code を A へ送ってしまう。A の持ち主 (攻撃する人) がその code を返すと、B を確かめたことになり、B の本物の端末への通知を奪える (セキュリティのレビューで、並べて送るだけで再現した)。
-- アプリは、届いた code を `POST /v1/devices/{id}/verification` (アカウントのセッション) で返す。設計書の API の一覧にはないので、ここで足す。
-  - `markDeviceVerified` は、code のハッシュが期限内の記録と合い、記録のトークンが今の端末と合い、自分のアカウントの有効なインストールの端末のときだけ、確かめたことにする。突き合わせは書き込みと同じ文の中で行い、記録 (証明) なしには呼べない。
-  - 同じトークンを確かめていたほかの行は、確かめを外す (ADR-0004 の引き継ぎ)。push はトークンの持ち主の端末にだけ届くので、トークンを知っているだけの人は code を受け取れず、引き継げない。
-  - code は 1 回だけ使える。合った記録は、確かめられたかに関わらず消す。違う code、期限切れ、トークンが変わった後の code は 422。
-- 確かめの push の形 (background push か、通知の拡張で受けるか、code を入れるキー) は、APNs へ送る仕組み (APNS-002) とアプリ (IOS-001) で決める。background push は iOS が遅らせたり落としたりすることがある。届かなければ、アプリは同じトークンで登録し直して、新しい code を送らせる。
-- APNs へ送る仕組みができるまでは、確かめの push を送らない (`verification_sent: false`)。端末は確かめないままで、通知も送らない。
+- If the registered device is unverified, generate a verification code (`tsv_` plus 32 random bytes) and push it to the device.
+  - Store the SHA-256 digest of the code in `device_verifications` alongside the target token details from this request (fingerprint, environment and topic) and a 10-minute expiration. Keep one record per device, replacing it on resend.
+  - Create a record only while the device row still has that token and remains unverified. Send the push only after creating the record. Copying values from the row would allow concurrent registrations for tokens A and B on the same installation to create a record using B's values and send the code to A. The holder of A could return the code to verify B and divert notifications from B's real device. The security review reproduced this with concurrent requests alone.
+- The app returns the received code through `POST /v1/devices/{id}/verification` using an account session. We add this endpoint because the design's API list omits it.
+  - `markDeviceVerified` requires the code hash to match an unexpired record, its token to match the current device and the device to belong to an active installation on the caller's account. Check these conditions in the write statement. The function requires the record as proof.
+  - Clear verification on other rows verified for the same token (ownership transfer in ADR-0004). Only the token holder's device receives the push. Someone who merely knows the token cannot receive the code or claim ownership.
+  - Codes are single-use. Delete a matching record whether or not verification succeeds. Return 422 for an incorrect code, an expired code or one issued before a token change.
+- APNs delivery (APNS-002) and the app (IOS-001) will determine the verification push format, including whether to use a background push or a notification extension and which key carries the code. iOS may delay or drop background pushes. If one never arrives, the app registers the same token again to request a new code.
+- Until APNs delivery is implemented, skip the verification push (`verification_sent: false`). The device remains unverified and receives no notifications.
 
-### 止める (`DELETE /v1/devices/{id}`)
+### Disabling delivery (`DELETE /v1/devices/{id}`)
 
-- アカウントのセッションで行う (204)。端末の状態を `disabled_by_user` にする。端末がない、セッションのインストールでないときは 404。
+- Use the account session (204). Set the device state to `disabled_by_user`. Return 404 if the device is missing or outside the session's installation.
 
-### 回数の制限
+### Rate limits
 
-- 登録: インストールごと (`INSTALLATION_RATE_LIMITER`、`device:<インストールの ID>`、1 分に 5 回)。署名を確かめた後に数える。
-- 確かめの push: トークンごと (`TOKEN_RATE_LIMITER`、1 分に 10 回)。確かめの push は、トークンを知っていればどのアカウントからでも送らせられるので、アカウントをまたいで数える。
-  - push を実際に送るときだけ数える (確かめ済みの登録し直しや、通知を戻す登録は数えない)。超えたら push を送らず、登録は通す (`verification_sent: false`)。ほかの人に、持ち主の登録を 429 にさせない。
-  - 1 つのインストールが 1 つのトークンへ送れるのは、登録の制限の 5 回まで。全体の枠 (10 回) を 1 つのインストールでは使い切れない。いくつものアカウントで使い切られると、持ち主の確かめの push が遅れる (持ち主は、後で登録し直す)。枠を見てから確かめの記録を置くので、枠が埋まっているあいだの登録し直しで、届いている code は消えない。
-  - 枠の数は Cloudflare の場所ごとなので、ほかの人のトークンへ送りつけられる量は、使う場所の数だけ増える。招待制のあいだは、これで足りるとする。登録を開くとき (AUTH-003) に、トークンごとの時間単位の上限を DB で持つかを考える。
-  - 数える単位には、指紋そのものではなく、指紋の短いハッシュを使う。
-- 確かめ: セッションごと (`device-verification:<セッションの ID>`)。漏れたセッションで違う code を送り続けても、持ち主のほかのセッションの確かめを止めさせない。漏れたのが持ち主の今のセッションなら、そのセッションの確かめは止まるので、アプリは確かめで 429 を受けたら、セッションを作り直してからやり直す (IOS-001)。
-- 止める: インストールごと (`device-disable:<インストールの ID>`)。漏れたセッションで通知を止められるのは、設計のとおり。アプリは、登録の応答の `state` を利用者の設定と比べ、食い違えば利用者に知らせる (IOS-001)。
+- **Registration.** Allow 5 requests per installation per minute (`INSTALLATION_RATE_LIMITER`, `device:<installation ID>`). Count after signature verification.
+- **Verification pushes.** Allow 10 per token per minute (`TOKEN_RATE_LIMITER`). Count across accounts because anyone who knows the token can trigger these pushes from any account.
+  - Count only actual push attempts. Exclude re-registration of verified devices and registrations that turn notifications back on. When over quota, skip the push and allow registration (`verification_sent: false`). This prevents other people from forcing a 429 on the owner's registration.
+  - The registration limit caps one installation at 5 pushes to a token, so a single installation cannot exhaust all 10. Several accounts could exhaust the quota and delay the owner's push. The owner can register again later. Check capacity before writing the verification record so re-registration while at capacity leaves an already delivered code intact.
+  - Limits apply per Cloudflare location, so the volume someone can send to another person's token scales with the number of locations used. This is sufficient while enrollment requires invitations. When opening enrollment (AUTH-003), consider an hourly per-token database cap.
+  - Use a short hash of the fingerprint as the rate-limit key to avoid exposing the fingerprint itself.
+- **Verification.** Count per session (`device-verification:<session ID>`). Repeated incorrect codes from a leaked session cannot block verification from the owner's other sessions. If the current session leaks, its verification can still be blocked. On a verification 429, the app renews the session before retrying (IOS-001).
+- **Disabling delivery.** Count per installation (`device-disable:<installation ID>`). A leaked session can disable notifications by design. The app compares `state` in the registration response with the user's settings and informs the user of any mismatch (IOS-001).
 
-### 消す
+### Deletion
 
-- 期限を過ぎた確かめの記録は、定期の掃除で消す (使ったチャレンジと同じく、時計のずれの幅を待つ)。
-- インストールの取り消しとアカウントの削除では、端末の行の前に、確かめの記録も消す (外部キーは CASCADE にしていない。ADR-0004)。
+- Periodically remove expired verification records after the clock skew allowance, as with used challenges.
+- When revoking an installation or deleting an account, delete verification records before device rows because foreign keys have no CASCADE action (ADR-0004).
 
-## 採らなかった案
+## Alternatives considered
 
-- **サーバーが決めた端末の ID を `{id}` にする**: アプリが、インストールの ID のほかに、端末の ID も覚えることになる。v1 は 1 対 1 なので、インストールの ID で足りる。
-- **登録だけで送り先にする**: トークンは秘密ではない。トークンを知っている人が登録するだけで、本物の端末への通知を奪える。
-- **アプリの署名だけで、トークンを持っていることにする**: 署名は鍵を持っていることの証明で、そのトークンが自分の端末に届くことの証明ではない。
-- **code を平文で置く**: DB が漏れたとき、期限のあいだに、ほかの人の端末を確かめたことにできる。
+- **Use a server-assigned device ID as `{id}`.** The app would need to remember both device and installation IDs. The installation ID suffices for the one-to-one relationship in v1.
+- **Start delivery on registration alone.** Tokens are not secrets. Anyone who knew a token could register and take notifications away from the genuine device.
+- **Accept the app's signature as proof of token possession.** A signature proves key possession. It cannot prove that pushes to a token reach the signer's device.
+- **Store codes in plaintext.** A database leak could let someone verify another person's device before the code expires.
 
-## 影響
+## Consequences
 
-- APNs へ送る仕組み (APNS-002) は、`DeviceVerificationSender` を作り、`createApp` に渡す。
-  - push には、宛先のインストール (または端末) の ID を入れる。アプリは、自分宛てでない code を返さない (ほかの人が送りつけた code で、自分の確かめの枠を使わない)。
-  - code を、目に見える通知の文に入れない (人に code を読ませて返させる騙しを防ぐ)。送り手は、トークンと code をログに出さない。
-- アプリ (IOS-001) は、上の文に署名して登録し、確かめの push を受けて code を返す。起動のたびにトークンを送り直す。
-- 確かめるまで通知を送らないので、APNS-002 ができるまでは、本番でもどの端末にも送らない。
+- APNs delivery (APNS-002) implements `DeviceVerificationSender` and passes it to `createApp`.
+  - Include the target installation or device ID in the push. The app ignores codes addressed to others so unsolicited codes cannot consume its verification quota.
+  - Keep codes out of visible notification text to prevent attempts to trick people into reading and returning codes. The sender never logs tokens or codes.
+- The app (IOS-001) signs the message above to register, receives the verification push and returns the code. It submits the token again at each launch.
+- Verification is mandatory before notification delivery. Until APNS-002 is ready, no devices receive notifications, even in production.
 
-## APNS-002 での具体化
+## APNS-002 implementation
 
-[ADR-0011](0011-apns-delivery.md) の background push に `verification.device_id` と `verification.code` を載せる。priority は5、期限は code と同じ10分。遅延再送は行わず、届かなければアプリが同じトークンを登録し直す。
+The background push in [ADR-0011](0011-apns-delivery.md) carries `verification.device_id` and `verification.code`. Use priority 5 and a 10-minute expiration matching the code. Skip delayed retries. If the push never arrives, the app re-registers the same token.

@@ -1,9 +1,9 @@
-# セキュリティ上の問題を報告する
+# Reporting a security issue
 
-公開Issue・PR・コメントに、資格情報、APNs鍵、デバイストークン、実Webhook、投稿やDMの本文、DB内容を貼らないでください。再現例には合成データを使います。
+Never post credentials, APNs keys, device tokens, real webhooks, post or DM content, or database contents in public issues, pull requests or comments. Use synthetic data to reproduce the problem.
 
-このrepoのSecurity → Advisoriesで「Report a vulnerability」が利用できる場合は、そこから非公開で報告してください。設定の有効化状況によって表示されない場合があります。表示されない場合は、機密情報や不具合の詳細を含めず、非公開の報告経路の案内だけをIssueで依頼してください。
+If **Report a vulnerability** is available under **Security → Advisories** in this repository, use it to submit a private report. Its availability depends on repository settings. If it is missing, open an issue asking only how to report privately. Omit sensitive information and details of the vulnerability.
 
-報告には、影響を受けるcommit・部品・期待する動作・合成データでの再現方法を記載します。実環境への負荷試験、他利用者のアカウントや端末、実際のX APIやAPNsを使った試験は事前の合意なしに行わないでください。
+Include the affected commit and component, the expected behavior and reproduction steps using synthetic data. Obtain prior agreement before load testing a live environment or testing with another user's account or device, the live X API or APNs.
 
-現在は開発中で、対象はmainのコードです。一般公開サービスの提供、production APNsの運用、全バージョンの保守を表明するものではありません。漏えいした可能性のある秘密は、報告へ添付せず発行元で取り消し、種類と影響範囲だけを伝えてください。
+The project is under development. This policy covers code on `main`. It makes no commitment to offer a public service, operate production APNs or maintain all versions. If a secret may have leaked, revoke it with the issuer. Report only its type and the scope of exposure. Never attach it to your report.

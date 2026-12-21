@@ -12,7 +12,7 @@ type ProbeEnv = {
   Variables: { requestId: string; configuration: Configuration };
 };
 const errorResponse = {
-  description: "秘密や要求の値を含まない problem details。",
+  description: "Problem details without secrets or request values.",
   content: {
     "application/problem+json": {
       schema: z.object({
@@ -54,7 +54,7 @@ const route = createRoute({
     422: errorResponse,
     500: errorResponse,
     200: {
-      description: "APNs に1回だけ送った結果。端末への到達は別に確認する。",
+      description: "Result of a single APNs send. Verify delivery to the device separately.",
       content: { "application/json": { schema: evidence } },
     },
   },
@@ -193,7 +193,8 @@ export function createProbe(send: typeof fetch = fetch) {
       } satisfies z.infer<typeof evidence>;
       return c.json(result, 200);
     } catch {
-      // fetch の例外には送信先 URL (デバイストークン) が入ることがあるため、本文やログへ転記しない。
+      // Fetch exceptions can include the destination URL and device token. Keep them out of
+      // responses and logs.
       const result = { kind: "transport_error", ...summary() } satisfies z.infer<typeof evidence>;
       return c.json(result, 200);
     }

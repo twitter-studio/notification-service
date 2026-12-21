@@ -2,9 +2,9 @@ import { z } from "zod";
 import type { DeviceTokenKeys } from "../security/device-token";
 import { fromBase64Url, toBase64Url } from "../security/encoding";
 
-// 利用者の Worker から受け付けるイベントと、端末へ送る通知の中身 (ADR-0009)。
+// Events from the user's Worker and notification payloads sent to devices (ADR-0009).
 
-/** 受け付けるイベントの種類 (許可リスト)。送り手が決めた種類を、そのまま端末へ渡さない。 */
+/** Allowlisted event types. Never pass caller-supplied types straight to a device. */
 export const EVENT_TYPES = [
   "mention",
   "reply",
@@ -16,7 +16,7 @@ export const EVENT_TYPES = [
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
-/** 投稿のプレビューを付けてよい種類。フォローと DM には付けない。 */
+/** Types that allow post previews. Exclude follows and DMs. */
 export const PREVIEW_EVENT_TYPES: ReadonlySet<EventType | "test"> = new Set([
   "mention",
   "reply",
@@ -36,7 +36,7 @@ export const PreviewExcerpt = z
   .refine(
     (value) => value.trim() === value && !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(value),
   );
-/** 通知を起こしたアカウントの表示名。題には出さず、通知拡張が送った人の名前に使う。 */
+/** Actor display name used by the notification extension for the sender. Omit it from the title. */
 export const PreviewDisplayName = z
   .string()
   .min(1)
@@ -44,12 +44,15 @@ export const PreviewDisplayName = z
   .refine(
     (value) => value.trim() === value && !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(value),
   );
-/** 通知を起こしたアカウントのアイコン。通知拡張がこの URL から画像を取るので、X の画像の配信元の https の URL だけを受ける。 */
+/**
+ * Actor avatar. The notification extension downloads this image, so accept only HTTPS URLs from
+ * X's image host.
+ */
 export const PreviewImage = z
   .string()
   .max(512)
   .refine((value) => {
-    // 末尾が空の `?` や `#` も、クエリやフラグメントとして受けない。
+    // Reject query strings and fragments, including a bare trailing `?` or `#`.
     if (value.includes("?") || value.includes("#")) return false;
     try {
       const url = new URL(value);
@@ -74,7 +77,7 @@ export const NotificationPreview = z.strictObject({
   author_name: PreviewDisplayName.optional(),
   author_image: PreviewImage.optional(),
 });
-/** 通知拡張が Communication Notifications の送った人を作るための、通知を起こしたアカウントの情報。 */
+/** Actor details used by the extension to identify the sender for Communication Notifications. */
 export const NotificationActor = z.strictObject({
   username: PreviewHandle,
   name: PreviewDisplayName.optional(),
@@ -97,7 +100,7 @@ export const DmPreviewPayload = z.strictObject({
 export type RelayEvent = {
   eventId: string;
   type: EventType;
-  /** ツイートの ID (数字だけ)。アプリは、これで X の決まった画面だけを開く。 */
+  /** Numeric tweet ID. The app uses it only to open predefined X screens. */
   postId?: string | undefined;
   routeId?: NotificationRouteID | undefined;
   preview?: NotificationPreview | undefined;
@@ -105,15 +108,16 @@ export type RelayEvent = {
   sealedDmPreview?: string | undefined;
 };
 
-/** ツイートを指さない種類。これらは `post_id` を受けない (ほかの種類は、`post_id` が要る)。 */
+/** Types with no associated tweet reject `post_id`. All other types require it. */
 export const EVENT_TYPES_WITHOUT_POST: ReadonlySet<EventType> = new Set(["follow", "dm"]);
 
 /**
- * 受け付けの記録の鍵。アカウントと送り手の event_id の HMAC-SHA256 (Base64URL、43 文字)。
- * event_id に X の ID などが入りうるので、生の値も、鍵のないハッシュ (推しやすい候補から確かめられる) も DB に置かない。
- * アカウントを入れて、同じ event_id でもアカウントごとに違う鍵にする (アカウントどうしを結び付けさせない)。
- * 鍵はデバイストークンの指紋の鍵 (入れ替えない。ADR-0005) を使い、頭の文で用途を分ける (指紋は 16 進数のトークンの HMAC)。
- * 長さが決まるので、APNs の apns-collapse-id (64 バイトまで) にも使える。
+ * Acceptance key derived from the account and caller's event_id using HMAC-SHA256 (43 Base64URL
+ * characters). An event_id may contain an X ID. Storing it directly or as an unkeyed hash would
+ * expose it to guessing. Including the account prevents linking identical event IDs across
+ * accounts. Use a distinct prefix to separate this use of the stable device token fingerprint key
+ * (ADR-0005) from fingerprints of hexadecimal tokens. The fixed length also fits the 64-byte APNs
+ * apns-collapse-id limit.
  */
 export async function eventKeyOf(
   keys: DeviceTokenKeys,
@@ -128,9 +132,12 @@ export async function eventKeyOf(
   );
 }
 
-/** 端末へ送る通知。APNs へ送る仕組み (APNS-002) が、`payload` を本文にして送る。 */
+/** Device notification. The APNs gateway (APNS-002) sends `payload` as the body. */
 export type OutgoingNotification = {
-  /** 同じイベントの通知をまとめる (APNs の apns-collapse-id に使う)。`eventKeyOf` の値。 */
+  /**
+   * Collapse notifications for the same event using the `eventKeyOf` value as the APNs
+   * apns-collapse-id.
+   */
   eventKey: string;
   payload: NotificationPayload;
 };
@@ -164,7 +171,8 @@ export type NotificationPayload = {
   follower_username?: string;
 };
 
-// 既存の Worker は接続テストに follow を使う。X のフォローとはイベント ID の名前空間で区別する。
+// Existing Workers use follow for connection tests. The event ID namespace distinguishes them from
+// real follows on X.
 const PairingTestEventID = z.templateLiteral(["pairing_test_", z.uuidv4()]);
 
 export function notificationPayload(event: RelayEvent): NotificationPayload {
@@ -202,8 +210,8 @@ export function notificationPayload(event: RelayEvent): NotificationPayload {
               }
             : { title: `@${preview.author}`, body: preview.excerpt },
       sound: "default",
-      // 通知拡張は、DM の暗号文を開くときと、プレビューの送った人で通知を作り直すときに動く。
-      // 題と本文はそのまま残すので、通知拡張が動かなくても今までどおりに出る。
+      // The extension decrypts DMs or rebuilds notifications with preview sender details. Preserve
+      // the title and body as a fallback if the extension does not run.
       ...(dmPreview === undefined && preview === undefined ? {} : { "mutable-content": 1 }),
     },
     event_type: event.type,

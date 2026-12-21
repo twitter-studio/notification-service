@@ -4,52 +4,52 @@ on:
   workflow_dispatch:
     inputs:
       target_sha:
-        description: 配置するmainの完全なcommit SHA
+        description: Full commit SHA on main to deploy
         required: true
         type: string
       confirmation:
-        description: Tweetbox切替はdeploy-tweetbox:SHA、それ以外はdeploy:SHA、deploy-open:SHA、deploy-stop:SHA、またはmigrate:SHA
+        description: Use deploy-tweetbox:SHA for the Tweetbox cutover. Otherwise use deploy:SHA, deploy-open:SHA, deploy-stop:SHA, or migrate:SHA
         required: true
         type: string
       maintenance_confirmed:
-        description: 公開専用リソース・作業範囲・運用手順の前提を確認した
+        description: I checked the dedicated production resources, scope of work, and runbook prerequisites
         required: true
         default: false
         type: boolean
       operation:
-        description: Worker更新とD1 migrationは別々に実行する
+        description: Run the Worker update and the D1 migration separately
         type: choice
         required: true
         default: deploy
         options: [deploy, migrate]
       public_mode:
-        description: 閉鎖配置（closed）、通常運用（open）、緊急停止（stop）
+        description: Closed deployment (closed), normal operation (open), or emergency shutdown (stop)
         required: true
         type: choice
         default: closed
         options: [closed, open, stop]
       schema_confirmed:
-        description: deploy対象のmigration適用済みと旧コード互換性を確認した
+        description: I verified that migrations are applied and compatible with the previous code
         type: boolean
         default: false
       backup_confirmed:
-        description: migrate前の復旧地点・復旧承認・停止範囲を記録した
+        description: I recorded the restore point, recovery approval, and shutdown scope before migration
         type: boolean
         default: false
       trial_until:
-        description: 試験の終了時刻（UTCのYYYY-MM-DDTHH:MM:SSZ、空欄は閉鎖）
+        description: Trial end time in UTC (YYYY-MM-DDTHH:MM:SSZ). Leave blank to skip the trial
         required: false
         type: string
       trial_invite_hash:
-        description: 試験用の招待コードのSHA-256（Base64URL）
+        description: SHA-256 hash of the trial invite code (Base64URL)
         required: false
         type: string
       trial_resume:
-        description: 前回登録した端末1台で所有確認とテスト通知だけを再試験する
+        description: Retest only ownership verification and test notifications on one previously registered device
         type: boolean
         default: false
       trial_relay_credential_id:
-        description: 実X再試験で許可する公開用の中継資格情報ID
+        description: Production relay credential ID allowed for the live X retest
         type: string
         required: false
 
@@ -89,7 +89,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.13.0
-      - name: Environment保護と同じSHAのCIを確認する
+      - name: Verify environment protection and CI for the same SHA
         env:
           GH_TOKEN: ${{ github.token }}
         run: node apps/api/scripts/deployment-gate.mjs public-production
@@ -109,9 +109,9 @@ jobs:
           node-version: 26.13.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: 配置前のdry-run（Cloudflareの資格情報なし）
+      - name: Run a deployment dry run without Cloudflare credentials
         run: pnpm build
-      - name: 承認した公開環境の操作と結果確認
+      - name: Run the approved production operation and verify the result
         env:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

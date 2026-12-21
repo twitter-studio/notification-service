@@ -6,14 +6,14 @@ dist/
 !.dev.vars.example
 coverage/
 *.log
-# wrangler は .dev.vars がないと .env 系を手元の秘密として読む。
+# Wrangler reads local secrets from .env files when .dev.vars is absent.
 .env
 .env.*
 !.env.example
-# APNs の署名の鍵と、手で作った鍵のファイル。
+# APNs signing keys and manually generated key files.
 *.p8
 *.key
 key.txt
 
-# GitHub Environmentの変数から一時生成する配置設定。
+# Temporary deployment configuration generated from GitHub environment variables.
 .sandbox-deploy-*.jsonc

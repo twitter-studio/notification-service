@@ -1,13 +1,16 @@
 import { toBase64Url } from "../../src/security/encoding";
 
-/** テストの端末の鍵 (ECDSA P-256)。公開鍵は非圧縮の点、署名は r‖s の 64 バイト (iOS の CryptoKit と同じ形)。 */
+/**
+ * Test device key (ECDSA P-256). Use an uncompressed public point and a 64-byte r‖s signature to
+ * match iOS CryptoKit.
+ */
 export async function newDeviceKey() {
-  // Workers の型は、鍵の組か 1 つの鍵かを区別しないので、ECDSA の鍵の組として扱う。
+  // Workers types allow either a single key or a pair. This operation generates an ECDSA key pair.
   const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
     "sign",
     "verify",
   ])) as CryptoKeyPair;
-  // raw で書き出したものは ArrayBuffer (Workers の型は JWK と区別しない)。
+  // Raw export returns an ArrayBuffer. Workers types also allow JWK.
   const publicKey = toBase64Url(
     new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer),
   );

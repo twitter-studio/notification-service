@@ -23,8 +23,8 @@ async function lastUsedAt(credentialId: string) {
   return row?.last_used_at;
 }
 
-describe("中継の資格情報", () => {
-  it("ハッシュから、その資格情報のアカウントだけが決まる", async () => {
+describe("Relay credentials", () => {
+  it("identifies only the credential's account by hash", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -38,7 +38,7 @@ describe("中継の資格情報", () => {
     expect(await findActiveRelayCredential(db, unique("unknown"), now)).toBeUndefined();
   });
 
-  it("同じハッシュは 2 つ置けない", async () => {
+  it("rejects duplicate hashes", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const hash = testHash();
@@ -49,7 +49,7 @@ describe("中継の資格情報", () => {
     ).rejects.toSatisfy((error) => isUniqueViolation(error, "relay_credentials.secret_hash"));
   });
 
-  it("期限を過ぎたものは使えない", async () => {
+  it("rejects expired credentials", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const hash = testHash();
@@ -60,7 +60,7 @@ describe("中継の資格情報", () => {
     expect(await findActiveRelayCredential(db, hash, expiresAt)).toBeUndefined();
   });
 
-  it("取り消せるのは自分のアカウントのものだけで、取り消すと使えない", async () => {
+  it("allows revocation only within the caller's account and disables the credential", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -92,7 +92,7 @@ describe("中継の資格情報", () => {
     ).toBe(false);
   });
 
-  it("止めたアカウントと、消したアカウントの資格情報は使えない", async () => {
+  it("rejects credentials for disabled and deleted accounts", async () => {
     const db = testDb();
     for (const state of ["disabled", "deleted"]) {
       const account = await newAccount(db);
@@ -107,7 +107,7 @@ describe("中継の資格情報", () => {
     }
   });
 
-  it("使った時刻は、自分のアカウントの、取り消していないものにだけ、間をあけて残す", async () => {
+  it("records last use at intervals only for the account's own unrevoked credentials", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -144,7 +144,7 @@ describe("中継の資格情報", () => {
     expect(await lastUsedAt(credential)).toBe(now.getTime());
   });
 
-  it("入れ替えると、そのアカウントの使える資格情報をすべて取り消し、新しいものだけを残す", async () => {
+  it("revokes all active credentials for the account on rotation and keeps only the new credential", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -173,7 +173,7 @@ describe("中継の資格情報", () => {
     expect((await findActiveRelayCredential(db, bobHash, now))?.accountId).toBe(bob.accountId);
   });
 
-  it("ほかのアカウントのインストール、止めたアカウント、取り消したインストールでは、何も変えない", async () => {
+  it("leaves data unchanged for foreign installations, disabled accounts, and revoked installations", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -208,14 +208,14 @@ describe("中継の資格情報", () => {
     )
       .bind(alice.accountId)
       .first<{ count: number }>();
-    // 登録で作ったものと、上で置いたものの 2 つのまま (新しく置いていない)。
+    // Only the credential created at enrollment and the one inserted above remain.
     expect(rows?.count).toBe(2);
   });
 
-  it("1 時間に作れる数を超えると、何も変えず、前の資格情報を残す", async () => {
+  it("preserves the old credential and makes no changes above the hourly issuance limit", async () => {
     const db = testDb();
     const alice = await newAccount(db);
-    // 登録で 1 つ作ってある。
+    // Enrollment already created one credential.
     for (let index = 1; index < MAX_RELAY_CREDENTIALS_PER_HOUR; index++) {
       const rotation = await rotateRelayCredential(
         db,
@@ -239,7 +239,7 @@ describe("中継の資格情報", () => {
       ),
     ).toEqual({ kind: "rejected" });
     expect(await findActiveRelayCredential(db, lastHash)).toBeDefined();
-    // 1 時間たてば、また作れる。
+    // Another credential can be issued after an hour.
     expect(
       (
         await rotateRelayCredential(
@@ -251,7 +251,7 @@ describe("中継の資格情報", () => {
     ).toBe("rotated");
   });
 
-  it("インストールを取り消すと、そのアカウントの資格情報も取り消し、使えなくなる", async () => {
+  it("revokes the account's credentials when revoking an installation", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const bob = await newAccount(db);
@@ -272,7 +272,7 @@ describe("中継の資格情報", () => {
     expect((await findActiveRelayCredential(db, bobHash, now))?.accountId).toBe(bob.accountId);
   });
 
-  it("取り消していないインストールのないアカウントの資格情報は、取り消していなくても使えない", async () => {
+  it("rejects even unrevoked credentials for accounts without an active installation", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const hash = testHash();
@@ -284,7 +284,7 @@ describe("中継の資格情報", () => {
     expect(await findActiveRelayCredential(db, hash, now)).toBeUndefined();
   });
 
-  it("SHA-256 の Base64URL の形 (43 文字) でないもの、平文のトークンは置けない", async () => {
+  it("rejects plaintext tokens and hashes outside the 43-character SHA-256 Base64URL format", async () => {
     const db = testDb();
     const alice = await newAccount(db);
 
@@ -300,7 +300,7 @@ describe("中継の資格情報", () => {
     }
   });
 
-  it("取り消してから期間を過ぎた資格情報だけを消す", async () => {
+  it("deletes only revoked credentials past their retention period", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const old = testHash();
@@ -329,7 +329,7 @@ describe("中継の資格情報", () => {
     expect(rows.results.map((row) => row.secret_hash)).toEqual([recent]);
   });
 
-  it("同じチャレンジでは 2 回入れ替えられない", async () => {
+  it("prevents rotating twice with the same challenge", async () => {
     const db = testDb();
     const alice = await newAccount(db);
     const challenge = consumedChallenge();

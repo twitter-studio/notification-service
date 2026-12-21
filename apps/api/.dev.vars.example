@@ -1,20 +1,20 @@
-# 手元で使う秘密の名前の一覧 (値は書かない)。手元では、この名前で .dev.vars (コミットしない) に値を置く。
-# 型 (worker-configuration.d.ts) は、このファイルから作る。秘密を足したら、ここにも名前を足して `pnpm --filter @notification-service/api types` を動かす。
+# List local secret names only. Store their values in .dev.vars and keep it out of Git.
+# This file defines the types in worker-configuration.d.ts. When adding a secret, add its name here and run `pnpm --filter @notification-service/api types`.
 
-# APNs のデバイストークンを暗号化する鍵束 (JSON)。{"current":"<鍵の ID>","keys":{"<鍵の ID>":"<32 バイトの Base64>"}} (ADR-0005)。
+# APNs device token encryption key ring (JSON, ADR-0005). {"current":"<key ID>","keys":{"<key ID>":"<32 bytes in Base64>"}}
 DEVICE_TOKEN_KEYS=
-# デバイストークンの指紋 (HMAC-SHA256) の鍵 (32 バイトの Base64)。
+# Device token fingerprint key for HMAC-SHA256 (32 bytes in Base64).
 DEVICE_TOKEN_FINGERPRINT_KEY=
 
-# 登録とセッションの作り直しのチャレンジに署名する鍵 (32 バイトの Base64。ADR-0006)。デバイストークンの鍵とは別の値にし、環境ごとに作る。
+# Key for signing enrollment and session renewal challenges (32 bytes in Base64, ADR-0006). Generate a separate key for each environment, distinct from the device token keys.
 CHALLENGE_SIGNING_KEY=
-# 登録の招待のコード (試作のあいだ、登録をテスト用の人に限る。ADR-0006)。16 バイト以上の乱数の Base64URL (22 文字以上)。
-# 空のとき、短いときは、登録を受け付けない。作り方: node -e 'console.log(crypto.randomBytes(16).toString("base64url"))'
+# Enrollment invite code restricting the prototype to testers (ADR-0006). Encode at least 16 random bytes as Base64URL (at least 22 characters).
+# Enrollment rejects missing or short codes. Generate one with node -e 'console.log(crypto.randomBytes(16).toString("base64url"))'
 ENROLLMENT_INVITE_CODE=
 
-# 鍵の確かめの値 (秘密ではない) は wrangler.jsonc の vars にある。手元の鍵で動かすときは、手元の鍵の値を .dev.vars で上書きする。
-# DEVICE_TOKEN_KEY_CHECKS={"fingerprint":"<値>","keys":{"<鍵の ID>":"<値>"}}
+# Nonsecret key check values are in wrangler.jsonc under vars. Override them in .dev.vars when using local keys.
+# DEVICE_TOKEN_KEY_CHECKS={"fingerprint":"<value>","keys":{"<key ID>":"<value>"}}
 
-# APNs の署名鍵。環境・topic ごとの配列 (ADR-0011)。未設定では送らない。値は Cloudflare secret だけに置く。
+# APNs signing keys by environment and topic (array, ADR-0011). Store them only as a Cloudflare secret. Delivery is disabled if unset.
 # [{"environment":"sandbox","topic":"<Bundle ID>","key_id":"<Key ID>","team_id":"<Team ID>","private_key":"<PKCS8 PEM>"}]
 APNS_PROVIDER_KEYS=
