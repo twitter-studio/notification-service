@@ -9,27 +9,30 @@ package enum App {
   /// The library reads the body before `handle` runs, so this limit applies before authentication and
   /// rate limits. Other paths ignore their body.
   package static func maximumBodySize(for request: HTTPRequest) -> Int {
-    switch request.pathWithoutQuery {
+    switch request.decodedPath {
     case "/v1/enrollments": maximumEnrollmentBody
     case "/v1/sessions": maximumSessionBody
-    case let path where path.after("/v1/") != nil: maximumBody
+    case let path where isV1(path): maximumBody
     default: 0
     }
   }
 
   package static func responseToOversizedBody(for request: HTTPRequest) -> Response {
-    let path = request.pathWithoutQuery
+    let path = request.decodedPath
     return finish(path: path) { requestID in
-      if path.after("/v1/") != nil { return Problem(413, "Content Too Large").response(requestID: requestID) }
+      if isV1(path) { return Problem(413, "Content Too Large").response(requestID: requestID) }
       return simpleResponse(request.method, path) ?? Problem(404, "Not Found").response(requestID: requestID)
     }
   }
 
+  private static func isV1(_ path: String) -> Bool { path == "/v1" || path.after("/v1/") != nil }
+
   package static func handle(_ request: Request, _ env: Env) async -> Response {
     let requestID = JavaScript.randomUUID()
+    let path = request.head.decodedPath
     let response: Response
     do {
-      response = try await route(request, env)
+      response = try await route(request, path, env)
     } catch let problem as Problem {
       response = problem.response(requestID: requestID)
     } catch {
@@ -37,11 +40,11 @@ package enum App {
       Log.text(.error, ["event": "unhandled_error", "request_id": .string(requestID)])
       response = Problem(500, "Internal Server Error").response(requestID: requestID)
     }
-    return finish(response, path: request.path, requestID: requestID)
+    return finish(response, path: path, requestID: requestID)
   }
 
-  private static func route(_ request: Request, _ env: Env) async throws -> Response {
-    if let response = simpleResponse(request.method, request.path) { return response }
+  private static func route(_ request: Request, _ path: String, _ env: Env) async throws -> Response {
+    if let response = simpleResponse(request.method, path) { return response }
     throw Problem(404, "Not Found")
   }
 
@@ -65,7 +68,7 @@ package enum App {
     response.headers[.requestID] = requestID
     // Responses contain sessions, relay credentials, and challenges. Keep them out of intermediary
     // and browser caches.
-    if path.after("/v1/") != nil { response.headers[.cacheControl] = "no-store" }
+    if isV1(path) { response.headers[.cacheControl] = "no-store" }
     Telemetry.httpRequest(requestID: requestID, status: response.status.code).record()
     return response
   }
@@ -76,7 +79,37 @@ extension HTTPField.Name {
 }
 
 extension HTTPRequest {
-  var pathWithoutQuery: String {
-    String((path ?? "/").split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0])
+  /// Decoded like Hono decodes it before matching: `%2F` and `%25` stay, and so do bytes that are not
+  /// UTF-8.
+  var decodedPath: String {
+    let path = String((path ?? "/").split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0])
+    let bytes = Array(path.utf8)
+    guard bytes.contains(UInt8(ascii: "%")) else { return path }
+    var protected: [UInt8] = []
+    for (index, byte) in bytes.enumerated() {
+      protected.append(byte)
+      if byte == UInt8(ascii: "%"), bytes[(index + 1)...].starts(with: "25".utf8) { protected += "25".utf8 }
+    }
+    if let decoded = JavaScript.decodeURI(String(decoding: protected, as: UTF8.self)) { return decoded }
+    // Decode each run of escapes alone, so one bad run does not keep the others encoded.
+    var result = ""
+    var index = 0
+    while index < protected.count {
+      var end = index
+      while end + 2 < protected.count, protected[end] == UInt8(ascii: "%"), hexDigit(protected[end + 1]) != nil,
+        hexDigit(protected[end + 2]) != nil
+      { end += 3 }
+      if end > index {
+        let run = String(decoding: protected[index..<end], as: UTF8.self)
+        result += JavaScript.decodeURI(run) ?? run
+        index = end
+      } else {
+        var next = index + 1
+        while next < protected.count, protected[next] != UInt8(ascii: "%") { next += 1 }
+        result += String(decoding: protected[index..<next], as: UTF8.self)
+        index = next
+      }
+    }
+    return result
   }
 }

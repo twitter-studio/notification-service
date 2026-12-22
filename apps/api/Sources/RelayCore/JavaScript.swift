@@ -4,6 +4,11 @@ import JavaScriptKit
 package enum JavaScript {
   package static func randomUUID() -> String { JSObject.global.crypto.object!.randomUUID!().string! }
 
+  /// Nil if an escape is malformed or not UTF-8.
+  static func decodeURI(_ text: String) -> String? {
+    try? JSObject.global.decodeURI.function?.throws(text).string
+  }
+
   package static func string(_ value: Double) -> String { JSObject.global.String.function!(value).string! }
 }
 

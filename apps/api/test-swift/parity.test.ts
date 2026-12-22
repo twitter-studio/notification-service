@@ -35,6 +35,15 @@ const requests: Record<string, () => Request> = {
     new Request(`${url}/unknown`, { headers: { "X-Request-Id": "chosen-by-sender" } }),
   "a large body to an unknown path": () => new Request(`${url}/x`, { method: "POST", body: big }),
   "an unknown /v1 path": () => new Request(`${url}/v1/unknown`),
+  "the exact path /v1": () => new Request(`${url}/v1`),
+  "a large body to /v1": () => new Request(`${url}/v1`, { method: "POST", body: big }),
+  "an escaped letter": () => new Request(`${url}/%68ealth`),
+  "an escaped /v1 with a large body": () =>
+    new Request(`${url}/%761/unknown`, { method: "POST", body: big }),
+  "an escaped slash": () => new Request(`${url}/v1%2Funknown`),
+  "a doubly escaped letter": () => new Request(`${url}/%2568ealth`),
+  "a malformed escape before a valid one": () => new Request(`${url}/%FF/%zz/%68ealth`),
+  "a malformed escape inside /v1": () => new Request(`${url}/%761/%FF`),
   "a body at the limit": () =>
     new Request(`${url}/v1/unknown`, { method: "POST", body: big.slice(1) }),
   "a body over the limit": () => new Request(`${url}/v1/unknown`, { method: "POST", body: big }),

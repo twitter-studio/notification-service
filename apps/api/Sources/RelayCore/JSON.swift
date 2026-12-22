@@ -10,23 +10,26 @@ package enum JSON: Sendable, Equatable {
 /// Keeps insertion order like JavaScript objects so stored values and request bodies stay comparable.
 package struct JSONObject: Sendable, Equatable {
   package private(set) var keys: [String] = []
-  private var values: [String: JSON] = [:]
+  /// By the UTF-8 of the key. Swift compares strings by canonical equivalence, so two keys that
+  /// JavaScript keeps apart would be one.
+  private var values: [[UInt8]: JSON] = [:]
 
   package init() {}
 
   package subscript(key: String) -> JSON? {
-    get { values[key] }
+    get { values[Array(key.utf8)] }
     set {
+      let bytes = Array(key.utf8)
       if let newValue {
-        if values.updateValue(newValue, forKey: key) == nil { keys.append(key) }
-      } else if values.removeValue(forKey: key) != nil {
-        keys.removeAll { $0 == key }
+        if values.updateValue(newValue, forKey: bytes) == nil { keys.append(key) }
+      } else if values.removeValue(forKey: bytes) != nil {
+        keys.removeAll { $0.utf8.elementsEqual(bytes) }
       }
     }
   }
 
   package var isEmpty: Bool { keys.isEmpty }
-  package var entries: [(key: String, value: JSON)] { keys.map { ($0, values[$0] ?? .null) } }
+  package var entries: [(key: String, value: JSON)] { keys.map { ($0, self[$0] ?? .null) } }
 
   package func merging(_ other: JSONObject) -> JSONObject {
     var merged = self

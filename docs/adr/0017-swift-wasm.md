@@ -13,7 +13,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - Keep App Attest verification (ADR-0014) in TypeScript and call it from Swift. The owner decided this on 2026-12-22. Moving it needs certificate and CMS verification in Swift and a security review of its own.
 - Keep the D1 schema, the format of queued jobs, stored ciphertext, and every signed message unchanged, so either version can run on the same data and a rollback stays possible.
 - Keep drizzle-kit for the schema and its migrations.
-- Build with Embedded Swift. Do not commit the compiled program. CI builds it from source, and the deployment workflows must do the same before the switch.
+- Build with Embedded Swift. Do not commit the compiled program. The Swift workflow builds it from source, separately from CI, because deployments wait for CI, and the deployment workflows must do the same before the switch.
 - Start the program while the script loads, with a hash seed derived from the Worker's variables and secrets, because Workers forbids random values at that point.
 
 ## Open before the switch
@@ -21,6 +21,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - `openapi.json` is generated from the zod schemas. It needs another source or a test against the Swift version.
 - CPU time on Cloudflare, including the first request of an isolate. The user's Worker needed a warm-up while the script loads.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
+- The library reads the body before the relay's code runs. If reading fails, it answers with its own plain 500 and logs the runtime's error message, which this repository's rules forbid. The library needs a hook for this.
 - D1 behavior on Cloudflare. Tests use the local D1.
 
 ## Alternatives considered
