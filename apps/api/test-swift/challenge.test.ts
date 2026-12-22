@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import { challengeKeyFromEnv, verifyChallenge } from "../src/security/challenge";
+import { toBase64Url } from "../src/security/encoding";
 import swift from "../src/swift/index";
 
 const typescript = createApp();
@@ -16,7 +17,7 @@ async function both(init: RequestInit, bindings: Record<string, unknown> = {}, a
       return { success: allowed };
     };
     const logs: unknown[] = [];
-    const spies = (["info", "error"] as const).map((level) =>
+    const spies = (["log", "info", "error"] as const).map((level) =>
       vi.spyOn(console, level).mockImplementation((value) => void logs.push(value)),
     );
     const response = await send(
@@ -67,12 +68,29 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     },
   );
 
-  it("never repeats a challenge", async () => {
-    const [first, second] = [
-      await both({ headers: json, body: enroll }),
-      await both({ headers: json, body: enroll }),
-    ];
-    expect(first.swift.text).not.toBe(second.swift.text);
+  it("takes each nonce from the runtime's secure random numbers", async () => {
+    const nonce = async () => {
+      const { swift } = await both({ headers: json, body: enroll });
+      const [, payload = ""] = (JSON.parse(swift.text).challenge as string).split(".");
+      return JSON.parse(atob(payload)).n as string;
+    };
+    expect(await nonce()).not.toBe(await nonce());
+
+    const random = vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+      (array as unknown as Uint8Array).fill(7);
+      return array;
+    });
+    const fixed = await nonce();
+    random.mockRestore();
+    expect(fixed).toBe(toBase64Url(new Uint8Array(32).fill(7)));
+  });
+
+  it("refuses JSON nested so deeply that it could exhaust the Wasm stack", async () => {
+    const nested = (depth: number) =>
+      `{"purpose":"enroll","x":${"[".repeat(depth)}${"]".repeat(depth)}}`;
+
+    expect((await both({ headers: json, body: nested(100) })).swift.response.status).toBe(200);
+    expect((await both({ headers: json, body: nested(1500) })).swift.response.status).toBe(400);
   });
 
   it.each<[string, HeadersInit, BodyInit | null, number]>([

@@ -33,8 +33,11 @@ extension Request {
 /// `^application/([a-z.-]+\+)?json(;\s*[a-z0-9-]+=[^;]+)*$`, ignoring case
 private func isJSONMediaType(_ text: String) -> Bool {
   let parts = text.utf8.split(separator: UInt8(ascii: ";"), omittingEmptySubsequences: false)
-  let essence = String(decoding: parts[0], as: UTF8.self).lowercased()
-  guard let subtype = essence.after("application/").map({ Array($0.utf8) }) else { return false }
+  // Only ASCII, because Unicode lowercasing turns the Kelvin sign into a k.
+  let essence = parts[0].map { (0x41...0x5A).contains($0) ? $0 + 0x20 : $0 }
+  let type = Array("application/".utf8)
+  guard essence.starts(with: type) else { return false }
+  let subtype = essence.dropFirst(type.count)
   if !subtype.elementsEqual("json".utf8) {
     let suffix = Array("+json".utf8)
     guard subtype.count > suffix.count, subtype.suffix(suffix.count).elementsEqual(suffix) else { return false }
@@ -45,7 +48,7 @@ private func isJSONMediaType(_ text: String) -> Bool {
     else { return false }
   }
   return parts.dropFirst().allSatisfy { part in
-    let parameter = part.drop { $0 == 0x20 || $0 == 0x09 || $0 == 0xA0 }
+    let parameter = part.drop { $0 == 0x20 || $0 == 0x09 }
     guard let equals = parameter.firstIndex(of: UInt8(ascii: "=")) else { return false }
     let name = parameter[..<equals]
     return !name.isEmpty && name.allSatisfy { isLetterOrDigit($0) || $0 == UInt8(ascii: "-") }

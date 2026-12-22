@@ -31,8 +31,8 @@ export async function startSwift(
     [],
     [
       new OpenFile(new File([])),
-      ConsoleStdout.lineBuffered(console.log),
-      ConsoleStdout.lineBuffered(console.error),
+      ConsoleStdout.lineBuffered((line) => console.log(line)),
+      ConsoleStdout.lineBuffered((line) => console.error(line)),
     ],
   );
   const host = Object.assign(wasi, {
