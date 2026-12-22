@@ -30,6 +30,4 @@ struct KeyChecks {
   }
 }
 
-private func isKeyID(_ text: String) -> Bool {
-  text.matches(1...32) { isLetterOrDigit($0) || $0 == UInt8(ascii: "_") || $0 == UInt8(ascii: "-") }
-}
+private func isKeyID(_ text: String) -> Bool { text.matches(1...32, isBase64URL) }

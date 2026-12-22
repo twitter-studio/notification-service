@@ -47,6 +47,8 @@ package enum App {
     if let response = simpleResponse(request.method, path) { return response }
     switch (request.method, path) {
     case (.post, "/v1/enrollments/challenge"): return try await Challenge.respond(to: request, env)
+    case (.post, "/v1/enrollments"): return try await Enrollment.respond(to: request, env)
+    case (.post, "/v1/sessions"): return try await SessionRenewal.respond(to: request, env)
     default: throw Problem(404, "Not Found")
     }
   }

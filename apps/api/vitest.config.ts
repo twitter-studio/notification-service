@@ -1,9 +1,21 @@
 import { fileURLToPath } from "node:url";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
 // Test in the Workers runtime (workerd) because Node.js could pass tests against APIs unavailable
 // in production.
+/** Gives the tests in `test/` a `createApp` that runs the Swift version. */
+const swiftApp: Plugin = {
+  name: "swift-app",
+  enforce: "pre",
+  resolveId(source, importer) {
+    const isShared = importer?.startsWith(fileURLToPath(new URL("./test/", import.meta.url)));
+    if (!isShared || !source.endsWith("/src/app")) return;
+    return fileURLToPath(new URL("./test-swift/support/app.ts", import.meta.url));
+  },
+};
+
 // `vitest --mode swift` tests the Swift version instead of the entry point in wrangler.jsonc.
 export default defineConfig(async ({ mode }) => {
   const isSwift = mode === "swift";
@@ -15,6 +27,7 @@ export default defineConfig(async ({ mode }) => {
   );
   return {
     plugins: [
+      ...(isSwift ? [swiftApp] : []),
       cloudflareTest({
         ...(isSwift ? { main: "./src/swift/index.ts" } : {}),
         wrangler: { configPath: "./wrangler.jsonc" },
@@ -55,7 +68,16 @@ export default defineConfig(async ({ mode }) => {
       }),
     ],
     test: {
-      include: isSwift ? ["test-swift/**/*.test.ts", "test/health.test.ts"] : ["test/**/*.test.ts"],
+      include: isSwift
+        ? [
+            "test-swift/**/*.test.ts",
+            "test/health.test.ts",
+            "test/enrollment.test.ts",
+            "test/app-attest-registration.test.ts",
+          ]
+        : ["test/**/*.test.ts"],
+      // This one also reads /v1/settings, which has not moved to Swift yet.
+      ...(isSwift ? { testNamePattern: /^(?!.*promotes an invited installation)/ } : {}),
       setupFiles: ["./test/apply-migrations.ts"],
     },
   };
