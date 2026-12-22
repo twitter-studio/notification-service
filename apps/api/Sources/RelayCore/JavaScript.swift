@@ -1,0 +1,29 @@
+import JavaScriptKit
+
+/// Host functions looked up on every call, so nothing outlives a replaced clock or console.
+package enum JavaScript {
+  package static func randomUUID() -> String { JSObject.global.crypto.object!.randomUUID!().string! }
+
+  /// Nil if an escape is malformed or not UTF-8.
+  static func decodeURI(_ text: String) -> String? {
+    try? JSObject.global.decodeURI.function?.throws(text).string
+  }
+
+  package static func string(_ value: Double) -> String { JSObject.global.String.function!(value).string! }
+}
+
+package enum Log {
+  package enum Level: String { case info, error }
+
+  /// Logs JSON text.
+  package static func text(_ level: Level, _ fields: JSON) { write(level, fields.text.jsValue) }
+
+  /// Logs an object, so Workers Logs can aggregate its fields.
+  package static func object(_ level: Level, _ fields: JSON) {
+    write(level, JSObject.global.JSON.object!.parse!(fields.text))
+  }
+
+  private static func write(_ level: Level, _ value: JSValue) {
+    _ = JSObject.global.console.object?[level.rawValue].function?(value)
+  }
+}

@@ -4,7 +4,9 @@ import { defineConfig } from "vitest/config";
 
 // Test in the Workers runtime (workerd) because Node.js could pass tests against APIs unavailable
 // in production.
-export default defineConfig(async () => {
+// `vitest --mode swift` tests the Swift version instead of the entry point in wrangler.jsonc.
+export default defineConfig(async ({ mode }) => {
+  const isSwift = mode === "swift";
   const migrations = await readD1Migrations(
     fileURLToPath(new URL("../../packages/db/migrations", import.meta.url)),
   );
@@ -14,6 +16,7 @@ export default defineConfig(async () => {
   return {
     plugins: [
       cloudflareTest({
+        ...(isSwift ? { main: "./src/swift/index.ts" } : {}),
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
           outboundService: (request) => {
@@ -51,6 +54,9 @@ export default defineConfig(async () => {
         },
       }),
     ],
-    test: { include: ["test/**/*.test.ts"], setupFiles: ["./test/apply-migrations.ts"] },
+    test: {
+      include: isSwift ? ["test-swift/**/*.test.ts", "test/health.test.ts"] : ["test/**/*.test.ts"],
+      setupFiles: ["./test/apply-migrations.ts"],
+    },
   };
 });

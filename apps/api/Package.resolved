@@ -1,0 +1,41 @@
+{
+  "originHash" : "fd1475bc73c0da56a0aafdc1bf76a53dec9c9c54044df58a8efe32be4d37d0d8",
+  "pins" : [
+    {
+      "identity" : "javascriptkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftwasm/JavaScriptKit.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "265a321aa94477a1c19ed5c93756da58e07a860a"
+      }
+    },
+    {
+      "identity" : "swift-cloudflare-workers",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/zunda-pixel/swift-cloudflare-workers.git",
+      "state" : {
+        "revision" : "ed639a7c9c6a4c4ec3b279b5cf07626608a088c0"
+      }
+    },
+    {
+      "identity" : "swift-http-types",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-http-types.git",
+      "state" : {
+        "revision" : "622ede3abceeb0e842ff67f711a945042e6b911f",
+        "version" : "1.9.0"
+      }
+    },
+    {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax",
+      "state" : {
+        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
+        "version" : "604.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

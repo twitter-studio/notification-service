@@ -1,0 +1,55 @@
+import { env } from "cloudflare:workers";
+import { ConsoleStdout, File, OpenFile, WASI } from "@bjorn3/browser_wasi_shim";
+
+type Handlers = {
+  fetch(request: Request, env: Env, context: ExecutionContext): Promise<Response>;
+};
+type Instantiate = (options: { module: WebAssembly.Module; wasi: unknown }) => Promise<unknown>;
+
+declare global {
+  var __swiftWorker: Handlers;
+}
+
+/**
+ * Swift seeds its hash tables while it starts, when Workers forbids random values. A constant seed
+ * would be public, and senders could craft colliding keys. They do not know the secrets. Tokens,
+ * keys, and nonces never come from this seed.
+ */
+async function startupSeed(): Promise<Uint8Array> {
+  const values = Object.values(env).filter((value) => typeof value === "string");
+  const text = JSON.stringify(["swift-startup-seed", ...values]);
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+
+/** Starts the Swift program. One instance serves the whole isolate. Call it while the script loads. */
+export async function startSwift(
+  module: WebAssembly.Module,
+  instantiate: Instantiate,
+): Promise<Handlers> {
+  const wasi = new WASI(
+    [],
+    [],
+    [
+      new OpenFile(new File([])),
+      ConsoleStdout.lineBuffered(console.log),
+      ConsoleStdout.lineBuffered(console.error),
+    ],
+  );
+  const host = Object.assign(wasi, {
+    setInstance(instance: { exports: { memory: WebAssembly.Memory } }) {
+      wasi.inst = instance;
+    },
+  });
+  let seed: Uint8Array | undefined = await startupSeed();
+  const random = wasi.wasiImport.random_get as (pointer: number, length: number) => number;
+  wasi.wasiImport.random_get = (pointer: number, length: number) => {
+    if (!seed) return random(pointer, length);
+    if (length > seed.length) throw new Error("Swift needs more startup randomness than expected");
+    new Uint8Array(wasi.inst.exports.memory.buffer).set(seed.subarray(0, length), pointer);
+    seed = seed.subarray(length);
+    return 0;
+  };
+  await instantiate({ module, wasi: host });
+  seed = undefined;
+  return globalThis.__swiftWorker;
+}
