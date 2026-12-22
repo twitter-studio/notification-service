@@ -32,13 +32,18 @@ function appAttestService(env: Env, verifier: AppAttestVerifier) {
   };
 }
 
+/**
+ * What Swift sees as its environment. `PUBLIC_TRIAL` blocks enrollment and delivery whatever its
+ * value is (ADR-0015), and Swift reads only text settings.
+ */
+function swiftEnv(env: Env, verifier: AppAttestVerifier): Env {
+  return Object.assign({}, env, "PUBLIC_TRIAL" in env ? { PUBLIC_TRIAL: "present" } : {}, {
+    APP_ATTEST: appAttestService(env, verifier),
+  });
+}
+
 export function createSwiftRelay(verifier: AppAttestVerifier) {
   return {
-    fetch: (request, env, context) =>
-      swift.fetch(
-        request,
-        Object.assign({}, env, { APP_ATTEST: appAttestService(env, verifier) }),
-        context,
-      ),
+    fetch: (request, env, context) => swift.fetch(request, swiftEnv(env, verifier), context),
   } satisfies ExportedHandler<Env>;
 }

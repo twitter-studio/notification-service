@@ -185,7 +185,9 @@ describe("Enrollment and session renewal in Swift", () => {
     ],
     ["the nil UUID", "/v1/sessions", { ...renew, installation_id: uuid.replace(/\w/g, "0") }, 401],
     ["no code in the settings", "/v1/enrollments", enroll, 403, { ENROLLMENT_INVITE_CODE: "" }],
-    ["a trial setting", "/v1/enrollments", enroll, 403, { PUBLIC_TRIAL: "" }],
+    ["an empty trial setting", "/v1/enrollments", enroll, 403, { PUBLIC_TRIAL: "" }],
+    ["a trial setting of false", "/v1/enrollments", enroll, 403, { PUBLIC_TRIAL: false }],
+    ["a trial setting of null", "/v1/enrollments", enroll, 403, { PUBLIC_TRIAL: null }],
     ["an invalid policy", "/v1/enrollments", enroll, 500, { APP_ATTEST_POLICY: "{}" }],
   ])("treats %s like the TypeScript version", async (_, path, body, status, bindings) => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});

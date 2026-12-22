@@ -19,6 +19,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 ## Differences from the TypeScript version
 
 - JSON nested deeper than 128 levels gets 400, because exhausting the Wasm stack would break the isolate. The TypeScript version ignores it in unknown fields.
+- A JSON number of tens of thousands of digits gets 400. The TypeScript version ignores it in unknown fields.
 - Control characters in a header count as spaces, because swift-http-types replaces them. In `Content-Type`, only spaces and tabs may precede a parameter, not other Unicode spaces.
 - A key ID of `__proto__` in the key settings is an ordinary ID. The TypeScript version ignores it.
 
