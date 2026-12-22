@@ -18,6 +18,34 @@ package enum Base64URL {
     if count > 0 { out.append(alphabet[Int(bits << UInt32(6 - count) & 63)]) }
     return String(decoding: out, as: UTF8.self)
   }
+
+  /// Nil unless the text is what `encode` returns for some bytes. Public keys are compared as text, so
+  /// each byte sequence must have one encoding.
+  package static func decode(_ text: String) -> [UInt8]? {
+    var bits: UInt32 = 0
+    var count = 0
+    var out: [UInt8] = []
+    for byte in text.utf8 {
+      let value: UInt8
+      switch byte {
+      case 0x41...0x5A: value = byte - 0x41
+      case 0x61...0x7A: value = byte - 0x61 + 26
+      case 0x30...0x39: value = byte - 0x30 + 52
+      case UInt8(ascii: "-"): value = 62
+      case UInt8(ascii: "_"): value = 63
+      default: return nil
+      }
+      bits = (bits << 6 | UInt32(value)) & 0xFFFF
+      count += 6
+      if count >= 8 {
+        count -= 8
+        out.append(UInt8(truncatingIfNeeded: bits >> UInt32(count)))
+      }
+    }
+    // The rest must be shorter than a character and hold no bits.
+    guard count < 6, bits & (1 << UInt32(count) - 1) == 0 else { return nil }
+    return out
+  }
 }
 
 /// A Base64-encoded 32-byte secret key. Nil on invalid input. The padding is optional, and unused bits

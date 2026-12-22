@@ -35,6 +35,34 @@ enum Challenge {
     return "\(signed).\(Base64URL.encode(try await key.authenticationCode(for: Array(signed.utf8))))"
   }
 
+  /// What to record when a challenge is used.
+  struct Consumed {
+    let nonce: String
+    let expiresAt: Int64
+  }
+
+  /// Allows for clock skew between servers. Challenges that expire later than this cannot have been
+  /// issued.
+  private static let clockSkewMilliseconds: Int64 = 60 * 1000
+
+  /// Throws 401 for a malformed, expired, or wrong-purpose challenge.
+  static func verify(_ challenge: String, _ purpose: Purpose, now: Int64, _ env: Env) async throws -> Consumed {
+    let key = try await signingKey(env)
+    let invalid = Problem(401, "Unauthorized", "The challenge is invalid.")
+    let parts = challenge.utf8.split(separator: UInt8(ascii: "."), omittingEmptySubsequences: false).map {
+      String(decoding: $0, as: UTF8.self)
+    }
+    guard parts.count == 3, parts[0] == "c1", let payload = Base64URL.decode(parts[1]),
+      let mac = Base64URL.decode(parts[2]),
+      try await key.isValid(mac, for: Array("c1.\(parts[1])".utf8)),
+      let json = try? JSON.parse(String(decoding: payload, as: UTF8.self)),
+      json["v"]?.integer == 1, let nonce = json["n"]?.string, nonce.matches(43...43, isBase64URL),
+      json["p"]?.string == purpose.rawValue, let expiresAt = json["e"]?.integer,
+      expiresAt > now, expiresAt <= now + lifetimeMilliseconds + clockSkewMilliseconds
+    else { throw invalid }
+    return Consumed(nonce: nonce, expiresAt: expiresAt)
+  }
+
   /// Refuses a key that is also a device token key, so a leak affects one purpose.
   private static func signingKey(_ env: Env) async throws -> HMAC<SHA256>.Key {
     guard let bytes = decodeKey32(try env.string("CHALLENGE_SIGNING_KEY")) else { throw KeyConfigurationError() }
