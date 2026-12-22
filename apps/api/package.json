@@ -7,11 +7,14 @@
     "typecheck": "wrangler types --check && tsc -p tsconfig.json && tsc -p test/tsconfig.json",
     "types": "wrangler types --env-file .dev.vars.example",
     "test": "vitest run && node --test scripts/*.test.mjs",
+    "wasm": "scripts/build-wasm.sh",
+    "test:swift": "vitest run --mode swift",
     "build": "wrangler deploy --dry-run --outdir dist && wrangler deploy src/d1-maintenance.ts --dry-run --outdir dist/d1-maintenance && wrangler deploy --config qa/wrangler.jsonc --dry-run --outdir dist/qa && wrangler deploy --config public-bootstrap/wrangler.jsonc --dry-run --outdir dist/public-bootstrap",
     "openapi": "vitest run test/openapi.test.ts --update",
     "check-alerts": "node scripts/check-alerts.mjs"
   },
   "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
     "@hono/zod-openapi": "1.6.4",
     "@notification-service/db": "workspace:*",
     "asn1js": "4.1.0",

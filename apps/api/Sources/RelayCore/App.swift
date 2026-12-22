@@ -1,0 +1,82 @@
+package import CloudflareWorkers
+
+package enum App {
+  /// Request body size limits (design §4).
+  static let maximumBody = 4 * 1024
+  static let maximumEnrollmentBody = 96 * 1024
+  static let maximumSessionBody = 16 * 1024
+
+  /// The library reads the body before `handle` runs, so this limit applies before authentication and
+  /// rate limits. Other paths ignore their body.
+  package static func maximumBodySize(for request: HTTPRequest) -> Int {
+    switch request.pathWithoutQuery {
+    case "/v1/enrollments": maximumEnrollmentBody
+    case "/v1/sessions": maximumSessionBody
+    case let path where path.after("/v1/") != nil: maximumBody
+    default: 0
+    }
+  }
+
+  package static func responseToOversizedBody(for request: HTTPRequest) -> Response {
+    let path = request.pathWithoutQuery
+    return finish(path: path) { requestID in
+      if path.after("/v1/") != nil { return Problem(413, "Content Too Large").response(requestID: requestID) }
+      return simpleResponse(request.method, path) ?? Problem(404, "Not Found").response(requestID: requestID)
+    }
+  }
+
+  package static func handle(_ request: Request, _ env: Env) async -> Response {
+    let requestID = JavaScript.randomUUID()
+    let response: Response
+    do {
+      response = try await route(request, env)
+    } catch let problem as Problem {
+      response = problem.response(requestID: requestID)
+    } catch {
+      // External API errors may include tokens or secrets. Keep them out of responses and logs.
+      Log.text(.error, ["event": "unhandled_error", "request_id": .string(requestID)])
+      response = Problem(500, "Internal Server Error").response(requestID: requestID)
+    }
+    return finish(response, path: request.path, requestID: requestID)
+  }
+
+  private static func route(_ request: Request, _ env: Env) async throws -> Response {
+    if let response = simpleResponse(request.method, request.path) { return response }
+    throw Problem(404, "Not Found")
+  }
+
+  /// Answers that need neither a body nor bindings.
+  private static func simpleResponse(_ method: HTTPRequest.Method, _ path: String) -> Response? {
+    // Return only status. Versions, settings, and secret availability could reveal the deployment
+    // configuration.
+    guard path == "/health", method == .get || method == .head else { return nil }
+    return Response(
+      headers: [.contentType: "application/json"], body: method == .head ? [] : Array(#"{"status":"ok"}"#.utf8))
+  }
+
+  /// Ignores the caller's X-Request-Id so callers cannot make their logs look like another request's.
+  private static func finish(path: String, _ respond: (_ requestID: String) -> Response) -> Response {
+    let requestID = JavaScript.randomUUID()
+    return finish(respond(requestID), path: path, requestID: requestID)
+  }
+
+  private static func finish(_ response: Response, path: String, requestID: String) -> Response {
+    var response = response
+    response.headers[.requestID] = requestID
+    // Responses contain sessions, relay credentials, and challenges. Keep them out of intermediary
+    // and browser caches.
+    if path.after("/v1/") != nil { response.headers[.cacheControl] = "no-store" }
+    Telemetry.httpRequest(requestID: requestID, status: response.status.code).record()
+    return response
+  }
+}
+
+extension HTTPField.Name {
+  static let requestID = Self("X-Request-Id")!
+}
+
+extension HTTPRequest {
+  var pathWithoutQuery: String {
+    String((path ?? "/").split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0])
+  }
+}

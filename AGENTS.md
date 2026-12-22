@@ -93,6 +93,8 @@ pnpm typecheck   # wrangler types --check and tsc with separate source and test 
 pnpm test        # Vitest on workerd (ADR-0002)
 pnpm build       # wrangler deploy --dry-run only
 pnpm --filter @notification-service/api openapi   # Regenerate apps/api/openapi.json
+pnpm --filter @notification-service/api wasm      # Compile apps/api/Sources (Swift 6.4.4 with its Wasm SDK, Binaryen 134)
+pnpm --filter @notification-service/api test:swift   # Compare the Swift version with the TypeScript version. Needs wasm first
 ```
 
 ### Rules
@@ -115,3 +117,6 @@ pnpm --filter @notification-service/api openapi   # Regenerate apps/api/openapi.
 - Scope database reads and writes to the account and test that other accounts remain untouched. The only exceptions are lookup by credential hash to determine the account (`findActiveRelayCredential`), APNs invalidation that also matches the token fingerprint (`invalidateDevice`), clearing other verifications of the same token when the verifying installation is active on its own account (`markDeviceVerified`), and scheduled cleanup such as `deleteAcceptedEventsBefore`, `deleteStaleDevices`, and `findAbandonedAccounts`.
 - D1 test data persists between tests in the same file. Generate distinct IDs, hashes, and tokens with `unique()` and avoid depending on other tests' rows.
 - Put API tests in `apps/api/test/`. This package-local directory implements section 7's `tests/{unit,…}` layout in this workspace. Use `node --test` for operational scripts that run on Node.js so verification uses the same runtime.
+- The relay is moving to Swift ([ADR-0017](docs/adr/0017-swift-wasm.md)). Until the move is complete, `apps/api/src/index.ts` stays the deployed entry point, and every change to its behavior also needs the same change in `apps/api/Sources` if that part has moved. Add each moved endpoint to `apps/api/test-swift/`.
+- `apps/api/Sources` is Embedded Swift, which has no key paths, `Codable`, or casts to protocols. `Int` is 32 bits in Wasm. Use `Int64` for times and never convert an unchecked number from outside. A trap stops the whole isolate, not just the request.
+- JavaScriptKit follows its `main` branch, and `Package.resolved` pins the commit, because no release supports this code in Embedded Swift yet. The owner asked for this, which takes precedence over the three-day rule. Review its diff before you update the pin.

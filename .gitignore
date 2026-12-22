@@ -17,3 +17,7 @@ key.txt
 
 # Temporary deployment configuration generated from GitHub environment variables.
 .sandbox-deploy-*.jsonc
+
+# Swift build output.
+.build/
+apps/api/src/swift/generated/

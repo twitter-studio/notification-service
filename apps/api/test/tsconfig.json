@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["../worker-configuration.d.ts", "@cloudflare/vitest-plugin/types"]
   },
-  "include": [".", "../src", "../worker-configuration.d.ts"]
+  "include": [".", "../test-swift", "../src", "../worker-configuration.d.ts"]
 }
