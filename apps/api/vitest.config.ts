@@ -76,8 +76,6 @@ export default defineConfig(async ({ mode }) => {
             "test/app-attest-registration.test.ts",
           ]
         : ["test/**/*.test.ts"],
-      // This one also reads /v1/settings, which has not moved to Swift yet.
-      ...(isSwift ? { testNamePattern: /^(?!.*promotes an invited installation)/ } : {}),
       setupFiles: ["./test/apply-migrations.ts"],
     },
   };

@@ -74,7 +74,7 @@ struct Installations {
     let relayCredentialID = JavaScript.randomUUID()
     // Record the challenge first so UNIQUE rejects a replay before creating anything.
     var statements = [
-      consume(challenge),
+      Self.consume(challenge),
       D1Statement("INSERT INTO notification_accounts (id, created_at) VALUES (?1, ?2)", [.text(accountID), .integer(now)]),
       D1Statement(
         """
@@ -145,7 +145,7 @@ struct Installations {
     let id = JavaScript.randomUUID()
     let installation: [D1Value] = [.text(installationID), .text(accountID)]
     let authorize = Self.authorize(attestation, installation)
-    var statements = [consume(challenge)] + authorize
+    var statements = [Self.consume(challenge)] + authorize
     // Keep this next to the counter compare-and-swap. Only the winner of a race on the same counter may
     // create a session.
     statements.append(
@@ -190,7 +190,7 @@ struct Installations {
     return try results[authorize.count + 1].rows.first?.text("id") != nil
   }
 
-  private func consume(_ challenge: Challenge.Consumed) -> D1Statement {
+  static func consume(_ challenge: Challenge.Consumed) -> D1Statement {
     D1Statement(
       "INSERT INTO used_challenges (nonce, expires_at) VALUES (?1, ?2)",
       [.text(challenge.nonce), .integer(challenge.expiresAt)])
