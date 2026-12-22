@@ -1,0 +1,50 @@
+package enum Base64URL {
+  private static let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".utf8)
+
+  /// Without `=` padding.
+  package static func encode(_ bytes: [UInt8]) -> String {
+    var out: [UInt8] = []
+    out.reserveCapacity((bytes.count * 4 + 2) / 3)
+    var bits: UInt32 = 0
+    var count = 0
+    for byte in bytes {
+      bits = bits << 8 | UInt32(byte)
+      count += 8
+      while count >= 6 {
+        count -= 6
+        out.append(alphabet[Int(bits >> UInt32(count) & 63)])
+      }
+    }
+    if count > 0 { out.append(alphabet[Int(bits << UInt32(6 - count) & 63)]) }
+    return String(decoding: out, as: UTF8.self)
+  }
+}
+
+/// A Base64-encoded 32-byte secret key. Nil on invalid input. The padding is optional, and unused bits
+/// are ignored, as in `atob`.
+func decodeKey32(_ encoded: String) -> [UInt8]? {
+  var text = Array(encoded.utf8)
+  if text.count == 44, text.last == UInt8(ascii: "=") { text.removeLast() }
+  guard text.count == 43 else { return nil }
+  var bits: UInt32 = 0
+  var count = 0
+  var out: [UInt8] = []
+  for byte in text {
+    let value: UInt8
+    switch byte {
+    case 0x41...0x5A: value = byte - 0x41
+    case 0x61...0x7A: value = byte - 0x61 + 26
+    case 0x30...0x39: value = byte - 0x30 + 52
+    case UInt8(ascii: "+"): value = 62
+    case UInt8(ascii: "/"): value = 63
+    default: return nil
+    }
+    bits = bits << 6 | UInt32(value)
+    count += 6
+    if count >= 8 {
+      count -= 8
+      out.append(UInt8(truncatingIfNeeded: bits >> UInt32(count)))
+    }
+  }
+  return out
+}

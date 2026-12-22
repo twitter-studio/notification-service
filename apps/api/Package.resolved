@@ -1,5 +1,5 @@
 {
-  "originHash" : "fd1475bc73c0da56a0aafdc1bf76a53dec9c9c54044df58a8efe32be4d37d0d8",
+  "originHash" : "bb7b5e5eb484667c5289ddad508b114bcf82d792fd9cbd57aab995befa8db4c0",
   "pins" : [
     {
       "identity" : "javascriptkit",
@@ -34,6 +34,15 @@
       "state" : {
         "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
         "version" : "604.0.0"
+      }
+    },
+    {
+      "identity" : "swift-webcrypto",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/zunda-pixel/swift-webcrypto.git",
+      "state" : {
+        "revision" : "30be40a9ee25ea093bcaee45c7dec1766fb2c16e",
+        "version" : "0.2.0"
       }
     }
   ],
