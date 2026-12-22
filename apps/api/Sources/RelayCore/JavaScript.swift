@@ -1,11 +1,15 @@
+import CloudflareWorkers
 import JavaScriptKit
 
 /// Host functions looked up on every call, so nothing outlives a replaced clock or console.
 package enum JavaScript {
   static func now() -> Int64 { Int64(JSObject.global.Date.object!.now!().number!) }
 
-  static func isoString(_ milliseconds: Int64) -> String {
-    JSObject.global.Date.function!.new(Double(milliseconds)).toISOString!().string!
+  /// Throws for a time that a JavaScript `Date` cannot hold. Its exception would otherwise break the
+  /// whole isolate.
+  static func isoString(_ milliseconds: Int64) throws -> String {
+    guard milliseconds.magnitude <= 8_640_000_000_000_000 else { throw WorkersError.unexpectedValue("time") }
+    return JSObject.global.Date.function!.new(Double(milliseconds)).toISOString!().string!
   }
 
   package static func randomUUID() -> String { JSObject.global.crypto.object!.randomUUID!().string! }

@@ -33,7 +33,7 @@ enum Account {
       let expiresAt = try row.integer("expires_at")
       credential = [
         "id": .string(try row.required("id")),
-        "expires_at": expiresAt.map { .string(JavaScript.isoString($0)) } ?? .null,
+        "expires_at": try expiresAt.map { .string(try JavaScript.isoString($0)) } ?? .null,
       ]
     }
     return .json(["device": device, "relay_credential": credential])

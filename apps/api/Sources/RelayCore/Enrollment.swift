@@ -54,7 +54,7 @@ enum Enrollment {
           [
             "account_id": .string(enrolled.accountID),
             "installation_id": .string(enrolled.installationID),
-            "session": session.json,
+            "session": try session.json(),
             "relay_secret": .string(relaySecret.text),
             "relay_credential_id": .string(relayCredentialID),
           ], 201)
@@ -70,7 +70,7 @@ enum Enrollment {
       return .json([
         "account_id": .string(enrolled.accountID),
         "installation_id": .string(enrolled.installationID),
-        "session": session.json,
+        "session": try session.json(),
       ])
     } catch where isUniqueViolation(error, "installation_attestations.key_id") {
       throw Problem.invalidCredentials
@@ -145,7 +145,7 @@ enum SessionRenewal {
     } catch where isUniqueViolation(error, "used_challenges.nonce") {
       throw Problem.usedChallenge
     }
-    return .json(["session": session.json], 201)
+    return .json(["session": try session.json()], 201)
   }
 }
 

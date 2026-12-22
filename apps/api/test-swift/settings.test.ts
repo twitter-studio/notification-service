@@ -218,6 +218,19 @@ describe("Sessions in Swift", () => {
     expect(sw).toEqual(ts);
   });
 
+  it("refuses a session whose account does not own the installation", async () => {
+    const [owner, other] = [await enrollNewDevice(), await enrollNewDevice()];
+    await run(
+      "UPDATE sessions SET account_id = ?2 WHERE installation_id = ?1",
+      owner.enrolled.installation_id,
+      other.enrolled.account_id,
+    );
+    for (const version of versions) {
+      const response = await send(version, "GET", "/v1/settings", { headers: bearer(owner) });
+      expect(response.status).toBe(401);
+    }
+  });
+
   const token = `tss_${"A".repeat(43)}`;
   it.each([
     undefined,
@@ -349,6 +362,29 @@ describe("GET /v1/settings in Swift", () => {
     expect(JSON.parse(ts.text)).toEqual({ device: null, relay_credential: expected });
     expect(sw).toEqual(ts);
   });
+
+  it("survives a stored time that JavaScript cannot represent", async () => {
+    const owner = await enrollNewDevice();
+    const setExpiry = (time: number | null) =>
+      run(
+        "UPDATE relay_credentials SET expires_at = ?2 WHERE account_id = ?1",
+        owner.enrolled.account_id,
+        time,
+      );
+    await setExpiry(8_640_000_000_000_001);
+    for (const version of versions) {
+      const response = await send(version, "GET", "/v1/settings", { headers: bearer(owner) });
+      expect(response.status).toBe(500);
+    }
+
+    await setExpiry(8_640_000_000_000_000);
+    for (const version of versions) {
+      const response = await send(version, "GET", "/v1/settings", { headers: bearer(owner) });
+      expect(JSON.parse(response.text).relay_credential.expires_at).toBe(
+        "+275760-09-13T00:00:00.000Z",
+      );
+    }
+  });
 });
 
 describe.each(versions)("DELETE /v1/account in %s", (version) => {
@@ -374,6 +410,10 @@ describe.each(versions)("DELETE /v1/account in %s", (version) => {
     });
     expect(await counts(owner, device)).toEqual(empty);
     expect(await counts(other, otherDevice)).toEqual(full);
+    const account = await env.DB.prepare("SELECT * FROM notification_accounts WHERE id = ?1")
+      .bind(owner.enrolled.account_id)
+      .first<{ deleted_at: number }>();
+    expect(Math.abs((account?.deleted_at ?? 0) - Date.now())).toBeLessThan(10_000);
     expect(steps.slice(1)).toEqual([
       `installation account-delete:${owner.enrolled.installation_id}`,
     ]);
@@ -403,6 +443,18 @@ describe.each(versions)("DELETE /v1/account in %s", (version) => {
 
     expect(steps.filter((step) => step.startsWith("installation"))).toEqual([]);
     expect(await counts(owner, device)).toEqual(full);
+  });
+
+  it("keeps the account and the challenge at the limit", async () => {
+    const owner = await enrollNewDevice();
+    const device = await fill(owner);
+    const body = await proof(owner);
+    const bindings = { INSTALLATION_RATE_LIMITER: { limit: async () => ({ success: false }) } };
+    const options = { headers: bearer(owner), body, bindings };
+
+    expect((await send(version, "DELETE", "/v1/account", options)).status).toBe(429);
+    expect(await counts(owner, device)).toEqual(full);
+    expect((await remove(owner, body)).status).toBe(204);
   });
 
   it("refuses a used challenge without removing anything", async () => {

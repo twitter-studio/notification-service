@@ -16,7 +16,9 @@ struct NewSession {
     expiresAt = now + Self.lifetimeMilliseconds
   }
 
-  var json: JSON { ["token": .string(token.text), "expires_at": .string(JavaScript.isoString(expiresAt))] }
+  func json() throws -> JSON {
+    ["token": .string(token.text), "expires_at": .string(try JavaScript.isoString(expiresAt))]
+  }
 }
 
 struct ActiveInstallation {
