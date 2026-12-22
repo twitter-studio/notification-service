@@ -14,6 +14,7 @@ let package = Package(
   ],
   dependencies: [
     .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", branch: "main"),
+    .package(url: "https://github.com/zunda-pixel/swift-webcrypto.git", from: "0.2.0"),
     // No tagged version has D1. A version cannot be tagged until JavaScriptKit releases what its main branch has.
     .package(
       url: "https://github.com/zunda-pixel/swift-cloudflare-workers.git",
@@ -24,6 +25,7 @@ let package = Package(
       name: "RelayCore",
       dependencies: [
         .product(name: "JavaScriptKit", package: "JavaScriptKit"),
+        .product(name: "WebCrypto", package: "swift-webcrypto"),
         .product(name: "CloudflareWorkers", package: "swift-cloudflare-workers"),
       ],
       swiftSettings: settings

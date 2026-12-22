@@ -45,7 +45,10 @@ package enum App {
 
   private static func route(_ request: Request, _ path: String, _ env: Env) async throws -> Response {
     if let response = simpleResponse(request.method, path) { return response }
-    throw Problem(404, "Not Found")
+    switch (request.method, path) {
+    case (.post, "/v1/enrollments/challenge"): return try await Challenge.respond(to: request, env)
+    default: throw Problem(404, "Not Found")
+    }
   }
 
   /// Answers that need neither a body nor bindings.
@@ -76,6 +79,7 @@ package enum App {
 
 extension HTTPField.Name {
   static let requestID = Self("X-Request-Id")!
+  static let connectingIP = Self("CF-Connecting-IP")!
 }
 
 extension HTTPRequest {

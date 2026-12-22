@@ -16,6 +16,10 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - Build with Embedded Swift. Do not commit the compiled program. The Swift workflow builds it from source, separately from CI, because deployments wait for CI, and the deployment workflows must do the same before the switch.
 - Start the program while the script loads, with a hash seed derived from the Worker's variables and secrets, because Workers forbids random values at that point.
 
+## Differences from the TypeScript version
+
+- JSON nested deeper than 128 levels gets 400, because exhausting the Wasm stack would break the isolate. The TypeScript version ignores it in unknown fields.
+
 ## Open before the switch
 
 - `openapi.json` is generated from the zod schemas. It needs another source or a test against the Swift version.

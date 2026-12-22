@@ -1,5 +1,9 @@
 package func isDigit(_ byte: UInt8) -> Bool { (0x30...0x39).contains(byte) }
 
+package func isLetterOrDigit(_ byte: UInt8) -> Bool {
+  isDigit(byte) || (0x41...0x5A).contains(byte) || (0x61...0x7A).contains(byte)
+}
+
 package func hexDigit(_ byte: UInt8) -> UInt8? {
   switch byte {
   case 0x30...0x39: byte - 0x30

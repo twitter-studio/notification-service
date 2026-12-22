@@ -2,6 +2,12 @@ import JavaScriptKit
 
 /// Host functions looked up on every call, so nothing outlives a replaced clock or console.
 package enum JavaScript {
+  static func now() -> Int64 { Int64(JSObject.global.Date.object!.now!().number!) }
+
+  static func isoString(_ milliseconds: Int64) -> String {
+    JSObject.global.Date.function!.new(Double(milliseconds)).toISOString!().string!
+  }
+
   package static func randomUUID() -> String { JSObject.global.crypto.object!.randomUUID!().string! }
 
   /// Nil if an escape is malformed or not UTF-8.
