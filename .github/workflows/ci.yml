@@ -49,6 +49,5 @@ jobs:
           test -z "$(git status --porcelain -- packages/db/migrations apps/api/qa/migrations)"
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
-      # Run dry builds only. CI receives no Cloudflare credentials.
-      - run: pnpm build
+      # The tests and the dry builds need the compiled program, so swift.yml runs them. Deployments
+      # require both workflows.

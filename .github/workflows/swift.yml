@@ -1,7 +1,7 @@
 name: Swift
 
-# Separate from CI because deployments wait for CI. Production still runs the TypeScript version, so a
-# failed toolchain download must not block an urgent fix (ADR-0017).
+# Builds the program once and tests that build. Deployments take the build that passed here on main
+# (ADR-0017). Separate from CI so that the static checks do not wait for the toolchain.
 on:
   pull_request:
   push:
@@ -56,6 +56,7 @@ jobs:
           name: wasm
           # The artifact starts at the closest common folder.
           path: apps/api
-      - run: pnpm --filter @notification-service/api test:swift
-      - name: Check that Wrangler can bundle it
-        run: pnpm --filter @notification-service/api build:swift
+      # Every test suite runs here, against the program that the build job compiled.
+      - run: pnpm test
+      # Run dry builds only. CI receives no Cloudflare credentials.
+      - run: pnpm build
