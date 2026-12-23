@@ -316,6 +316,9 @@ export async function executeDeployment(
     requireApproval: true,
     publicProduction,
   });
+  // The program was downloaded from the run that the first gate found.
+  if (request.swiftRun !== undefined && request.swiftRun !== env.SWIFT_RUN)
+    throw new DeploymentFailure();
   const { config, input, origin } = deploymentConfig(env, { publicProduction });
   const publicMode = publicProduction ? publicDeploymentMode(env) : "closed";
   if (!env.CLOUDFLARE_API_TOKEN || /[\r\n]/.test(env.CLOUDFLARE_API_TOKEN))

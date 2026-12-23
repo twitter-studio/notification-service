@@ -37,7 +37,7 @@ Re-run jobs is rejected for failed runs. Check the actual active version, settin
 
 ### Test the Swift version
 
-The sandbox can run the [Swift version](../docs/adr/0017-swift-wasm.md) of the relay. Follow the steps above, but select `swift` as the program and enter `deploy-swift:<full SHA>`. The push run of the Swift workflow for that SHA must have passed too. The workflow compiles the program again without credentials before the approval. The tests ran on the program that the Swift workflow compiled, so compare the SHA-256 that both runs print. Approve within a day, because the compiled program expires. Success reports `"program":"swift"`. Afterward check Workers Logs for `warm_up_failed`, which does not affect the health check. The production workflow rejects this program.
+The sandbox can run the [Swift version](../docs/adr/0017-swift-wasm.md) of the relay. Follow the steps above, but select `swift` as the program and enter `deploy-swift:<full SHA>`. The push run of the Swift workflow for that SHA must have passed too. The workflow deploys the program that this run compiled and tested, without compiling again, and records its SHA-256. GitHub keeps it for 30 days. Later, rerun all jobs of that run first. Success reports `"program":"swift"`. Afterward check Workers Logs for `warm_up_failed`, which does not affect the health check. The production workflow rejects this program.
 
 Both versions use the same database, secrets and format of queued jobs. To return, deploy with `typescript` as the program and `deploy:<full SHA>`. That also requires an empty queue. If the Swift version leaves retries, keep senders stopped and wait until the queue drains. Never purge it.
 

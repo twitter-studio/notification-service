@@ -143,6 +143,7 @@ function fixture({
         return Response.json({
           workflow_runs: [
             {
+              id: 42,
               head_sha: sha,
               event: "push",
               head_branch: "main",
@@ -258,7 +259,13 @@ test("deploys the Swift entry point to the sandbox with otherwise equal settings
     ...env,
     DEPLOY_PROGRAM: "swift",
     DEPLOY_CONFIRMATION: `deploy-swift:${sha}`,
+    SWIFT_RUN: "42",
   };
+  for (const SWIFT_RUN of ["41", "", undefined]) {
+    const other = fixture();
+    await assert.rejects(executeDeployment({ ...swift, SWIFT_RUN }, other), DeploymentFailure);
+    assert.equal(other.count(), 0);
+  }
   const written = [];
   const f = fixture({ inspectWritten: (config) => written.push(config) });
   assert.equal((await executeDeployment(swift, f)).program, "swift");
