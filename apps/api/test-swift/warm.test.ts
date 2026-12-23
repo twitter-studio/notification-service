@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { appleAppAttest } from "../src/security/app-attest/verifier";
 import type { Handlers } from "../src/swift/host";
+import { warmRelay } from "../src/swift/start";
 import { warmUp } from "../src/swift/warm";
 import { signingConfiguration } from "../test/helpers/apns";
 import { withDevice } from "./support/device";
@@ -41,13 +43,33 @@ describe("The warm-up", () => {
     for (const [index, value] of before.entries()) expect(during[0]?.[index]).not.toBe(value);
   });
 
-  it("restores what it replaced after an exception", async () => {
+  it("restores what it replaced after a rejection", async () => {
     const before = replaced();
     const fail = async () => {
       throw new Error("broken");
     };
     await expect(warmUp({ fetch: fail, queue: fail, scheduled: fail })).rejects.toThrow("broken");
     expect(replaced()).toEqual(before);
+  });
+
+  it("reports a failure with the first event and still answers", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const swift: Handlers = {
+      fetch: async () => new Response("answer"),
+      async queue() {},
+      async scheduled() {},
+    };
+    const fail = async () => {
+      throw new Error("secret");
+    };
+    const relay = await warmRelay(swift, appleAppAttest, fail);
+    expect(errors).not.toHaveBeenCalled();
+    for (let count = 0; count < 2; count++) {
+      const request = new Request("https://notification.test/health");
+      const response = await relay.fetch(request as never, env, context);
+      expect(await response.text()).toBe("answer");
+    }
+    expect(errors.mock.calls).toEqual([['{"event":"warm_up_failed"}']]);
   });
 
   it("leaves no made-up key, ID, or response behind", async () => {

@@ -222,7 +222,10 @@ export async function warmUp(swift: Handlers): Promise<void> {
     // For request and lease IDs. Swift looks it up on every call.
     [crypto, "randomUUID", () => id],
     [Math, "random", () => 0],
-    ...["log", "info", "error"].map((name): [object, string, unknown] => [console, name, () => {}]),
+    [console, "log", () => {}],
+    [console, "info", () => {}],
+    // Swift only logs some failures.
+    [console, "error", (message: unknown) => void steps.push(String(message))],
   ];
   const originals = replaced.map(([target, name]) => Object.getOwnPropertyDescriptor(target, name));
   try {
