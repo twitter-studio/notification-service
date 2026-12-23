@@ -25,6 +25,7 @@ jobs:
           persist-credentials: false
       - run: apps/api/scripts/install-wasm-tools.sh
       - run: apps/api/scripts/build-wasm.sh
+      - run: sha256sum apps/api/src/swift/generated/NotificationRelay.wasm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wasm

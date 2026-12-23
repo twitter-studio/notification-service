@@ -5,7 +5,7 @@ import { startSwift } from "./host";
 import { warmRelay } from "./start";
 
 /**
- * The Swift version of the relay, which is incomplete. `wrangler.jsonc` still deploys
- * `src/index.ts`.
+ * The Swift version of the relay. `wrangler.jsonc` still names `src/index.ts`, and only the sandbox can
+ * deploy this one (ADR-0017).
  */
 export default await warmRelay(await startSwift(module, instantiate), appleAppAttest);
