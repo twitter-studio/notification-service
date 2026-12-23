@@ -37,7 +37,7 @@ Re-run jobs is rejected for failed runs. Check the actual active version, settin
 
 ### Test the Swift version
 
-The sandbox can run the [Swift version](../docs/adr/0017-swift-wasm.md) of the relay. Follow the steps above, but select `swift` as the program and enter `deploy-swift:<full SHA>`. The push run of the Swift workflow for that SHA must have passed too. The workflow deploys the program that this run compiled and tested, without compiling again, and records its SHA-256. GitHub keeps it for 90 days. After that, deploy a newer commit, because old runs cannot be repeated. Success reports `"program":"swift"`. Afterward check Workers Logs for `warm_up_failed`, which does not affect the health check. The production workflow rejects this program.
+The sandbox can run the [Swift version](../docs/adr/0017-swift-wasm.md) of the relay. Follow the steps above, but select `swift` as the program and enter `deploy-swift:<full SHA>`. The push run of the Swift workflow for that SHA must have passed too. The workflow deploys the program that this run compiled and tested, without compiling again, and records its SHA-256. GitHub keeps it for 90 days. After that, deploy a newer commit, because old runs cannot be repeated. Success reports `"program":"swift"`. Afterward check Workers Logs for `warm_up_failed`, which does not affect the health check. Production has [its own switch](#switch-production-to-the-swift-version).
 
 Both versions use the same database, secrets and format of queued jobs. To return, deploy with `typescript` as the program and `deploy:<full SHA>`. That also requires an empty queue. If the Swift version leaves retries, keep senders stopped and wait until the queue drains. Never purge it.
 
@@ -111,6 +111,28 @@ In a [production restart incident](https://github.com/twitter-studio/notificatio
 3. Confirm `public_production_open_deployed`. After deployment, the workflow checks that enrollment and delivery are both true and health returns 200. It sends an invalid challenge to the enrollment endpoint and checks for an application 401. Separately check actual enrollment, verification and delivery on the target device. Restore `PUBLIC_PRODUCTION_DEPLOY_ENABLED=false` afterward.
 
 For rollback, use a protected deployment that can verify the current configuration.
+
+### Switch production to the Swift version
+
+The production workflow rejects the [Swift version](../docs/adr/0017-swift-wasm.md) unless the repository variable `PUBLIC_PRODUCTION_SWIFT_ENABLED` is `true`. Only the owner decides to set it. It does not replace `PUBLIC_PRODUCTION_DEPLOY_ENABLED`, the confirmations or the approval of the Environment. It can stay on while production runs the Swift version, because every deployment still needs the other gates.
+
+1. Deploy the same SHA to the sandbox as described under [Test the Swift version](#test-the-swift-version). Enroll a physical device there and renew its session, so that App Attest verifies an attestation and an assertion. The sandbox uses the development environment of App Attest. Production is the first place that verifies TestFlight and App Store builds.
+2. Check that the push runs of CI and of the Swift workflow passed for that SHA, and that the dedicated queue is empty. Stop senders if retries could arrive during the switch.
+3. Launch `Public production deployment` with `program=swift`, the current `public_mode` and a confirmation that names both: `deploy-swift:<full SHA>` when closed, `deploy-swift-open:<full SHA>` for normal operation, `deploy-swift-stop:<full SHA>` for the emergency shutdown. The owner approves the `production` Environment.
+4. Confirm `"program":"swift"` in the result and the SHA-256 of the program in the summary of the run. Then check Workers Logs for `warm_up_failed`, `app_attest_attestation_rejected` and `app_attest_assertion_rejected`, the HTTP 5xx and 401 monitors, and CPU time. Enroll a TestFlight installation and send it a notification.
+5. Reset `PUBLIC_PRODUCTION_DEPLOY_ENABLED` to false.
+
+`maintenance` and `migrate` have no Swift version. Select `typescript` for them, then deploy the Swift version again in a separate run.
+
+### Return production to the TypeScript version
+
+Both versions use the same database, secrets, signed messages and format of queued jobs, so the TypeScript version continues with what the Swift version wrote. No data has to be converted.
+
+- If the queue is empty, launch the workflow with `program=typescript`, the current `public_mode` and the ordinary confirmation, for example `deploy-open:<full SHA>`. The workflow deploys only the head of main, and every commit contains both programs, so this needs no revert.
+- If the queue is not empty, the workflow rejects `closed` and `open`. Deploy the emergency shutdown with `program=typescript` and `deploy-stop:<full SHA>`, which may deploy with jobs pending. The stopped Worker discards the retries it receives. Never purge the queue. Start normal operation again once it is empty.
+- If Swift itself fails so that requests get 5xx, treat it the same way: the emergency shutdown in TypeScript first, then normal operation.
+
+A failed run may already have deployed. Read the active version and its settings before another run. The result and the summary say which program a successful run deployed. Nothing else in the Worker settings shows it.
 
 If a run to start normal operation fails, check the active version and both switches. If normal operation took effect and must stop, use the emergency shutdown below.
 

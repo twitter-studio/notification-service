@@ -142,6 +142,36 @@ for (const [name, change] of [
     await assert.rejects(checkDeploymentGate(environment(), remote(change)), DeploymentFailure);
   });
 const swift = { DEPLOY_PROGRAM: "swift", DEPLOY_CONFIRMATION: `deploy-swift:${sha}` };
+const swiftProduction = {
+  PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true",
+  PUBLIC_PRODUCTION_SWIFT_ENABLED: "true",
+};
+test("deploys the Swift version to production only while its switch is on, under a confirmation that names it", () => {
+  for (const [mode, confirmation] of [
+    [undefined, "deploy-swift"],
+    ["closed", "deploy-swift"],
+    ["open", "deploy-swift-open"],
+    ["stop", "deploy-swift-stop"],
+  ]) {
+    const env = environment({
+      ...swift,
+      ...swiftProduction,
+      ...(mode && { PUBLIC_DEPLOY_MODE: mode }),
+      DEPLOY_CONFIRMATION: `${confirmation}:${sha}`,
+    });
+    const request = deploymentRequest(env, true, true);
+    assert.deepEqual([request.program, request.environment], ["swift", "production"]);
+    // The switch does not let the TypeScript confirmation deploy Swift, or the other way around.
+    assert.throws(
+      () => deploymentRequest({ ...env, DEPLOY_PROGRAM: "typescript" }, true, true),
+      DeploymentFailure,
+    );
+  }
+  // The switch changes nothing for the TypeScript version.
+  const typescript = environment({ ...swiftProduction, PUBLIC_DEPLOY_MODE: "open" });
+  typescript.DEPLOY_CONFIRMATION = `deploy-open:${sha}`;
+  assert.equal(deploymentRequest(typescript, true, true).program, "typescript");
+});
 test("deploys the Swift version to the sandbox only after its own workflow passed", async () => {
   const paths = [];
   const withSwift = (conclusion, id = 42) => {
@@ -183,10 +213,55 @@ for (const [name, change, publicProduction] of [
       BACKUP_CONFIRMED: "true",
     },
   ],
-  ["production", { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true" }, true],
+  ["production while its switch is off", { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true" }, true],
+  ...["false", "", "TRUE", "1"].map((value) => [
+    `production while its switch is "${value}"`,
+    { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true", PUBLIC_PRODUCTION_SWIFT_ENABLED: value },
+    true,
+  ]),
   [
     "production with an ordinary confirmation",
-    { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true", DEPLOY_CONFIRMATION: `deploy:${sha}` },
+    {
+      ...swiftProduction,
+      DEPLOY_CONFIRMATION: `deploy:${sha}`,
+    },
+    true,
+  ],
+  [
+    "production with the confirmation of another mode",
+    {
+      ...swiftProduction,
+      PUBLIC_DEPLOY_MODE: "open",
+    },
+    true,
+  ],
+  [
+    "production with the confirmation of the TypeScript version",
+    {
+      ...swiftProduction,
+      PUBLIC_DEPLOY_MODE: "open",
+      DEPLOY_CONFIRMATION: `deploy-open:${sha}`,
+    },
+    true,
+  ],
+  [
+    "the maintenance entry point",
+    {
+      ...swiftProduction,
+      PUBLIC_DEPLOY_MODE: "maintenance",
+      DEPLOY_CONFIRMATION: `deploy-swift-maintenance:${sha}`,
+      BACKUP_CONFIRMED: "true",
+    },
+    true,
+  ],
+  [
+    "a production migration",
+    {
+      ...swiftProduction,
+      DEPLOY_OPERATION: "migrate",
+      DEPLOY_CONFIRMATION: `migrate-swift:${sha}`,
+      BACKUP_CONFIRMED: "true",
+    },
     true,
   ],
 ])
