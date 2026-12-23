@@ -11,6 +11,22 @@ struct RelayEvent {
     let username: String
     let name, image: String?
 
+    init(username: String, name: String?, image: String?) {
+      self.username = username
+      self.name = name
+      self.image = image
+    }
+
+    /// Nil for another shape.
+    init?(_ json: JSON) {
+      guard let object = json.object, object.keys.allSatisfy({ ["username", "name", "image"].contains($0) }),
+        let username = object["username"]?.string, isHandle(username),
+        object["name"] == nil || object["name"]?.string.map(isDisplayName) == true,
+        object["image"] == nil || object["image"]?.string.map(isProfileImage) == true
+      else { return nil }
+      self.init(username: username, name: object["name"]?.string, image: object["image"]?.string)
+    }
+
     var json: JSON { ["username": .string(username), "name": name.map(JSON.string), "image": image.map(JSON.string)] }
   }
 
@@ -47,27 +63,25 @@ struct RelayEvent {
     let kindName = try required(object["type"]) { _ in true }
     guard let kind = Kind.allCases.first(where: { $0.rawValue == kindName }) else { throw Problem.invalidBody }
     self.kind = kind
-    postID = try optional(object["post_id"]) { $0.matches(1...19, isDigit) && $0.utf8.first != UInt8(ascii: "0") }
+    postID = try optional(object["post_id"], Self.isPostID)
     routeID = try required(object["route_id"]) { $0.isUUID }
     let time = try required(object["occurred_at"]) { _ in true }
     guard let occurredAt = parseDateTime(time) else { throw Problem.invalidBody }
     self.occurredAt = occurredAt
 
-    let follower = try optional(object["follower_username"], isHandle)
+    let follower = try optional(object["follower_username"], Self.isHandle)
     let followerName = try optional(object["follower_name"], isDisplayName)
     let followerImage = try optional(object["follower_image"], isProfileImage)
-    let sealedMessage = try optional(object["dm_preview"]) {
-      (39...3400).contains($0.utf8.count) && Base64URL.decode($0) != nil
-    }
+    let sealedMessage = try optional(object["dm_preview"], Self.isSealedMessage)
     self.sealedMessage = sealedMessage
     if let preview = object["preview"] {
       guard let object = preview.object,
         object.keys.allSatisfy({ ["author", "excerpt", "author_name", "author_image"].contains($0) })
       else { throw Problem.invalidBody }
       actor = Actor(
-        username: try required(object["author"], isHandle), name: try optional(object["author_name"], isDisplayName),
+        username: try required(object["author"], Self.isHandle), name: try optional(object["author_name"], isDisplayName),
         image: try optional(object["author_image"], isProfileImage))
-      excerpt = try required(object["excerpt"]) { isDisplayable($0, maximum: 280) }
+      excerpt = try required(object["excerpt"], Self.isExcerpt)
     } else {
       actor = follower.map { Actor(username: $0, name: followerName, image: followerImage) }
       excerpt = nil
@@ -89,7 +103,21 @@ struct RelayEvent {
     }
   }
 
-  private static func isMessageID(_ id: String) -> Bool { id.after("x2_")?.matches(43...43, isBase64URL) == true }
+  static func isMessageID(_ id: String) -> Bool { id.after("x2_")?.matches(43...43, isBase64URL) == true }
+
+  static func isPostID(_ text: String) -> Bool {
+    text.matches(1...19, isDigit) && text.utf8.first != UInt8(ascii: "0")
+  }
+
+  static func isSealedMessage(_ text: String) -> Bool {
+    (39...3400).contains(text.utf8.count) && Base64URL.decode(text) != nil
+  }
+
+  static func isExcerpt(_ text: String) -> Bool { isDisplayable(text, maximum: 280) }
+
+  static func isHandle(_ text: String) -> Bool {
+    text.matches(1...15) { isLetterOrDigit($0) || $0 == UInt8(ascii: "_") }
+  }
 
   /// Workers use a follow with this ID to test the connection.
   private var isPairingTest: Bool {
@@ -130,10 +158,6 @@ struct RelayEvent {
   }
 
   private static func alert(_ key: String) -> JSON { ["title": "Tweetbox", "loc-key": .string(key)] }
-}
-
-private func isHandle(_ text: String) -> Bool {
-  text.matches(1...15) { isLetterOrDigit($0) || $0 == UInt8(ascii: "_") }
 }
 
 private func isDisplayName(_ text: String) -> Bool { isDisplayable(text, maximum: 100) }

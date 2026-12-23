@@ -25,14 +25,26 @@ package enum App {
     }
   }
 
+  /// The TypeScript version reads the body only under `/v1`.
+  package static func responseToUnreadableBody(for request: HTTPRequest) -> Response {
+    let path = request.decodedPath
+    guard isV1(path) else { return responseToOversizedBody(for: request) }
+    return finish(path: path, isHead: false) { requestID in
+      Log.text(.error, ["event": "unhandled_error", "request_id": .string(requestID)])
+      return Problem(500, "Internal Server Error").response(requestID: requestID)
+    }
+  }
+
   private static func isV1(_ path: String) -> Bool { path == "/v1" || path.after("/v1/") != nil }
 
-  package static func handle(_ request: Request, _ env: Env, _ context: ExecutionContext) async -> Response {
+  package static func handle(
+    _ request: Request, _ env: Env, _ context: ExecutionContext, _ gateway: PushGateway
+  ) async -> Response {
     let requestID = JavaScript.randomUUID()
     let path = request.head.decodedPath
     let response: Response
     do {
-      response = try await route(request, path, env, context, requestID: requestID)
+      response = try await route(request, path, env, context, gateway, requestID: requestID)
     } catch let problem as Problem {
       response = problem.response(requestID: requestID)
     } catch {
@@ -44,7 +56,8 @@ package enum App {
   }
 
   private static func route(
-    _ request: Request, _ path: String, _ env: Env, _ context: ExecutionContext, requestID: String
+    _ request: Request, _ path: String, _ env: Env, _ context: ExecutionContext, _ gateway: PushGateway,
+    requestID: String
   ) async throws -> Response {
     if let response = simpleResponse(request.method, path) { return response }
     switch (request.method == .head ? .get : request.method, path) {
@@ -54,8 +67,8 @@ package enum App {
     case (.get, "/v1/settings"): return try await Account.settings(for: request, env)
     case (.delete, "/v1/account"): return try await Account.delete(request, env)
     case (.post, "/v1/notifications"):
-      return try await Notifications.relay(request, env, context, requestID: requestID)
-    case (.post, "/v1/notifications/test"): return try await Notifications.test(request, env)
+      return try await Notifications.relay(request, env, context, gateway, requestID: requestID)
+    case (.post, "/v1/notifications/test"): return try await Notifications.test(request, env, gateway)
     case (.post, "/v1/relay-credentials/rotate"): return try await RelayCredentials.rotate(request, env)
     case (.delete, _):
       if let id = parameter(of: path, after: "/v1/relay-credentials/") {
@@ -65,7 +78,7 @@ package enum App {
       throw Problem(404, "Not Found")
     case (.put, _):
       guard let id = parameter(of: path, after: "/v1/devices/") else { throw Problem(404, "Not Found") }
-      return try await Devices.register(id, request, env)
+      return try await Devices.register(id, request, env, gateway)
     case (.post, _):
       guard let id = parameter(of: path, after: "/v1/devices/", before: "/verification") else {
         throw Problem(404, "Not Found")

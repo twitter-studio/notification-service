@@ -5,14 +5,18 @@ import { defineConfig } from "vitest/config";
 
 // Test in the Workers runtime (workerd) because Node.js could pass tests against APIs unavailable
 // in production.
-/** Gives the tests in `test/` a `createApp` that runs the Swift version. */
-const swiftApp: Plugin = {
-  name: "swift-app",
+/** Runs the tests in `test/` against the Swift version by replacing two modules that they import. */
+const swiftModules: Plugin = {
+  name: "swift-modules",
   enforce: "pre",
   resolveId(source, importer) {
-    const isShared = importer?.startsWith(fileURLToPath(new URL("./test/", import.meta.url)));
-    if (!isShared || !source.endsWith("/src/app")) return;
-    return fileURLToPath(new URL("./test-swift/support/app.ts", import.meta.url));
+    if (!importer?.startsWith(fileURLToPath(new URL("./test/", import.meta.url)))) return;
+    for (const [module, replacement] of [
+      ["/src/app", "app.ts"],
+      ["/src/apns/gateway", "gateway.ts"],
+    ] as const)
+      if (source.endsWith(module))
+        return fileURLToPath(new URL(`./test-swift/support/${replacement}`, import.meta.url));
   },
 };
 
@@ -27,7 +31,7 @@ export default defineConfig(async ({ mode }) => {
   );
   return {
     plugins: [
-      ...(isSwift ? [swiftApp] : []),
+      ...(isSwift ? [swiftModules] : []),
       cloudflareTest({
         ...(isSwift ? { main: "./src/swift/index.ts" } : {}),
         wrangler: { configPath: "./wrangler.jsonc" },
@@ -76,6 +80,7 @@ export default defineConfig(async ({ mode }) => {
             "test/credentials.test.ts",
             "test/devices.test.ts",
             "test/notifications.test.ts",
+            "test/apns-gateway.test.ts",
             "test/settings.test.ts",
             "test/app-attest-registration.test.ts",
           ]

@@ -1,14 +1,6 @@
-import type { DeviceVerificationPush, DeviceVerificationSender } from "../devices/verification";
-import type { OutgoingNotification } from "../notifications/payload";
-import type { PushGateway, PushTarget } from "../notifications/push";
 import { ProblemError } from "../problem";
-import { SEND_BUDGET_MS } from "../routes/notifications";
 import { type AppAttestVerifier, registrationProof } from "../security/app-attest/registration";
-import { instantiate } from "./generated/instantiate.js";
-import module from "./generated/NotificationRelay.wasm";
-import { startSwift } from "./host";
-
-const swift = await startSwift(module, instantiate);
+import type { Handlers } from "./host";
 
 type ProofRequest = Pick<
   Parameters<typeof registrationProof>[0],
@@ -36,53 +28,19 @@ function appAttestService(env: Env, verifier: AppAttestVerifier) {
   };
 }
 
-/** What the Swift version still leaves to TypeScript (ADR-0017). */
-export type SwiftRelayOptions = {
-  appAttestVerifier: AppAttestVerifier;
-  gateway: (env: Env) => { push: PushGateway; sendDeviceVerification: DeviceVerificationSender };
-  /** Time to deliver one event to all devices. */
-  sendBudgetMs?: number;
-};
-
-/** Sends pushes for Swift until APNs moves there. */
-function apnsService(env: Env, options: SwiftRelayOptions) {
-  return {
-    async fetch(request: Request): Promise<Response> {
-      try {
-        const gateway = options.gateway(env);
-        if (new URL(request.url).pathname === "/verification")
-          return Response.json(
-            await gateway.sendDeviceVerification(await request.json<DeviceVerificationPush>()),
-          );
-        const { target, notification, timeout } = await request.json<{
-          target: PushTarget;
-          notification: OutgoingNotification;
-          timeout: number;
-        }>();
-        const signal = AbortSignal.timeout(timeout);
-        return Response.json(await gateway.push(target, notification, { signal }));
-      } catch {
-        // The message could contain the token or the code.
-        return new Response(null, { status: 500 });
-      }
-    },
-  };
-}
-
 /**
  * What Swift sees as its environment. `PUBLIC_TRIAL` blocks enrollment and delivery whatever its
  * value is (ADR-0015), and Swift reads only text settings.
  */
-function swiftEnv(env: Env, options: SwiftRelayOptions): Env {
+function swiftEnv(env: Env, verifier: AppAttestVerifier): Env {
   return Object.assign({}, env, "PUBLIC_TRIAL" in env ? { PUBLIC_TRIAL: "present" } : {}, {
-    APP_ATTEST: appAttestService(env, options.appAttestVerifier),
-    APNS_GATEWAY: apnsService(env, options),
-    SEND_BUDGET_MS: String(options.sendBudgetMs ?? SEND_BUDGET_MS),
+    APP_ATTEST: appAttestService(env, verifier),
   });
 }
 
-export function createSwiftRelay(options: SwiftRelayOptions) {
+export function relayHandler(swift: Handlers, verifier: AppAttestVerifier) {
   return {
-    fetch: (request, env, context) => swift.fetch(request, swiftEnv(env, options), context),
+    fetch: (request, env, context) => swift.fetch(request, swiftEnv(env, verifier), context),
+    queue: (batch, env, context) => swift.queue(batch, swiftEnv(env, verifier), context),
   } satisfies ExportedHandler<Env>;
 }

@@ -2,8 +2,8 @@ import CloudflareWorkers
 import WebCrypto
 
 /// An APNs device token in lowercase hexadecimal. Never log it.
-struct DeviceToken {
-  let text: String
+package struct DeviceToken {
+  package let text: String
 
   /// Nil unless the text is 16 to 128 bytes in hexadecimal. Apple does not guarantee a fixed length.
   init?(_ text: String) {
@@ -14,8 +14,8 @@ struct DeviceToken {
 
 /// The device row that a ciphertext belongs to. Copying the ciphertext to another row prevents
 /// decryption (ADR-0005).
-struct DeviceBinding {
-  let installationID, environment, topic: String
+package struct DeviceBinding {
+  package let installationID, environment, topic: String
 
   fileprivate func additionalData(keyID: String) -> [UInt8] {
     let fields = ["twitter-studio/apns-device-token", "v1", keyID, installationID, environment, topic]

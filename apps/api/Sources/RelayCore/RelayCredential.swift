@@ -39,6 +39,20 @@ struct RelayCredential {
     return RelayCredential(id: try row.required("id"), accountID: try row.required("account_id"))
   }
 
+  /// Whether a credential that was valid before still is.
+  static func isActive(_ id: String, accountID: String, now: Int64, _ database: D1Database) async throws -> Bool {
+    let result = try await database.run(
+      """
+      SELECT c.id FROM relay_credentials c
+      INNER JOIN notification_accounts n ON n.id = c.account_id
+      WHERE c.id = ?1 AND c.account_id = ?2 AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > ?3)
+        AND n.state = 'active' AND EXISTS (
+          SELECT 1 FROM installations i WHERE i.account_id = c.account_id AND i.revoked_at IS NULL)
+      LIMIT 1
+      """, [.text(id), .text(accountID), .integer(now)])
+    return !result.rows.isEmpty
+  }
+
   /// At most once an hour, to save writes.
   private func recordUse(now: Int64, _ env: Env) async throws {
     try await env.d1(.main).run(

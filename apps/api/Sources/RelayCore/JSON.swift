@@ -16,6 +16,9 @@ package struct JSONObject: Sendable, Equatable {
 
   package init() {}
 
+  /// Ignores the order, which has no meaning in JSON.
+  package static func == (left: JSONObject, right: JSONObject) -> Bool { left.values == right.values }
+
   package subscript(key: String) -> JSON? {
     get { values[Array(key.utf8)] }
     set {

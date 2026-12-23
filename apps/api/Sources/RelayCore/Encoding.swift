@@ -48,15 +48,23 @@ package enum Base64URL {
   }
 }
 
-/// A Base64-encoded 32-byte secret key. Nil on invalid input. The padding is optional, and unused bits
-/// are ignored, as in `atob`.
+/// A Base64-encoded 32-byte secret key. Nil on invalid input.
 func decodeKey32(_ encoded: String) -> [UInt8]? {
-  var text = Array(encoded.utf8)
-  if text.count == 44, text.last == UInt8(ascii: "=") { text.removeLast() }
-  guard text.count == 43 else { return nil }
+  guard let bytes = decodeBase64(Array(encoded.utf8)), bytes.count == 32 else { return nil }
+  return bytes
+}
+
+/// Like `atob` without spaces: the padding is optional, and unused bits are ignored.
+func decodeBase64(_ encoded: [UInt8]) -> [UInt8]? {
+  var text = encoded[...]
+  if text.count.isMultiple(of: 4) {
+    for _ in 0..<2 where text.last == UInt8(ascii: "=") { text.removeLast() }
+  }
+  guard text.count % 4 != 1 else { return nil }
   var bits: UInt32 = 0
   var count = 0
   var out: [UInt8] = []
+  out.reserveCapacity(text.count * 3 / 4)
   for byte in text {
     let value: UInt8
     switch byte {
@@ -67,7 +75,7 @@ func decodeKey32(_ encoded: String) -> [UInt8]? {
     case UInt8(ascii: "/"): value = 63
     default: return nil
     }
-    bits = bits << 6 | UInt32(value)
+    bits = (bits << 6 | UInt32(value)) & 0xFFFF
     count += 6
     if count >= 8 {
       count -= 8

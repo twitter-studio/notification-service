@@ -7,8 +7,8 @@ import { notConfiguredPushGateway } from "../src/notifications/push";
 import { appleAppAttest } from "../src/security/app-attest/verifier";
 import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
 import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
-import { createSwiftRelay } from "../src/swift/relay";
 import { newDeviceKey } from "../test/helpers/device-key";
+import { createSwiftRelay } from "./support/relay";
 
 const app = createApp();
 const relay = createSwiftRelay({

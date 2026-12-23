@@ -1,9 +1,9 @@
 import CloudflareWorkers
 
 /// A device that may receive notifications.
-struct DeliveryDevice {
-  let id, ciphertext, fingerprint: String
-  let binding: DeviceBinding
+package struct DeliveryDevice {
+  package let id, ciphertext, fingerprint: String
+  package let binding: DeviceBinding
 
   /// Active and verified devices of active installations, for the configured topic.
   static func all(ofAccount accountID: String, _ database: D1Database, _ env: Env) async throws -> [DeliveryDevice] {
@@ -47,74 +47,5 @@ struct DeliveryDevice {
         .text(binding.topic),
         .integer(JavaScript.now()),
       ])
-  }
-}
-
-enum PushOutcome {
-  case sent, queued, failed, notConfigured
-  case invalidToken(before: Int64)
-
-  var name: String {
-    switch self {
-    case .sent: "sent"
-    case .queued: "queued"
-    case .failed: "failed"
-    case .notConfigured: "not_configured"
-    case .invalidToken: "invalid_token"
-    }
-  }
-}
-
-/// Who may stop a delayed retry of a push.
-enum PushAuthority {
-  case relay(credentialID: String)
-  case installation(id: String)
-
-  var json: JSON {
-    switch self {
-    case .relay(let id): ["kind": "relay", "credentialId": .string(id)]
-    case .installation(let id): ["kind": "installation", "installationId": .string(id)]
-    }
-  }
-}
-
-/// The TypeScript gateway sends pushes until APNs moves to Swift (`src/swift/relay.ts`, ADR-0017).
-struct PushGateway {
-  let accountID: String
-  let authority: PushAuthority
-  let env: Env
-
-  func send(
-    _ payload: JSON, eventKey: String, to device: DeliveryDevice, _ token: DeviceToken, timeoutMilliseconds: Int64
-  ) async throws -> PushOutcome {
-    let push: JSON = [
-      "target": [
-        "accountId": .string(accountID),
-        "authority": authority.json,
-        "deviceId": .string(device.id),
-        "tokenFingerprint": .string(device.fingerprint),
-        "registrationCiphertext": .string(device.ciphertext),
-        "apnsToken": .string(token.text),
-        "apnsEnvironment": .string(device.binding.environment),
-        "topic": .string(device.binding.topic),
-      ],
-      "notification": ["eventKey": .string(eventKey), "payload": payload],
-      "timeout": JSON(timeoutMilliseconds),
-    ]
-    let request = try Request(method: .post, url: "https://apns.invalid/push", body: Array(push.text.utf8))
-    let response = try await env.service("APNS_GATEWAY").fetch(request)
-    guard response.status.code == 200, let json = try? JSON.parse(response.text) else {
-      throw WorkersError.unexpectedValue("APNS_GATEWAY")
-    }
-    switch json["kind"]?.string {
-    case "sent": return .sent
-    case "queued": return .queued
-    case "failed": return .failed
-    case "not_configured": return .notConfigured
-    case "invalid_token":
-      guard let before = json["invalidatedBefore"]?.integer else { throw WorkersError.unexpectedValue("APNS_GATEWAY") }
-      return .invalidToken(before: before)
-    default: throw WorkersError.unexpectedValue("APNS_GATEWAY")
-    }
   }
 }

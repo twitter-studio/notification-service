@@ -4,7 +4,7 @@ import type { AppOptions } from "../../src/app";
 import { notConfiguredVerificationSender } from "../../src/devices/verification";
 import { notConfiguredPushGateway } from "../../src/notifications/push";
 import { appleAppAttest } from "../../src/security/app-attest/verifier";
-import { createSwiftRelay } from "../../src/swift/relay";
+import { createSwiftRelay } from "./relay";
 
 export * from "../../src/app";
 
