@@ -1,73 +1,18 @@
-import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app";
-import { appleAppAttest } from "../src/security/app-attest/verifier";
-import {
-  type ChallengePurpose,
-  challengeKeyFromEnv,
-  issueChallenge,
-} from "../src/security/challenge";
+import type { ChallengePurpose } from "../src/security/challenge";
 import { deleteAccountMessage } from "../src/security/installation-key";
-import { createSwiftRelay } from "../src/swift/relay";
 import { enrollNewDevice } from "../test/helpers/api";
-
-const typescript = createApp();
-const swift = createSwiftRelay(appleAppAttest);
-const versions = ["typescript", "swift"] as const;
-type Version = (typeof versions)[number];
-type Owner = Awaited<ReturnType<typeof enrollNewDevice>>;
-
-/** The order of what a request did: rate-limit keys and queries. */
-let steps: string[] = [];
-/** Runs after a request has read the installation and before it writes. */
-let beforeWrite: () => Promise<unknown> = async () => {};
-
-async function send(
-  version: Version,
-  method: string,
-  path: string,
-  options: { headers?: Record<string, string>; body?: unknown; bindings?: object } = {},
-) {
-  const limiter = (name: string) => ({
-    limit: async ({ key }: { key: string }) => {
-      steps.push(`${name} ${key}`);
-      if (name === "installation") await beforeWrite();
-      return { success: true };
-    },
-  });
-  const request = new Request(`https://notification.test${path}`, {
-    method,
-    headers: { "Content-Type": "application/json", ...options.headers },
-    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-  });
-  const bindings = {
-    ...env,
-    AUTH_RATE_LIMITER: limiter("auth"),
-    INSTALLATION_RATE_LIMITER: limiter("installation"),
-    ...options.bindings,
-  } as Env;
-  const context = createExecutionContext();
-  const response =
-    version === "swift"
-      ? await swift.fetch(request as never, bindings, context)
-      : await typescript.fetch(request, bindings, context);
-  const text = await response.text();
-  const id = response.headers.get("X-Request-Id") ?? "missing";
-  return {
-    status: response.status,
-    headers: { ...Object.fromEntries(response.headers), "x-request-id": "" },
-    text: text.replaceAll(id, "<request id>"),
-  };
-}
-
-const bearer = (owner: Owner) => ({ Authorization: `Bearer ${owner.enrolled.session.token}` });
-const run = (sql: string, ...values: unknown[]) =>
-  env.DB.prepare(sql)
-    .bind(...values)
-    .run();
-const challengeFor = async (purpose: ChallengePurpose) =>
-  (await issueChallenge(await challengeKeyFromEnv(env), purpose)).challenge;
+import {
+  bearer,
+  challengeFor,
+  type Owner,
+  observed,
+  resetObserved,
+  run,
+  send,
+  versions,
+} from "./support/versions";
 
 /** Fills every table that belongs to an account. */
 async function fill(owner: Owner) {
@@ -139,12 +84,7 @@ const empty = {
   state: "deleted",
 };
 
-beforeEach(() => {
-  steps = [];
-  beforeWrite = async () => {};
-  vi.spyOn(console, "info").mockImplementation(() => {});
-  vi.spyOn(console, "error").mockImplementation(() => {});
-});
+beforeEach(resetObserved);
 
 describe("Sessions in Swift", () => {
   const required = (over = {}) => ({
@@ -281,8 +221,8 @@ describe("Sessions in Swift", () => {
     };
     for (const version of versions) await send(version, "GET", "/v1/settings", { headers });
 
-    expect(steps).toHaveLength(2);
-    expect(steps[1]).toBe(steps[0]);
+    expect(observed.steps).toHaveLength(2);
+    expect(observed.steps[1]).toBe(observed.steps[0]);
   });
 
   it("stops at the limit without reading D1", async () => {
@@ -414,7 +354,7 @@ describe.each(versions)("DELETE /v1/account in %s", (version) => {
       .bind(owner.enrolled.account_id)
       .first<{ deleted_at: number }>();
     expect(Math.abs((account?.deleted_at ?? 0) - Date.now())).toBeLessThan(10_000);
-    expect(steps.slice(1)).toEqual([
+    expect(observed.steps.slice(1)).toEqual([
       `installation account-delete:${owner.enrolled.installation_id}`,
     ]);
     const again = await send(version, "GET", "/v1/settings", { headers: bearer(owner) });
@@ -441,7 +381,7 @@ describe.each(versions)("DELETE /v1/account in %s", (version) => {
       expect(JSON.parse(response.text).detail).toBe(detail);
     }
 
-    expect(steps.filter((step) => step.startsWith("installation"))).toEqual([]);
+    expect(observed.steps.filter((step) => step.startsWith("installation"))).toEqual([]);
     expect(await counts(owner, device)).toEqual(full);
   });
 
@@ -482,7 +422,7 @@ describe.each(versions)("DELETE /v1/account in %s", (version) => {
     const owner = await enrollNewDevice();
     const device = await fill(owner);
     const body = await proof(owner);
-    beforeWrite = () => run(sql, owner.enrolled.installation_id);
+    observed.beforeWrite = () => run(sql, owner.enrolled.installation_id);
 
     expect((await remove(owner, body)).status).toBe(401);
     expect(await counts(owner, device)).toEqual({ ...full, state });

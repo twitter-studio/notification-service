@@ -66,7 +66,7 @@ enum Enrollment {
         try await installations.createSession(
           accountID: enrolled.accountID, installationID: enrolled.installationID, challenge: challenge,
           session: session, attestation: attestation, now: now)
-      else { throw Problem(401, "Unauthorized", "The installation is not active.") }
+      else { throw Problem.inactiveInstallation }
       return .json([
         "account_id": .string(enrolled.accountID),
         "installation_id": .string(enrolled.installationID),
@@ -151,6 +151,7 @@ enum SessionRenewal {
 
 extension Problem {
   static let invalidCredentials = Problem(401, "Unauthorized", "The credentials are invalid.")
+  static let inactiveInstallation = Problem(401, "Unauthorized", "The installation is not active.")
   static let usedChallenge = Problem(409, "Conflict", "The challenge has already been used.")
 }
 

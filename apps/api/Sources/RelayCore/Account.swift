@@ -42,33 +42,20 @@ enum Account {
   /// `DELETE /v1/account`, with a signature that no other operation accepts.
   static func delete(_ request: Request, _ env: Env) async throws -> Response {
     let session = try await Session.require(request, env)
-    let json = try request.json()
-    let text = try json.string("challenge", maximum: 512)
-    let signature = try json.string("signature", maximum: 128)
-
+    let proof = try InstallationProof(request.json())
     let now = JavaScript.now()
-    let challenge = try await Challenge.verify(text, .deleteAccount, now: now, env)
-    let database = try env.d1(.main)
-    let installation = try await Installations(database: database).active(session.installationID)
-    guard let installation, installation.accountID == session.accountID else { throw invalidSignature }
-    // Enrollment checked the format, so another one is a failure of the relay.
-    guard let publicKey = InstallationKey.parse(installation.publicKey) else {
-      throw WorkersError.unexpectedValue("public_key")
-    }
-    let message = InstallationKey.deleteAccountMessage(text, installationID: session.installationID)
-    guard await InstallationKey.isValid(signature, for: message, publicKey: publicKey) else { throw invalidSignature }
+    let challenge = try await proof.verify(
+      .deleteAccount, session, message: InstallationKey.deleteAccountMessage, now: now, env)
     try await enforceRateLimit(env, "INSTALLATION_RATE_LIMITER", key: "account-delete:\(session.installationID)")
     do {
-      guard try await delete(session, challenge, now: now, database) else {
-        throw Problem(401, "Unauthorized", "The installation is not active.")
+      guard try await delete(session, challenge, now: now, env.d1(.main)) else {
+        throw Problem.inactiveInstallation
       }
     } catch where isUniqueViolation(error, "used_challenges.nonce") {
       throw Problem.usedChallenge
     }
     return Response(status: .noContent)
   }
-
-  private static let invalidSignature = Problem(401, "Unauthorized", "The signature is invalid.")
 
   /// Consumes the challenge, checks the installation again, and removes the secrets in one transaction.
   /// Keeps the account row, marked as deleted.

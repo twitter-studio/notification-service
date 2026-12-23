@@ -73,6 +73,7 @@ export default defineConfig(async ({ mode }) => {
             "test-swift/**/*.test.ts",
             "test/health.test.ts",
             "test/enrollment.test.ts",
+            "test/credentials.test.ts",
             "test/app-attest-registration.test.ts",
           ]
         : ["test/**/*.test.ts"],

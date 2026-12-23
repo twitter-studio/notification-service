@@ -51,6 +51,12 @@ package enum App {
     case (.post, "/v1/sessions"): return try await SessionRenewal.respond(to: request, env)
     case (.get, "/v1/settings"): return try await Account.settings(for: request, env)
     case (.delete, "/v1/account"): return try await Account.delete(request, env)
+    case (.post, "/v1/relay-credentials/rotate"): return try await RelayCredentials.rotate(request, env)
+    case (.delete, _):
+      guard let id = path.after("/v1/relay-credentials/"), !id.isEmpty, !id.utf8.contains(UInt8(ascii: "/")) else {
+        throw Problem(404, "Not Found")
+      }
+      return try await RelayCredentials.revoke(id, request, env)
     default: throw Problem(404, "Not Found")
     }
   }
