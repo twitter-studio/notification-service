@@ -1,7 +1,7 @@
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import type { ChallengePurpose } from "../../src/security/challenge";
-import { enrollmentMessage } from "../../src/security/installation-key";
+import { deleteAccountMessage, enrollmentMessage } from "../../src/security/installation-key";
 import { newDeviceKey } from "./device-key";
 import { jsonHeaders } from "./http";
 
@@ -53,6 +53,17 @@ export async function enrollNewDevice(): Promise<{ device: DeviceKey; enrolled: 
   });
   expect(response.status).toBe(201);
   return { device, enrolled: await response.json<Enrolled>() };
+}
+
+/** Deletes the account through the relay. */
+export async function deleteAccount(device: DeviceKey, enrolled: Enrolled) {
+  const challenge = await issueTestChallenge("delete_account");
+  const signature = await device.sign(deleteAccountMessage(challenge, enrolled.installation_id));
+  const response = await call("DELETE", "/v1/account", {
+    token: enrolled.session.token,
+    body: { challenge, signature },
+  });
+  expect(response.status).toBe(204);
 }
 
 export async function expectProblem(response: Response, status: number) {

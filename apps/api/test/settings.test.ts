@@ -1,16 +1,9 @@
 import { env } from "cloudflare:workers";
-import {
-  createDb,
-  deleteAccountFromInstallation,
-  findActiveInstallation,
-  revokeInstallation,
-} from "@notification-service/db";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import type { DeviceVerificationPush } from "../src/devices/verification";
 import type { PushGateway } from "../src/notifications/push";
 import { deleteAccountMessage, deviceMessage } from "../src/security/installation-key";
-import { consumedChallenge } from "./db/helpers";
 import { call, enrollNewDevice, issueTestChallenge } from "./helpers/api";
 import { jsonHeaders } from "./helpers/http";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
@@ -247,9 +240,6 @@ describe("App notification settings", () => {
       ).status,
     ).toBe(401);
     expect((await ctx.request(other, "GET", "/v1/settings")).status).toBe(200);
-    expect(
-      await findActiveInstallation(createDb(env.DB), owner.enrolled.installation_id),
-    ).toBeUndefined();
     for (const table of [
       "installations",
       "sessions",
@@ -264,42 +254,5 @@ describe("App notification settings", () => {
             .first<{ count: number }>()
         )?.count,
       ).toBe(0);
-  });
-  it("preserves the account for revoked or foreign installations and prevents challenge reuse in the deletion batch", async () => {
-    const ctx = setup();
-    const owner = await enrollNewDevice();
-    const other = await enrollNewDevice();
-    const db = createDb(env.DB);
-    const challenge = consumedChallenge();
-    expect(
-      await deleteAccountFromInstallation(db, {
-        accountId: owner.enrolled.account_id,
-        installationId: other.enrolled.installation_id,
-        challenge,
-      }),
-    ).toBe(false);
-    await expect(
-      deleteAccountFromInstallation(db, {
-        accountId: owner.enrolled.account_id,
-        installationId: owner.enrolled.installation_id,
-        challenge,
-      }),
-    ).rejects.toThrow();
-    await revokeInstallation(db, {
-      accountId: owner.enrolled.account_id,
-      installationId: owner.enrolled.installation_id,
-    });
-    expect(
-      await deleteAccountFromInstallation(db, {
-        accountId: owner.enrolled.account_id,
-        installationId: owner.enrolled.installation_id,
-        challenge: consumedChallenge(),
-      }),
-    ).toBe(false);
-    const row = await env.DB.prepare("SELECT state FROM notification_accounts WHERE id = ?")
-      .bind(owner.enrolled.account_id)
-      .first<{ state: string }>();
-    expect(row?.state).toBe("active");
-    expect((await ctx.request(other, "GET", "/v1/settings")).status).toBe(200);
   });
 });

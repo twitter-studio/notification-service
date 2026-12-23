@@ -24,9 +24,21 @@ exports[`POST /v1/enrollments/challenge in Swift > counts ::1 under the same key
 ]
 `;
 
+exports[`POST /v1/enrollments/challenge in Swift > counts ::2 under the same key 1`] = `
+[
+  "ip6:0:0:0:0:0:0:0:2",
+]
+`;
+
 exports[`POST /v1/enrollments/challenge in Swift > counts ::192.0.2.1 under the same key 1`] = `
 [
   "ip6:0:0:0:0:0:0:c000:201",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::192.0.2.2 under the same key 1`] = `
+[
+  "ip6:0:0:0:0:0:0:c000:202",
 ]
 `;
 
@@ -54,6 +66,12 @@ exports[`POST /v1/enrollments/challenge in Swift > counts ::ffff:192.0.2.1 under
 ]
 `;
 
+exports[`POST /v1/enrollments/challenge in Swift > counts ::ffff:192.0.2.2 under the same key 1`] = `
+[
+  "ip:192.0.2.2",
+]
+`;
+
 exports[`POST /v1/enrollments/challenge in Swift > counts ::ffff:192.0.2.256 under the same key 1`] = `
 [
   "ip:::ffff:192.0.2.256",
@@ -63,6 +81,18 @@ exports[`POST /v1/enrollments/challenge in Swift > counts ::ffff:192.0.2.256 und
 exports[`POST /v1/enrollments/challenge in Swift > counts ::g under the same key 1`] = `
 [
   "ip:::g",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 0:0:0:0:0:0:0:1 under the same key 1`] = `
+[
+  "ip6:0:0:0:0:0:0:0:1",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 0:0:0:0:0:ffff:192.0.2.1 under the same key 1`] = `
+[
+  "ip:192.0.2.1",
 ]
 `;
 
@@ -114,6 +144,12 @@ exports[`POST /v1/enrollments/challenge in Swift > counts 192.0.2.1 under the sa
 ]
 `;
 
+exports[`POST /v1/enrollments/challenge in Swift > counts 2001:0db8:0001:0002:0:0:0:1 under the same key 1`] = `
+[
+  "ip6:2001:db8:1:2::/64",
+]
+`;
+
 exports[`POST /v1/enrollments/challenge in Swift > counts 2001:DB8:0001:2:ffff:ffff:ffff:ffff under the same key 1`] = `
 [
   "ip6:2001:db8:1:2::/64",
@@ -132,9 +168,21 @@ exports[`POST /v1/enrollments/challenge in Swift > counts 2001:db8:1:2::1 under 
 ]
 `;
 
+exports[`POST /v1/enrollments/challenge in Swift > counts 2001:db8:1:2::1e under the same key 1`] = `
+[
+  "ip6:2001:db8:1:2::/64",
+]
+`;
+
 exports[`POST /v1/enrollments/challenge in Swift > counts 2001:db8:1:2:0:0:192.0.2.1 under the same key 1`] = `
 [
   "ip6:2001:db8:1:2::/64",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 2001:db8:1:3::1 under the same key 1`] = `
+[
+  "ip6:2001:db8:1:3::/64",
 ]
 `;
 
