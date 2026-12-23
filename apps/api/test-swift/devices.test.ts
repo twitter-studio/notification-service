@@ -1,9 +1,13 @@
+import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceVerificationPush } from "../src/devices/verification";
-import { loadDeviceTokenKeys, openDeviceToken } from "../src/security/device-token";
+import { keyCheckValue, loadDeviceTokenKeys, openDeviceToken } from "../src/security/device-token";
 import { deviceMessage } from "../src/security/installation-key";
+import { rateLimitKeyOf } from "../src/security/rate-limit";
+import swiftEntry from "../src/swift/index";
 import { enrollNewDevice } from "../test/helpers/api";
+import { signingConfiguration } from "../test/helpers/apns";
 import {
   bearer,
   challengeFor,
@@ -124,7 +128,8 @@ describe.each(versions)("Devices in %s", (version) => {
     isNow(code?.created_at);
     isNow(stored?.updated_at);
     expect(observed.steps[1]).toBe(`installation device:${owner.enrolled.installation_id}`);
-    expect(observed.steps[2]).toMatch(/^token device-token:[0-9a-f]{32}$/);
+    const limited = await rateLimitKeyOf(expected.fingerprint);
+    expect(observed.steps[2]).toBe(`token device-token:${limited}`);
 
     // A new nonce for the same token, and the same fingerprint.
     await register(version, owner, { token });
@@ -251,6 +256,56 @@ describe.each(versions)("Devices in %s", (version) => {
     expect(JSON.parse(response.text).detail).toBe("The installation is not active.");
     expect(await row(owner)).toEqual(before);
     expect(pushes).toHaveLength(1);
+  });
+
+  it.each([revoke, disable])("does not verify if %s runs after the lookup", async (sql) => {
+    const owner = await enrollNewDevice();
+    await register(version, owner);
+    const DB = {
+      prepare: env.DB.prepare.bind(env.DB),
+      batch: async (statements: D1PreparedStatement[]) => {
+        await run(sql, owner.enrolled.installation_id);
+        return env.DB.batch(statements);
+      },
+    };
+    const path = `/v1/devices/${owner.enrolled.installation_id}/verification`;
+    const options = { headers: bearer(owner), body: { code: pushes[0]?.code }, bindings: { DB } };
+
+    expect((await send(version, "POST", path, options)).status).toBe(422);
+    expect((await row(owner))?.verified_at).toBeNull();
+  });
+
+  it.each(["first", "last"])("encrypts with the current key, listed %s", async (place) => {
+    const owner = await enrollNewDevice();
+    const old = JSON.parse(env.DEVICE_TOKEN_KEYS).keys["test-1"] as string;
+    const checks = JSON.parse(env.DEVICE_TOKEN_KEY_CHECKS);
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    const added = btoa(String.fromCharCode(...bytes));
+    const keys = place === "first" ? { new: added, "test-1": old } : { "test-1": old, new: added };
+    const bindings = {
+      ...env,
+      DEVICE_TOKEN_KEYS: JSON.stringify({ current: "new", keys }),
+      DEVICE_TOKEN_KEY_CHECKS: JSON.stringify({
+        ...checks,
+        keys: { ...checks.keys, new: await keyCheckValue(bytes) },
+      }),
+    };
+    const token = newToken();
+
+    // Only the key settings, because the limiters come from `send`.
+    const { DEVICE_TOKEN_KEYS, DEVICE_TOKEN_KEY_CHECKS } = bindings;
+    const settings = { DEVICE_TOKEN_KEYS, DEVICE_TOKEN_KEY_CHECKS };
+    expect((await register(version, owner, { token }, {}, settings)).status).toBe(200);
+    const stored = await row(owner);
+    expect(stored?.apns_token_ciphertext).toMatch(/^v1\.new\./);
+    const opened = await openDeviceToken(await loadDeviceTokenKeys(bindings), {
+      ciphertext: String(stored?.apns_token_ciphertext),
+      fingerprint: String(stored?.token_fingerprint),
+      installationId: owner.enrolled.installation_id,
+      apnsEnvironment: "sandbox",
+      topic,
+    });
+    expect(opened).toBe(token);
   });
 
   it.each([revoke, disable])("neither verifies nor pauses after %s", async (sql) => {
@@ -424,14 +479,62 @@ describe("Device requests in Swift", () => {
   }
 
   it.each([
-    [undefined, 401],
-    ["true", 401],
-  ])("requires App Attest before it reports the switch %s", async (enabled, status) => {
+    [undefined, 503],
+    ["false", 503],
+    ["true", 200],
+  ])("in production with the delivery switch %s answers %i", async (enabled, status) => {
     const owner = await enrollNewDevice();
+    const id = owner.enrolled.installation_id;
+    await run("UPDATE installations SET attestation_state = 'verified' WHERE id = ?1", id);
+    await run(
+      `INSERT INTO installation_attestations
+       VALUES (?1, ?2, 'p', 0, 'TESTTEAM01.com.example', 'production', 'ar1.x')`,
+      id,
+      crypto.randomUUID().replaceAll("-", "").padEnd(43, "0"),
+    );
     for (const version of versions) {
       const response = await register(version, owner, {}, {}, production(enabled));
       expect(response.status).toBe(status);
+      if (status === 503) expect(response.headers).toMatchObject({ "retry-after": "900" });
     }
+  });
+
+  it("signs one APNs JWT for several pushes", async () => {
+    const authorizations: (string | null)[] = [];
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (_, init) => {
+      authorizations.push(new Headers(init?.headers).get("authorization"));
+      return new Response(null, { status: 200 });
+    });
+    const bindings = { ...env, APNS_PROVIDER_KEYS: (await signingConfiguration()).json };
+    for (let count = 0; count < 2; count++) {
+      const owner = await enrollNewDevice();
+      const id = owner.enrolled.installation_id;
+      const [challenge, token] = [await challengeFor("device"), newToken()];
+      const device = { apnsEnvironment: "sandbox", topic, apnsToken: token };
+      const body = {
+        apns_token: token,
+        apns_environment: "sandbox",
+        topic,
+        challenge,
+        signature: await owner.device.sign(deviceMessage(challenge, id, device)),
+      };
+      const request = new Request(`https://notification.test/v1/devices/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...bearer(owner) },
+        body: JSON.stringify(body),
+      });
+      const response = await swiftEntry.fetch(
+        request as never,
+        bindings as Env,
+        createExecutionContext(),
+      );
+      expect(await response.json()).toMatchObject({ verification_sent: true });
+    }
+    fetch.mockRestore();
+
+    expect(authorizations).toHaveLength(2);
+    expect(authorizations[0]).toMatch(/^bearer /i);
+    expect(authorizations[1]).toBe(authorizations[0]);
   });
 
   it.each<[string, string, unknown?]>([
