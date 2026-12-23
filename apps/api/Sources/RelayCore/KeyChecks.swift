@@ -15,7 +15,7 @@ struct KeyChecks {
     else { throw KeyConfigurationError() }
     var keys: [String: String] = [:]
     for (id, check) in entries {
-      guard isKeyID(id), let check = check.string else { throw KeyConfigurationError() }
+      guard Self.isKeyID(id), let check = check.string else { throw KeyConfigurationError() }
       keys[id] = check
     }
     self.fingerprint = fingerprint
@@ -25,9 +25,10 @@ struct KeyChecks {
   /// Detects a key reused for another purpose.
   func contains(_ check: String) -> Bool { fingerprint == check || keys.values.contains(check) }
 
+  static func isKeyID(_ text: String) -> Bool { text.matches(1...32, isBase64URL) }
+
   static func value(for key: [UInt8]) async throws -> String {
     hex(try await SHA256.hash(Array("twitter-studio/key-check/v1".utf8) + key).prefix(8))
   }
 }
 
-private func isKeyID(_ text: String) -> Bool { text.matches(1...32, isBase64URL) }

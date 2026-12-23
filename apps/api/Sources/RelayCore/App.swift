@@ -53,12 +53,30 @@ package enum App {
     case (.delete, "/v1/account"): return try await Account.delete(request, env)
     case (.post, "/v1/relay-credentials/rotate"): return try await RelayCredentials.rotate(request, env)
     case (.delete, _):
-      guard let id = path.after("/v1/relay-credentials/"), !id.isEmpty, !id.utf8.contains(UInt8(ascii: "/")) else {
+      if let id = parameter(of: path, after: "/v1/relay-credentials/") {
+        return try await RelayCredentials.revoke(id, request, env)
+      }
+      if let id = parameter(of: path, after: "/v1/devices/") { return try await Devices.pause(id, request, env) }
+      throw Problem(404, "Not Found")
+    case (.put, _):
+      guard let id = parameter(of: path, after: "/v1/devices/") else { throw Problem(404, "Not Found") }
+      return try await Devices.register(id, request, env)
+    case (.post, _):
+      guard let id = parameter(of: path, after: "/v1/devices/", before: "/verification") else {
         throw Problem(404, "Not Found")
       }
-      return try await RelayCredentials.revoke(id, request, env)
+      return try await Devices.verify(id, request, env)
     default: throw Problem(404, "Not Found")
     }
+  }
+
+  /// The one segment between the prefix and the suffix.
+  private static func parameter(of path: String, after prefix: String, before suffix: String = "") -> String? {
+    guard let rest = path.after(prefix).map({ Array($0.utf8) }), rest.count > suffix.utf8.count,
+      rest.suffix(suffix.utf8.count).elementsEqual(suffix.utf8)
+    else { return nil }
+    let value = rest.dropLast(suffix.utf8.count)
+    return value.contains(UInt8(ascii: "/")) ? nil : String(decoding: value, as: UTF8.self)
   }
 
   /// Answers that need neither a body nor bindings.
