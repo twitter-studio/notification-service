@@ -19,4 +19,8 @@ struct NotificationRelay: Worker {
   func queue(_ batch: MessageBatch, env: Env, context: ExecutionContext) async throws {
     try await RetryQueue.consume(batch, env)
   }
+
+  func scheduled(_ event: ScheduledEvent, env: Env, context: ExecutionContext) async throws {
+    try await Schedule.run(event, env)
+  }
 }

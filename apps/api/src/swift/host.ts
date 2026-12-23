@@ -4,6 +4,7 @@ import { ConsoleStdout, File, OpenFile, WASI } from "@bjorn3/browser_wasi_shim";
 export type Handlers = {
   fetch(request: Request, env: Env, context: ExecutionContext): Promise<Response>;
   queue(batch: MessageBatch, env: Env, context: ExecutionContext): Promise<void>;
+  scheduled(controller: ScheduledController, env: Env, context: ExecutionContext): Promise<void>;
 };
 type Instantiate = (options: { module: WebAssembly.Module; wasi: unknown }) => Promise<unknown>;
 

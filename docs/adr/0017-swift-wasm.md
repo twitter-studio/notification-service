@@ -25,12 +25,13 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - A display name or excerpt with the noncharacter U+FDD0 gets 422. The Swift version uses it to mark a lone surrogate, which a Swift string cannot hold.
 - After APNs answered, the Swift version believes the status even if the body breaks off. The TypeScript version takes that for a transport error, so a 200 would send the notification again.
 - Concurrent requests may each sign a JWT for APNs, but all send the first one that is ready. The TypeScript version shares the promise of one signature (ADR-0011).
+- A failed scheduled job logs one more line, `Uncaught error in scheduled:` with the fixed name of the error.
+- A fraction in the queue metrics is cut off. The TypeScript version reports such metrics as unavailable. Cloudflare counts whole messages and bytes.
 - A key ID of `__proto__` in the key settings is an ordinary ID. The TypeScript version ignores it.
 
 ## Open before the switch
 
 - `openapi.json` is generated from the zod schemas. It needs another source or a test against the Swift version.
-- The Swift entry point has no handler for the scheduled jobs yet. Without them, old records would stay.
 - CPU time on Cloudflare, including the first request of an isolate. The user's Worker needed a warm-up while the script loads.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
 - D1 behavior on Cloudflare. Tests use the local D1.

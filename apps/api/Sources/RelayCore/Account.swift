@@ -43,14 +43,11 @@ enum Account {
     return Response(status: .noContent)
   }
 
-  /// Consumes the challenge, checks the installation again, and removes the secrets in one transaction.
-  /// Keeps the account row, marked as deleted.
-  private static func delete(
-    _ session: Session, _ challenge: Challenge.Consumed, now: Int64, _ database: D1Database
-  ) async throws -> Bool {
+  /// What belongs to the account ?1, children before parents, because foreign keys do not cascade (ADR-0004).
+  /// Add a condition with `AND`.
+  static let deleteChildren: [String] = {
     let installations = "SELECT id FROM installations WHERE account_id = ?1"
-    // Children before parents, because foreign keys do not cascade (ADR-0004).
-    let children = [
+    return [
       "DELETE FROM delivery_dedup WHERE account_id = ?1",
       "DELETE FROM relay_usage WHERE account_id = ?1",
       """
@@ -63,6 +60,13 @@ enum Account {
       "DELETE FROM installation_attestations WHERE installation_id IN (\(installations))",
       "DELETE FROM installations WHERE account_id = ?1",
     ]
+  }()
+
+  /// Consumes the challenge, checks the installation again, and removes the secrets in one transaction.
+  /// Keeps the account row, marked as deleted.
+  private static func delete(
+    _ session: Session, _ challenge: Challenge.Consumed, now: Int64, _ database: D1Database
+  ) async throws -> Bool {
     // Marking the account first keeps a revoked installation from removing anything.
     let statements = [
       Installations.consume(challenge),
@@ -73,7 +77,7 @@ enum Account {
           SELECT 1 FROM installations WHERE id = ?2 AND account_id = ?1 AND revoked_at IS NULL)
         RETURNING id
         """, [.text(session.accountID), .text(session.installationID), .integer(now)]),
-    ] + children.map { sql in
+    ] + deleteChildren.map { sql in
       D1Statement(
         "\(sql) AND EXISTS (SELECT 1 FROM notification_accounts WHERE id = ?1 AND state = 'deleted')",
         [.text(session.accountID)])
