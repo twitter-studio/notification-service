@@ -11,8 +11,12 @@ enum InstallationKey {
     "twitter-studio/session/v1\n\(challenge)\n\(installationID)"
   }
 
-  static func deleteAccountMessage(_ challenge: String, installationID: String) -> String {
+  static func deleteAccountMessage(_ challenge: String, _ installationID: String) -> String {
     "twitter-studio/delete-account/v1\n\(challenge)\n\(installationID)"
+  }
+
+  static func relayCredentialMessage(_ challenge: String, _ installationID: String) -> String {
+    "twitter-studio/relay-credential/v1\n\(challenge)\n\(installationID)"
   }
 
   /// The X9.63 uncompressed point, or nil for another format.
