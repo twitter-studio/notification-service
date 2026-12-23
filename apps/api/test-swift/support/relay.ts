@@ -9,6 +9,7 @@ import { startSwift } from "../../src/swift/host";
 import { relayHandler } from "../../src/swift/relay";
 import { instantiate } from "../generated/instantiate.js";
 import module from "../generated/TestRelay.wasm";
+import { checkResponse } from "./contract";
 
 const swift = await startSwift(module, instantiate);
 
@@ -46,8 +47,8 @@ function apnsService({ gateway }: SwiftRelayOptions) {
 export function createSwiftRelay(options: SwiftRelayOptions) {
   const relay = relayHandler(swift, options.appAttestVerifier);
   return {
-    fetch: (request, env, context) =>
-      relay.fetch(
+    async fetch(request, env, context) {
+      const response = await relay.fetch(
         request,
         Object.assign({}, env, {
           APNS_GATEWAY: apnsService(options),
@@ -56,6 +57,9 @@ export function createSwiftRelay(options: SwiftRelayOptions) {
             : { SEND_BUDGET_MS: String(options.sendBudgetMs) }),
         }),
         context,
-      ),
+      );
+      await checkResponse(request as unknown as Request, response);
+      return response;
+    },
   } satisfies ExportedHandler<Env>;
 }
