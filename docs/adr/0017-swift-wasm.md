@@ -1,6 +1,6 @@
 # ADR-0017: Move the relay to Swift, compiled to WebAssembly
 
-Status: Accepted / 2026-12-23. The move is complete and the TypeScript version is removed.
+Status: Proposed / 2026-12-23. The change that removes the TypeScript version completes the move. Merging it needs the owner's approval, because from then on every deployment deploys the Swift program.
 
 ## Context
 
@@ -59,7 +59,8 @@ The Swift version also logs the stage at which it rejected an attestation, as `a
 
 ## Known limits
 
-- App Attest in Swift was verified on the sandbox with the attestation and an assertion of a development build on a physical iPhone, on 2026-12-23. That uses the development environment of App Attest. This document does not record a check with a TestFlight or App Store build.
+- App Attest in Swift was verified on the sandbox with the attestation and an assertion of a development build on a physical iPhone, on 2026-12-23. That uses the development environment of App Attest. A check with a TestFlight or App Store build, which uses the production environment, is not recorded here. Record it before the removal is merged.
+- CodeQL analyses JavaScript and TypeScript, so it no longer reads the relay.
 - CPU time on Cloudflare for the first request of an isolate after the warm-up. On the sandbox, the minute with that enrollment had a maximum of 11.2 ms, from 11 of its 14 requests.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
 - D1 behavior on Cloudflare. Tests use the local D1.

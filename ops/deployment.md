@@ -29,7 +29,7 @@ Store only the Cloudflare token in the `CLOUDFLARE_API_TOKEN` Environment secret
 
 ## Regular updates
 
-Wait until the push runs of both workflows, CI and Swift, have passed for the target SHA on main. Every operation needs both, including migrations and maintenance, because the Swift workflow is the one that runs the tests. It also compiles the [relay](../docs/adr/0017-swift-wasm.md), and the deployment takes that program from it without compiling again and records its SHA-256 in the summary of the run. GitHub keeps the program for 90 days. After that, or if the Swift run failed, merge a newer commit, because old runs cannot be repeated. Confirm unsubscription, stopped sends and queue count and bytes both at zero. Never purge the queue to empty it. Start a manual run from main with the full SHA in `target_sha` and `deploy:<full SHA>` in `confirmation`. Check the maintenance confirmation, select deploy as the operation and check the schema confirmation. The designated reviewer checks the SHA, settings and scope of the pause before personally approving the Environment.
+Wait until the push runs of both workflows, CI and Swift, have passed for the target SHA on main. Every operation needs both, including migrations and maintenance, because the Swift workflow is the one that runs the tests. It also compiles the [relay](../docs/adr/0017-swift-wasm.md), and the deployment takes that program from it without compiling again and records its SHA-256 in the summary of the run. GitHub keeps the program for 90 days. If the Swift run failed, run it again. After the 90 days, merge a newer commit. Confirm unsubscription, stopped sends and queue count and bytes both at zero. Never purge the queue to empty it. Start a manual run from main with the full SHA in `target_sha` and `deploy:<full SHA>` in `confirmation`. Check the maintenance confirmation, select deploy as the operation and check the schema confirmation. The designated reviewer checks the SHA, settings and scope of the pause before personally approving the Environment.
 
 Success reports `sandbox_deployed` and the active version. The workflow verifies vars, secret names, bindings, one version serving 100%, an empty queue, Cron and health. Separately check that heartbeat and alerts remain in place. Health alone cannot prove notification delivery.
 
@@ -38,6 +38,8 @@ Re-run jobs is rejected for failed runs. Check the actual active version, settin
 ### After a deployment of the relay
 
 Check Workers Logs for `warm_up_failed`, which does not affect the health check, and for `app_attest_attestation_rejected` and `app_attest_assertion_rejected`.
+
+The workflows deploy the Swift program whatever ran before. If an environment still runs the TypeScript version, which commits before its removal could deploy, treat the next deployment as the switch: stop senders, require an empty queue, enroll a physical device and renew its session on the sandbox first, and in production enroll a TestFlight installation and send it a notification afterward. Watch the HTTP 5xx and 401 monitors and CPU time. The repository variable `PUBLIC_PRODUCTION_SWIFT_ENABLED` is no longer read and can be deleted.
 
 ### Going back to an earlier program
 
@@ -118,5 +120,5 @@ If a run to start normal operation fails, check the active version and both swit
 
 ### Emergency shutdown of enrollment and delivery
 
-1. Launch the same workflow with `operation=deploy`, `public_mode=stop` and `confirmation=deploy-stop:<full SHA>`. Like every operation, it needs the passed runs of both workflows for that SHA and the program of the Swift run. With owner approval of the `production` Environment, the stopped configuration can deploy even with jobs pending. Both the Worker settings and the sole active version must use the [Tweetbox App ID and APNs topic](../docs/adr/0016-tweetbox.md).
+1. Launch the same workflow with `operation=deploy`, `public_mode=stop` and `confirmation=deploy-stop:<full SHA>`. Like every operation, it needs the passed runs of both workflows for that SHA and the program of the Swift run, which GitHub keeps for 90 days. If the head of main is older or its Swift run failed, the shutdown first needs that run again or a new commit, and the build takes up to 30 minutes. With owner approval of the `production` Environment, the stopped configuration can deploy even with jobs pending. Both the Worker settings and the sole active version must use the [Tweetbox App ID and APNs topic](../docs/adr/0016-tweetbox.md).
 2. Confirm `public_production_stop_deployed`, enrollment 403 and both enrollment and delivery set to false. The stopped Worker discards retry jobs it receives. Work started before the switch and notifications already accepted by APNs may still reach devices. Check queue counts and the user-side state. Reset the deployment enablement variable to false.

@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04
 
+Note (2026-12-24): The Swift workflow and the deployment workflows set up Node.js too. Update them with `mise.toml` and `ci.yml`.
+
 ## Context
 
 The design (§8) calls for the current supported LTS version of Node.js and installation of pnpm via Corepack. In November 2026 we confirmed that Node.js 26 had entered Active LTS (26.13.0, 2026-10-28) and 24 was in Maintenance LTS.

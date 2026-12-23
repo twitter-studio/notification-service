@@ -93,7 +93,7 @@ describe("Enrollment and sessions requiring App Attest", () => {
       expect((await t.post("/v1/enrollments", body, bindings)).status).toBe(500);
     errors.mockRestore();
   });
-  it("requires an assertion for session renewal and accepts only one concurrent request per counter", async () => {
+  it("requires an assertion for session renewal and accepts a counter once", async () => {
     const t = await setup();
     const response = await t.post("/v1/enrollments", t.enrollment);
     expect(response.status).toBe(201);

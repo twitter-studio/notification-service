@@ -310,6 +310,10 @@ describe("POST /v1/notifications in Swift", () => {
       throw new Error(token);
     };
     const seen = await compare(owner, (version) => relay(version, owner, event()));
+    // The answer does not name the event, so the check in `compare` did not see its key.
+    expect(seen.pushes.map(({ notification }) => notification.eventKey)).toEqual([
+      await eventKeyOf(owner.enrolled.account_id, "event-1"),
+    ]);
     expect(seen).toMatchObject({ status: 503, headers: { "retry-after": "60" }, dedup: [] });
     expect(JSON.stringify([seen.logs, seen.text])).not.toContain(token);
   });
