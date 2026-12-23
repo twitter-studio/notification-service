@@ -35,12 +35,61 @@ async function addOld(owner: Owner, count: number, time: number) {
 }
 
 describe.each(versions)("Relay credentials in %s", (version) => {
-  async function rotate(owner: Owner) {
+  async function rotate(owner: Owner, signer = owner, bindings = {}) {
     const challenge = await challengeFor("relay_credential");
     const message = relayCredentialMessage(challenge, owner.enrolled.installation_id);
-    const body = { challenge, signature: await owner.device.sign(message) };
-    return send(version, "POST", "/v1/relay-credentials/rotate", { headers: bearer(owner), body });
+    const body = { challenge, signature: await signer.device.sign(message) };
+    const options = { headers: bearer(owner), body, bindings };
+    return send(version, "POST", "/v1/relay-credentials/rotate", options);
   }
+
+  it("does not count a rotation with an invalid signature", async () => {
+    const [owner, other] = [await enrollNewDevice(), await enrollNewDevice()];
+
+    const response = await rotate(owner, other);
+
+    expect(response.status).toBe(401);
+    expect(JSON.parse(response.text).detail).toBe("The signature is invalid.");
+    expect(observed.steps).toHaveLength(1);
+  });
+
+  it("refuses an installation that changed its account after the session check", async () => {
+    const [owner, other] = [await enrollNewDevice(), await enrollNewDevice()];
+    // One account has at most one active installation, so make room first.
+    await run(
+      "UPDATE installations SET revoked_at = 1 WHERE id = ?1",
+      other.enrolled.installation_id,
+    );
+    let queries = 0;
+    const beforeSecondQuery = async () => {
+      queries += 1;
+      if (queries === 2)
+        await run(
+          "UPDATE installations SET account_id = ?2 WHERE id = ?1",
+          owner.enrolled.installation_id,
+          other.enrolled.account_id,
+        );
+    };
+    const DB = {
+      batch: env.DB.batch.bind(env.DB),
+      prepare: (sql: string) => ({
+        bind(...values: unknown[]) {
+          const statement = env.DB.prepare(sql).bind(...values);
+          return {
+            all: () => beforeSecondQuery().then(() => statement.all()),
+            raw: () => beforeSecondQuery().then(() => statement.raw()),
+          };
+        },
+      }),
+    };
+
+    const response = await rotate(owner, owner, { DB });
+
+    expect(queries).toBe(2);
+    expect(response.status).toBe(401);
+    expect(JSON.parse(response.text).detail).toBe("The signature is invalid.");
+    expect(observed.steps).toHaveLength(1);
+  });
 
   it("replaces every active credential of the account only", async () => {
     const [owner, other] = [await enrollNewDevice(), await enrollNewDevice()];
