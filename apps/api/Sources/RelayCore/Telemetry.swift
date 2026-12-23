@@ -5,6 +5,7 @@ package enum Telemetry {
   case apnsResponse(status: Int, kind: String)
   case deliveryRetry(stage: String, attempt: Int, delaySeconds: Int)
   case deliveryDiscarded(reason: String)
+  case queueState(count: Int64, bytes: Int64, oldestAgeSeconds: Int64)
 
   package func record() {
     switch self {
@@ -30,6 +31,16 @@ package enum Telemetry {
         ])
     case .deliveryDiscarded(let reason):
       Log.object(.info, ["event": "delivery_discarded", "reason": .string(reason)])
+    case .queueState(let count, let bytes, let oldestAgeSeconds):
+      Log.object(
+        .info,
+        [
+          "event": "queue_state",
+          "backlog_count": JSON(count),
+          "backlog_bytes": JSON(bytes),
+          "oldest_age_seconds": JSON(oldestAgeSeconds),
+          "backlog_present": count > 0 || bytes > 0 ? 1 : 0,
+        ])
     case .httpRequest(let requestID, let status):
       // The SQL API rejects conditional aggregates on JSON fields. Record only counts derived from
       // status (#35).

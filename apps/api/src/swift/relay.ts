@@ -42,5 +42,7 @@ export function relayHandler(swift: Handlers, verifier: AppAttestVerifier) {
   return {
     fetch: (request, env, context) => swift.fetch(request, swiftEnv(env, verifier), context),
     queue: (batch, env, context) => swift.queue(batch, swiftEnv(env, verifier), context),
+    scheduled: (controller, env, context) =>
+      swift.scheduled(controller, swiftEnv(env, verifier), context),
   } satisfies ExportedHandler<Env>;
 }

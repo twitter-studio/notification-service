@@ -43,7 +43,7 @@ enum Challenge {
 
   /// Allows for clock skew between servers. Challenges that expire later than this cannot have been
   /// issued.
-  private static let clockSkewMilliseconds: Int64 = 60 * 1000
+  static let clockSkewMilliseconds: Int64 = 60 * 1000
 
   /// Throws 401 for a malformed, expired, or wrong-purpose challenge.
   static func verify(_ challenge: String, _ purpose: Purpose, now: Int64, _ env: Env) async throws -> Consumed {
