@@ -17,6 +17,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - Keep drizzle-kit for the schema and its migrations.
 - Build with Embedded Swift. Do not commit the compiled program. The Swift workflow builds it from source, separately from CI, because deployments wait for CI, and the deployment workflows must do the same before the switch.
 - Start the program while the script loads, with a hash seed derived from the Worker's variables and secrets, because Workers forbids random values at that point.
+- Then warm it up, still while the script loads, with made-up events and settings (`src/swift/warm.ts`): a relayed notification with its APNs request, a delayed retry, the settings, and the scheduled jobs. Otherwise the engine compiles these paths during the first event, which took more than the Free plan's 10 ms in the user's Worker. The warm-up replaces `fetch` and other globals, restores them, and never replaces `crypto.getRandomValues`. Paths that need secret random values or App Attest, such as enrollment, stay cold. If the warm-up fails, the relay logs `warm_up_failed` and starts anyway.
 
 ## Differences from the TypeScript version
 
@@ -32,7 +33,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 
 ## Open before the switch
 
-- CPU time on Cloudflare, including the first request of an isolate. The user's Worker needed a warm-up while the script loads.
+- CPU time on Cloudflare, including the first request of an isolate after the warm-up.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
 - D1 behavior on Cloudflare. Tests use the local D1.
 
