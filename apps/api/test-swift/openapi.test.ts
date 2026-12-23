@@ -269,40 +269,50 @@ const stricterThanSchema: Record<string, string[]> = {
 };
 
 describe("Request bodies", () => {
-  it.each(withBody.map((operation) => [operation.operationId, operation] as const))(
-    "of %s follow the schema",
-    async (name, operation) => {
+  // The events come one by one, because their changes take the longest.
+  const cases = withBody.flatMap((operation) =>
+    (operation.operationId === "relayNotification" ? [0, 1, 2] : [0]).map(
+      (index) => [operation.operationId, index, operation] as const,
+    ),
+  );
+  it.each(cases)(
+    "of %s (%i) follow the schema",
+    async (name, index, operation) => {
       const schema = schemaOf(operation);
       const create = async () => (await Promise.all(bodies[name]?.(owner) ?? [])) as Body[];
       const wrong: string[] = [];
       const stricter = new Set<string>();
       let [accepted, rejected] = [0, 0];
-      for (const [index, body] of (await create()).entries())
-        for (const [label, apply] of changes(schema)) {
-          const isValid = violations(schema, apply(body)).length === 0;
-          // Keep the account for the next change.
-          if (isValid && name === "deleteNotificationAccount") continue;
-          const answers = [];
-          for (const version of versions) {
-            const fresh = isValid ? (await create())[index] : body;
-            const { status } = await call(version, operation, { body: apply(fresh ?? {}) });
-            answers.push(status);
-          }
-          const [typescript, swift] = answers;
-          if (isValid) accepted++;
-          else rejected++;
-          if (isValid && swift === 422 && !label.includes("\\u0000"))
-            stricter.add(`${body.type ?? ""} ${label.replace(/^no |:.*/g, "")}`.trim());
-          // A long App Attest proof can exceed the limit of the whole body first.
-          if (!isValid && swift !== 422 && swift !== 413) wrong.push(`${label}: Swift ${swift}`);
-          if (swift !== typescript)
-            wrong.push(`${label}: TypeScript ${typescript}, Swift ${swift}`);
+      const body = (await create())[index] ?? {};
+      for (const [label, apply] of changes(schema)) {
+        const isValid = violations(schema, apply(body)).length === 0;
+        // Keep the account for the next change.
+        if (isValid && name === "deleteNotificationAccount") continue;
+        const answers = [];
+        for (const version of versions) {
+          const fresh = isValid ? (await create())[index] : body;
+          const { status } = await call(version, operation, { body: apply(fresh ?? {}) });
+          answers.push(status);
         }
+        const [typescript, swift] = answers;
+        if (isValid) accepted++;
+        else rejected++;
+        if (isValid && swift === 422 && !label.includes("\\u0000"))
+          stricter.add(`${body.type ?? ""} ${label.replace(/^no |:.*/g, "")}`.trim());
+        // A long App Attest proof can exceed the limit of the whole body first.
+        if (!isValid && swift !== 422 && swift !== 413) wrong.push(`${label}: Swift ${swift}`);
+        if (swift !== typescript) wrong.push(`${label}: TypeScript ${typescript}, Swift ${swift}`);
+      }
       expect(wrong).toEqual([]);
-      expect([...stricter].sort()).toEqual(stricterThanSchema[name] ?? []);
+      expect([...stricter].sort()).toEqual(
+        (stricterThanSchema[name] ?? []).filter(
+          (field) => body.type === undefined || field.startsWith(`${body.type} `),
+        ),
+      );
       expect(rejected).toBeGreaterThan(5);
       if (name !== "deleteNotificationAccount") expect(accepted).toBeGreaterThan(0);
     },
+    20_000,
   );
 
   it.each(withBody.map((operation) => [operation.operationId, operation] as const))(
