@@ -1,8 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import type { DeviceVerificationPush } from "../src/devices/verification";
-import type { PushGateway } from "../src/notifications/push";
 import { createApp } from "../test-swift/support/app";
+import type { DeviceVerificationPush, PushGateway } from "../test-swift/support/pushes";
 import { call, enrollNewDevice, issueTestChallenge } from "./helpers/api";
 import { jsonHeaders } from "./helpers/http";
 import { deleteAccountMessage, deviceMessage } from "./helpers/installation-key";

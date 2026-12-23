@@ -1,10 +1,9 @@
-import type {
-  ApnsEnvironment,
-  DeviceTokenCiphertext,
-  DeviceTokenFingerprint,
-} from "@notification-service/db";
+import type { DeviceTokenCiphertext, DeviceTokenFingerprint } from "@notification-service/db";
 import { z } from "zod";
 
+type ApnsEnvironment = "sandbox" | "production";
+
+// Tests seal and open stored tokens with this, as the relay does in Swift (Sources/RelayCore/DeviceToken.swift).
 // Encrypt APNs device tokens for storage and fingerprint them to enforce uniqueness (ADR-0005).
 
 const CIPHERTEXT_VERSION = "v1";

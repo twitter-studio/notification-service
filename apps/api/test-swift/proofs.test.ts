@@ -1,6 +1,5 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fromBase64Url, toBase64Url } from "../src/security/encoding";
 import { enrollNewDevice, INVITE } from "../test/helpers/api";
 import {
   CHALLENGE_TTL_MS,
@@ -11,6 +10,7 @@ import {
   loadChallengeKey,
 } from "../test/helpers/challenge";
 import { newDeviceKey } from "../test/helpers/device-key";
+import { fromBase64Url, toBase64Url } from "../test/helpers/encoding";
 import {
   enrollmentMessage,
   relayCredentialMessage,

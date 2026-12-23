@@ -1,8 +1,8 @@
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fromBase64Url } from "../src/security/encoding";
 import { signingConfiguration } from "../test/helpers/apns";
+import { fromBase64Url } from "../test/helpers/encoding";
 import { eventKeyOf } from "../test/helpers/events";
 import { topic, withDevice } from "./support/device";
 import swift from "./support/entry";

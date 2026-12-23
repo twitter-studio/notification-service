@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
-import { loadDeviceTokenKeys, sealDeviceToken } from "../../src/security/device-token";
 import { enrollNewDevice } from "../../test/helpers/api";
+import { loadDeviceTokenKeys, sealDeviceToken } from "../../test/helpers/device-token";
 import { insertVerifiedDevice } from "../../test/helpers/rows";
 import { run } from "./versions";
 

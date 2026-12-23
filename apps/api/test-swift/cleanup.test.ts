@@ -5,12 +5,11 @@ import {
 } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DeviceVerificationPush } from "../src/devices/verification";
-import type { PushGateway } from "../src/notifications/push";
 import { enrollNewDevice } from "../test/helpers/api";
 import { deviceMessage } from "../test/helpers/installation-key";
 import { topic, withDevice } from "./support/device";
 import swift from "./support/entry";
+import type { DeviceVerificationPush, PushGateway } from "./support/pushes";
 import { bearer, challengeFor, observed, resetObserved, run, send } from "./support/versions";
 
 // The daily cleanups, run as scheduled events on rows in D1.

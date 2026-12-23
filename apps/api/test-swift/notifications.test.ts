@@ -1,9 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PushGateway, PushOutcome } from "../src/notifications/push";
-import { loadDeviceTokenKeys, openDeviceToken } from "../src/security/device-token";
+import { loadDeviceTokenKeys, openDeviceToken } from "../test/helpers/device-token";
 import { eventKeyOf, MAX_EVENT_AGE_MS } from "../test/helpers/events";
 import { topic, withDevice } from "./support/device";
+import type { PushGateway, PushOutcome } from "./support/pushes";
 import { expectRecorded } from "./support/recorded";
 import {
   bearer,

@@ -1,14 +1,13 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { vi } from "vitest";
-import type { DeviceVerificationPush } from "../../src/devices/verification";
-import type { PushGateway } from "../../src/notifications/push";
 import type { enrollNewDevice } from "../../test/helpers/api";
 import {
   type ChallengePurpose,
   challengeKeyFromEnv,
   issueChallenge,
 } from "../../test/helpers/challenge";
+import type { DeviceVerificationPush, PushGateway } from "./pushes";
 import { createSwiftRelay } from "./relay";
 
 const sendDeviceVerification = (push: DeviceVerificationPush) => observed.sendCode(push);

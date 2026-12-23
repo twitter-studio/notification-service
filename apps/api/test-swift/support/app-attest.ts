@@ -1,4 +1,4 @@
-import { toBase64Url } from "../../src/security/encoding";
+import { toBase64Url } from "../../test/helpers/encoding";
 import { fixture, keys, newAuthorities } from "../../test/security/app-attest/fixtures";
 
 /** Both versions trust these in a test file. */

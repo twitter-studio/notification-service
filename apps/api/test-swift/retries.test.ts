@@ -1,9 +1,9 @@
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadDeviceTokenKeys, sealDeviceToken } from "../src/security/device-token";
 import { enrollNewDevice } from "../test/helpers/api";
 import { signingConfiguration } from "../test/helpers/apns";
+import { loadDeviceTokenKeys, sealDeviceToken } from "../test/helpers/device-token";
 import { deleteAccountMessage, deviceMessage } from "../test/helpers/installation-key";
 import { topic, withDevice } from "./support/device";
 import swift from "./support/entry";

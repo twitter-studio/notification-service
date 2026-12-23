@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import type { DeviceVerificationPush } from "../src/devices/verification";
 import { createApp } from "../test-swift/support/app";
+import type { DeviceVerificationPush } from "../test-swift/support/pushes";
 import {
   call,
   type DeviceKey,

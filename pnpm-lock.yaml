@@ -20,9 +20,6 @@ importers:
       '@bjorn3/browser_wasi_shim':
         specifier: 0.4.2
         version: 0.4.2
-      '@notification-service/db':
-        specifier: workspace:*
-        version: link:../../packages/db
       hono:
         specifier: 5.0.3
         version: 5.0.3
@@ -33,6 +30,9 @@ importers:
       '@cloudflare/vitest-plugin':
         specifier: 1.13.0
         version: 1.13.0(vitest@5.1.2(vite@8.3.8(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      '@notification-service/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       asn1js:
         specifier: 4.1.0
         version: 4.1.0

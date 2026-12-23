@@ -1,11 +1,12 @@
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env as testEnv } from "cloudflare:workers";
+import type { newAuthorities } from "../../test/security/app-attest/fixtures";
 import {
   type DeviceVerificationSender,
+  notConfiguredPushGateway,
   notConfiguredVerificationSender,
-} from "../../src/devices/verification";
-import { notConfiguredPushGateway, type PushGateway } from "../../src/notifications/push";
-import type { newAuthorities } from "../../test/security/app-attest/fixtures";
+  type PushGateway,
+} from "./pushes";
 import { createSwiftRelay } from "./relay";
 
 /** The largest body of most requests. Enrollment and session renewal may be longer (openapi.json). */

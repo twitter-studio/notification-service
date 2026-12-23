@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
-import { loadDeviceTokenKeys } from "../../src/security/device-token";
-import { toBase64Url } from "../../src/security/encoding";
+import { loadDeviceTokenKeys } from "./device-token";
+import { toBase64Url } from "./encoding";
 
 /**
  * Events older than this are refused: the seven days for which accepted events are kept, minus the day

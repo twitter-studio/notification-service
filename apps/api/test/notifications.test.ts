@@ -1,11 +1,10 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import type { OutgoingNotification } from "../src/notifications/payload";
-import type { PushOutcome, PushTarget } from "../src/notifications/push";
-import { loadDeviceTokenKeys, sealDeviceToken } from "../src/security/device-token";
 import { createApp } from "../test-swift/support/app";
+import type { OutgoingNotification, PushOutcome, PushTarget } from "../test-swift/support/pushes";
 import { TOPIC } from "./db/helpers";
 import { type Enrolled, enrollNewDevice, expectProblem } from "./helpers/api";
+import { loadDeviceTokenKeys, sealDeviceToken } from "./helpers/device-token";
 import { eventKeyOf, MAX_EVENT_AGE_MS } from "./helpers/events";
 import { jsonHeaders } from "./helpers/http";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";

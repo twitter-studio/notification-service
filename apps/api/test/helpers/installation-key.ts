@@ -1,4 +1,4 @@
-import { fromBase64Url } from "../../src/security/encoding";
+import { fromBase64Url } from "./encoding";
 
 // Tests compose the messages that the app signs with this, and read keys and signatures as the relay does in
 // Swift (Sources/RelayCore/InstallationKey.swift).

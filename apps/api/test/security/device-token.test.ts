@@ -11,7 +11,7 @@ import {
   normalizeDeviceToken,
   openDeviceToken,
   sealDeviceToken,
-} from "../../src/security/device-token";
+} from "../helpers/device-token";
 
 const TOKEN = "a".repeat(64);
 const KEY_1 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";

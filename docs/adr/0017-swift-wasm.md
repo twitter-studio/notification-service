@@ -8,7 +8,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 
 ## Decision
 
-- The relay is the Swift program in `apps/api/Sources`. `wrangler.jsonc` names its entry point, `src/swift/index.ts`. It was moved one group of endpoints at a time next to the TypeScript version, and each step was checked by sending the same requests to both versions and comparing status, headers, body, logs, queries, and rows. The TypeScript version is removed. The maintenance entry point, the isolated fault tests, the scripts, and the tests stay in TypeScript.
+- The relay is the Swift program in `apps/api/Sources`. `wrangler.jsonc` names its entry point, `src/swift/index.ts`. It was moved one group of endpoints at a time next to the TypeScript version, and each step was checked by sending the same requests to both versions and comparing status, headers, body, logs, queries, and rows. The TypeScript version is removed. The maintenance entry point, the scripts, and the tests stay in TypeScript. The isolated fault tests (`apps/api/qa`) ran the TypeScript APNs gateway directly, so they are removed with it. Their results describe that gateway.
 - Before the removal, the tests recorded what the TypeScript version answered to those requests, in `apps/api/test-swift/__snapshots__`, and the Swift version was required to answer the same in the same run. The tests now require the recorded answers. Unit tests of TypeScript modules were replaced by tests of the same behavior through the relay, written against both versions first. A snapshot is updated only for an intended change, never to make a test pass.
 - Verify App Attest (ADR-0014) in Swift with [appattest-swift](https://github.com/zunda-pixel/appattest-swift) and Web Crypto. The Swift version first called the TypeScript verifier. On 2026-12-23 the owner asked to port App Attest first and allowed forking dependencies. appattest-swift pins a fork of swift-asn1, because no release of swift-asn1 compiles with Embedded Swift. The receipt keeps its `ar1` format.
 - Only Apple's roots are trusted, and the library holds them. Naming others needs the testing interface of the library, which only `TestRelay` imports. The deployed program has no setting or flag for it. `test-swift/scripts/trust-anchors.test.mjs` checks this.
@@ -64,7 +64,7 @@ The Swift version also logs the stage at which it rejected an attestation, as `a
 - CPU time on Cloudflare for the first request of an isolate after the warm-up. On the sandbox, the minute with that enrollment had a maximum of 11.2 ms, from 11 of its 14 requests.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
 - D1 behavior on Cloudflare. Tests use the local D1.
-- The isolated fault tests (`apps/api/qa`) still run the TypeScript APNs gateway that the relay had, with synthetic responses. They say nothing about the Swift program until they are rewritten to run it.
+- The isolated fault tests on Cloudflare existed only for the TypeScript gateway. The Swift program has not been run in one. Such a test would start the Swift program in its own Worker, D1, and queue, replace `fetch` for APNs with synthetic responses, and send events through `POST /v1/notifications`.
 
 ## Alternatives considered
 

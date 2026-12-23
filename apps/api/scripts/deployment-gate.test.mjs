@@ -426,8 +426,7 @@ test("ci.yml runs the static checks and leaves the tests to swift.yml", () => {
     "run: pipx run zizmor==",
     "      - run: pnpm install --frozen-lockfile\n",
     "          pnpm --filter @notification-service/db generate\n",
-    "          pnpm --filter @notification-service/db exec drizzle-kit generate --config drizzle.qa.config.ts\n",
-    '          test -z "$(git status --porcelain -- packages/db/migrations apps/api/qa/migrations)"\n',
+    '          test -z "$(git status --porcelain -- packages/db/migrations)"\n',
     "      - run: pnpm lint\n",
     "      - run: pnpm typecheck\n",
   ]);

@@ -2,7 +2,7 @@
 
 Status: Accepted / 2026-11-04
 
-Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)), which lists two differences in delivery: a response whose body breaks off, and concurrent JWT signatures. The TypeScript gateway that this record describes remains only in the isolated fault tests (`apps/api/qa`).
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)), which lists two differences in delivery: a response whose body breaks off, and concurrent JWT signatures. The TypeScript gateway that this record describes is removed.
 
 ## Context
 

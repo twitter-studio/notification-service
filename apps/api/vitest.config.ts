@@ -8,9 +8,6 @@ export default defineConfig(async () => {
   const migrations = await readD1Migrations(
     fileURLToPath(new URL("../../packages/db/migrations", import.meta.url)),
   );
-  const qaMigrations = await readD1Migrations(
-    fileURLToPath(new URL("./qa/migrations", import.meta.url)),
-  );
   return {
     plugins: [
       cloudflareTest({
@@ -33,7 +30,6 @@ export default defineConfig(async () => {
               appId: "TESTTEAM01.com.example.attest",
               environment: "development",
             }),
-            QA_MIGRATIONS: qaMigrations,
             APNS_PROVIDER_KEYS: "",
             // Test keys only. Keep real keys in Cloudflare secrets (ADR-0005).
             DEVICE_TOKEN_KEYS: JSON.stringify({
@@ -49,7 +45,7 @@ export default defineConfig(async () => {
             }),
           },
           // Dedicated test D1 database for applying migrations to existing data.
-          d1Databases: { MIGRATION_DB: "migration-test", QA_DB: "qa-lab-test" },
+          d1Databases: { MIGRATION_DB: "migration-test" },
         },
       }),
     ],

@@ -1,8 +1,8 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import { toBase64Url } from "../src/security/encoding";
 import { challengeKeyFromEnv, verifyChallenge } from "../test/helpers/challenge";
+import { toBase64Url } from "../test/helpers/encoding";
 import swift from "./support/entry";
 import { expectRecorded } from "./support/recorded";
 

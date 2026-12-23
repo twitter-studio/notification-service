@@ -1,12 +1,12 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { enrollNewDevice } from "../test/helpers/api";
 import {
   type DeviceTokenBinding,
   keyCheckValue,
   loadDeviceTokenKeys,
   sealDeviceToken,
-} from "../src/security/device-token";
-import { enrollNewDevice } from "../test/helpers/api";
+} from "../test/helpers/device-token";
 import { deviceMessage } from "../test/helpers/installation-key";
 import { topic, withDevice } from "./support/device";
 import {

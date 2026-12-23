@@ -1,11 +1,10 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import { notConfiguredVerificationSender } from "../src/devices/verification";
-import { notConfiguredPushGateway } from "../src/notifications/push";
 import { challengeKeyFromEnv, issueChallenge } from "../test/helpers/challenge";
 import { newDeviceKey } from "../test/helpers/device-key";
 import { enrollmentMessage, sessionMessage } from "../test/helpers/installation-key";
+import { notConfiguredPushGateway, notConfiguredVerificationSender } from "./support/pushes";
 import { expectRecorded } from "./support/recorded";
 import { createSwiftRelay } from "./support/relay";
 

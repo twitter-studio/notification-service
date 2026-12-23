@@ -1,13 +1,12 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { notConfiguredVerificationSender } from "../src/devices/verification";
-import { notConfiguredPushGateway } from "../src/notifications/push";
-import { toBase64Url } from "../src/security/encoding";
 import { challengeKeyFromEnv, issueChallenge } from "../test/helpers/challenge";
 import { newDeviceKey } from "../test/helpers/device-key";
+import { toBase64Url } from "../test/helpers/encoding";
 import { enrollmentMessage, sessionMessage } from "../test/helpers/installation-key";
 import { authorities, newAppAttestKey, type Prove } from "./support/app-attest";
+import { notConfiguredPushGateway, notConfiguredVerificationSender } from "./support/pushes";
 import { createSwiftRelay } from "./support/relay";
 
 const swift = createSwiftRelay({

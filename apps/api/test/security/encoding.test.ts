@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromBase64Url, toBase64Url } from "../../src/security/encoding";
+import { fromBase64Url, toBase64Url } from "../helpers/encoding";
 
 describe("Base64URL", () => {
   it("decodes the encoded value back to the original bytes", () => {

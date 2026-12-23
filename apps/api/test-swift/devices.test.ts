@@ -1,13 +1,13 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DeviceVerificationPush } from "../src/devices/verification";
-import { keyCheckValue, loadDeviceTokenKeys, openDeviceToken } from "../src/security/device-token";
 import { enrollNewDevice } from "../test/helpers/api";
 import { signingConfiguration } from "../test/helpers/apns";
+import { keyCheckValue, loadDeviceTokenKeys, openDeviceToken } from "../test/helpers/device-token";
 import { deviceMessage } from "../test/helpers/installation-key";
 import { rateLimitKeyOf } from "../test/helpers/rate-limit";
 import swiftEntry from "./support/entry";
+import type { DeviceVerificationPush } from "./support/pushes";
 import { expectRecorded } from "./support/recorded";
 import {
   bearer,

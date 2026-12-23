@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { hashBearerToken } from "../../src/security/bearer";
+import { hashBearerToken } from "./bearer";
 
 // Rows that tests prepare or read in D1 directly, where no request of the relay does it.
 

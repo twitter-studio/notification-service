@@ -1,10 +1,10 @@
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import { fromBase64Url, toBase64Url } from "../src/security/encoding";
 import { createApp } from "../test-swift/support/app";
 import { deleteAccount } from "./helpers/api";
 import { issueChallenge, loadChallengeKey } from "./helpers/challenge";
 import { newDeviceKey } from "./helpers/device-key";
+import { fromBase64Url, toBase64Url } from "./helpers/encoding";
 import { clientAddress, jsonHeaders } from "./helpers/http";
 import { enrollmentMessage, sessionMessage } from "./helpers/installation-key";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
