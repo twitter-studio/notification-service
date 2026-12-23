@@ -27,7 +27,7 @@ let package = Package(
     // it does not need swift-crypto.
     .package(
       url: "https://github.com/zunda-pixel/appattest-swift.git",
-      revision: "c05ae25cc3bd742ad5516f1404695bc4dc5afd85", traits: []),
+      revision: "59ebed11f93d508feef7332f717384deb32e597b", traits: []),
   ],
   targets: [
     .target(

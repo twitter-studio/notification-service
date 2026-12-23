@@ -62,6 +62,9 @@ async function post(send: Send, path: string, body: unknown, bindings: object = 
     status: response.status,
     answer,
     rejections: entries.filter(({ event }) => event === "app_attest_assertion_rejected"),
+    attestationRejections: entries.filter(
+      ({ event }) => event === "app_attest_attestation_rejected",
+    ),
   };
 }
 
@@ -142,7 +145,10 @@ async function rows(id: string) {
   );
 }
 
-/** Sends a request that both versions must refuse in the same way without a trace in D1. */
+/**
+ * Sends a request that both versions must refuse in the same way without a trace in D1. Only the Swift
+ * version logs why it refused an attestation, which this returns.
+ */
 async function expectRefusal(
   path: string,
   body: unknown,
@@ -159,8 +165,10 @@ async function expectRefusal(
   expect(expected.rejections).toEqual(
     stage === undefined ? [] : [{ event: "app_attest_assertion_rejected", stage }],
   );
-  expect(actual).toEqual(expected);
+  const { attestationRejections, ...rest } = actual;
+  expect({ ...rest, attestationRejections: [] }).toEqual(expected);
   expect(await everything()).toEqual(before);
+  return attestationRejections;
 }
 
 /** Changes the bytes of a proof. */
@@ -303,54 +311,124 @@ describe("App Attest in Swift", () => {
 describe("An attestation that both versions refuse", () => {
   type Key = Awaited<ReturnType<typeof newAppAttestKey>>;
   const minutes = (count: number) => new Date(Date.now() + count * 60_000);
-  it.each<[string, Parameters<typeof fixture>[0], (((key: Key) => Prove) | undefined)?, object?]>([
-    ["another app", {}, undefined, { appId: "OTHERTEAM1.com.example.attest" }],
-    ["another environment", { environment: "production" }],
-    ["a distribution outside of development", { category: 4 }],
-    ["flags of an assertion", { attestationFlags: 0 }],
-    ["an old receipt", { receiptTime: minutes(-5.1) }],
-    ["a receipt from the future", { receiptTime: minutes(1.1) }],
-    ["another challenge", {}, (key) => () => key.attest("another message")],
-    ["another key ID", {}, ({ attest }) => replaced(attest, { key_id: "A".repeat(43) })],
-    ["a key ID with unused bits", {}, ({ attest }) => replaced(attest, { key_id: "B".repeat(43) })],
-    ["padded Base64", {}, ({ attest }) => replaced(attest, { data: "AA==" })],
-    ["an assertion's bytes", {}, ({ assert }) => replaced(assert(1), { kind: "attestation" })],
-    ["a changed leaf", {}, ({ attest }) => edited(attest, (map) => change(map, "x5c", 0))],
-    ["a changed intermediate", {}, ({ attest }) => edited(attest, (map) => change(map, "x5c", 1))],
-    ["a changed receipt", {}, ({ attest }) => edited(attest, (map) => change(map, "receipt"))],
-    ["a counter", {}, ({ attest }) => edited(attest, (map) => changeData(map, 36))],
-    ["another credential ID", {}, ({ attest }) => edited(attest, (map) => changeData(map, 55))],
-    ["another format", {}, ({ attest }) => edited(attest, (map) => map.set("fmt", "packed"))],
-    ["another field", {}, ({ attest }) => edited(attest, (map) => map.set("x", 1))],
+  it.each<
+    [
+      name: string,
+      stage: string | undefined,
+      options: Parameters<typeof fixture>[0],
+      prove?: ((key: Key) => Prove) | undefined,
+      appPolicy?: object,
+    ]
+  >([
+    ["another app", "authenticator", {}, undefined, { appId: "OTHERTEAM1.com.example.attest" }],
+    ["another environment", "authenticator", { environment: "production" }],
+    ["a distribution outside of development", "extensions", { category: 4 }],
+    ["flags of an assertion", "authenticator", { attestationFlags: 0 }],
+    ["an old receipt", "receipt_content", { receiptTime: minutes(-5.1) }],
+    ["a receipt from the future", "receipt_content", { receiptTime: minutes(1.1) }],
+    ["another challenge", "nonce", {}, (key) => () => key.attest("another message")],
+    [
+      "another key ID",
+      "public_key",
+      {},
+      ({ attest }) => replaced(attest, { key_id: "A".repeat(43) }),
+    ],
+    [
+      "a key ID with unused bits",
+      undefined,
+      {},
+      ({ attest }) => replaced(attest, { key_id: "B".repeat(43) }),
+    ],
+    ["padded Base64", undefined, {}, ({ attest }) => replaced(attest, { data: "AA==" })],
+    [
+      "an assertion's bytes",
+      "format",
+      {},
+      ({ assert }) => replaced(assert(1), { kind: "attestation" }),
+    ],
+    [
+      "a changed leaf",
+      "certificate",
+      {},
+      ({ attest }) => edited(attest, (map) => change(map, "x5c", 0)),
+    ],
+    [
+      "a changed intermediate",
+      "certificate",
+      {},
+      ({ attest }) => edited(attest, (map) => change(map, "x5c", 1)),
+    ],
+    [
+      "a changed receipt",
+      "receipt_signature",
+      {},
+      ({ attest }) => edited(attest, (map) => change(map, "receipt")),
+    ],
+    [
+      "a counter",
+      "authenticator",
+      {},
+      ({ attest }) => edited(attest, (map) => changeData(map, 36)),
+    ],
+    [
+      "another credential ID",
+      "public_key",
+      {},
+      ({ attest }) => edited(attest, (map) => changeData(map, 55)),
+    ],
+    [
+      "another format",
+      "format",
+      {},
+      ({ attest }) => edited(attest, (map) => map.set("fmt", "packed")),
+    ],
+    ["another field", "format", {}, ({ attest }) => edited(attest, (map) => map.set("x", 1))],
     [
       "a trailing byte",
+      "format",
       {},
       ({ attest }) => altered(attest, (bytes) => new Uint8Array([...bytes, 0])),
     ],
-    ["a missing byte", {}, ({ attest }) => altered(attest, (bytes) => bytes.slice(0, -1))],
-    ["64 KiB of nested arrays", {}, filled(0x81)],
-    ["64 KiB of nested maps", {}, filled(0xa1)],
-    ["64 KiB of zeros", {}, filled(0)],
+    [
+      "a missing byte",
+      "format",
+      {},
+      ({ attest }) => altered(attest, (bytes) => bytes.slice(0, -1)),
+    ],
+    ["64 KiB of nested arrays", "format", {}, filled(0x81)],
+    ["64 KiB of nested maps", "format", {}, filled(0xa1)],
+    ["64 KiB of zeros", "format", {}, filled(0)],
     [
       "a length of 4 GiB",
+      "format",
       {},
       ({ id }) => raw("attestation", id, new Uint8Array([0x5a, ...Array(4).fill(255)])),
     ],
     [
       "a length of 2^63",
+      "format",
       {},
       ({ id }) => raw("attestation", id, new Uint8Array([0x5b, 128, ...Array(7).fill(0)])),
     ],
-    ["nested DER as the leaf", {}, ({ attest }) => edited(attest, (map) => nest(map, "x5c", 0x30))],
+    [
+      "nested DER as the leaf",
+      "certificate",
+      {},
+      ({ attest }) => edited(attest, (map) => nest(map, "x5c", 0x30)),
+    ],
     [
       "nested BER as the receipt",
+      "receipt_format",
       {},
       ({ attest }) => edited(attest, (map) => nest(map, "receipt", 0x30, 0x80)),
     ],
-  ])("with %s", async (_, options, prove, appPolicy) => {
+  ])("with %s", async (_, stage, options, prove, appPolicy) => {
     const key = await newAppAttestKey(options);
     const body = await enrollment(await newDeviceKey(), prove?.(key) ?? key.attest);
-    await expectRefusal("/v1/enrollments", body, settings(appPolicy), 401);
+    const logged = await expectRefusal("/v1/enrollments", body, settings(appPolicy), 401);
+    expect(logged).toEqual(
+      stage === undefined ? [] : [{ event: "app_attest_attestation_rejected", stage }],
+    );
   });
 
   function replaced(prove: Prove, change: Partial<Proof>): Prove {
@@ -372,6 +450,27 @@ describe("An attestation that both versions refuse", () => {
     if (name === "receipt") statement(map).set(name, bytes);
     else (statement(map).get(name) as unknown[])[0] = bytes;
   }
+
+  it("whose intermediate is the root", async () => {
+    const direct = await newAuthorities({ hasAttestationIntermediate: false });
+    const { verifier } = direct;
+    const app = createApp({ appAttestVerifier: verifier });
+    const relay = createSwiftRelay({ appAttestRoots: verifier.roots, gateway });
+    const { attest } = await newAppAttestKey({ authorities: direct });
+    const body = await enrollment(await newDeviceKey(), attest);
+    const refusals = [];
+    for (const send of [
+      (request, bindings) => app.fetch(request, bindings, createExecutionContext()),
+      (request, bindings) => relay.fetch(request as never, bindings, createExecutionContext()),
+    ] satisfies Send[]) {
+      const { status, attestationRejections } = await post(send, "/v1/enrollments", body);
+      refusals.push([status, ...attestationRejections]);
+    }
+    expect(refusals).toEqual([
+      [401],
+      [401, { event: "app_attest_attestation_rejected", stage: "certificate" }],
+    ]);
+  });
 
   it("under roots that only the request brings", async () => {
     const other = await newAppAttestKey({ authorities: await newAuthorities() });
@@ -647,19 +746,14 @@ describe("The versions differ here:", () => {
       { isRootMissingInReceipt: true },
       [201, 401],
     ],
-    // The copy of the root then counts as the intermediate that the root issued.
+    // The copy of the root is then the only possible issuer of the signer.
     [
-      "both accept a receipt whose intermediate is the root",
+      "only TypeScript accepts a receipt whose intermediate is the root",
       { hasReceiptIntermediate: false },
       {},
-      [201, 201],
+      [201, 401],
     ],
-    [
-      "only Swift accepts an attestation whose intermediate is the root",
-      { hasAttestationIntermediate: false },
-      {},
-      [401, 201],
-    ],
+    ["only Swift accepts a receipt with SHA-384", {}, { receiptHash: "SHA-384" }, [401, 201]],
   ])("%s", async (_, chain, options, expected) => {
     const direct = await newAuthorities(chain);
     const { verifier } = direct;

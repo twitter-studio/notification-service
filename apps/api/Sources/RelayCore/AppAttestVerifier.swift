@@ -25,6 +25,8 @@ package struct HostCryptography: AppAttestCryptography {
 
   package func sha256(_ data: [UInt8]) async throws -> [UInt8] { try await SHA256.hash(data) }
 
+  package func sha384(_ data: [UInt8]) async throws -> [UInt8] { try await SHA384.hash(data) }
+
   package func isValidSignature(
     _ signature: [UInt8], for message: [UInt8], publicKey: [UInt8], curve: AppAttestCurve, hash: AppAttestHash
   ) async throws -> Bool {

@@ -62,6 +62,7 @@ enum SessionAttestation {
       do {
         verified = try await appAttest.verifyAttestation(object, keyID: keyID, clientData: clientData, now: now)
       } catch {
+        Telemetry.attestationRejected(stage: error.stage.rawValue).record()
         throw Problem.invalidCredentials
       }
       let receipt = try await DeviceTokenKeys(env).sealReceipt(verified.receipt, keyID: proof.keyID)

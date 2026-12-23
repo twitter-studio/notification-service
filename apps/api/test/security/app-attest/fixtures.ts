@@ -102,6 +102,7 @@ export async function fixture(
     /** The attested key. */
     keys?: CryptoKeyPair;
     receiptTime?: Date;
+    receiptHash?: "SHA-256" | "SHA-384";
     /** Bytes in a receipt attribute that no verifier knows. */
     receiptPadding?: number;
     /** Leaves out the copy of the root, which verifiers have. */
@@ -209,7 +210,13 @@ export async function fixture(
       }),
     ],
   });
-  await signed.sign(receiptSigner.keys.privateKey, 0, "SHA-256", undefined, engine());
+  await signed.sign(
+    receiptSigner.keys.privateKey,
+    0,
+    options.receiptHash ?? "SHA-256",
+    undefined,
+    engine(),
+  );
   const receipt = new Uint8Array(
     new ContentInfo({ contentType: "1.2.840.113549.1.7.2", content: signed.toSchema(true) })
       .toSchema()

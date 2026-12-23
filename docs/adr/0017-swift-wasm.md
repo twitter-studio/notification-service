@@ -32,23 +32,25 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - A fraction in the queue metrics is cut off. The TypeScript version reports such metrics as unavailable. Cloudflare counts whole messages and bytes.
 - A key ID of `__proto__` in the key settings is an ordinary ID. The TypeScript version ignores it.
 
-App Attest verification (ADR-0014) is stricter in these ways, and rejects with the same 401. `test-swift/app-attest.test.ts` covers the first two and the two looser ones. The others come from comparing changed proofs and certificates in both versions once.
+App Attest verification (ADR-0014) is stricter in these ways, and rejects with the same 401. `test-swift/app-attest.test.ts` covers the signature of an assertion, the intermediate certificate, and both looser ones. The others come from the source of the library, or from comparing changed proofs and certificates in both versions once.
 
-- Certificates, the signer of the receipt, and signatures must be DER. The TypeScript version accepts BER and some wrong lengths and tags.
-- A receipt must contain an intermediate certificate. The TypeScript version also accepts a signer directly below a root that the receipt does not contain.
+- Certificates, signed attributes, and ECDSA signatures must be DER. The TypeScript version accepts BER and some wrong lengths and tags.
+- A receipt must contain an intermediate certificate that did not issue itself. The TypeScript version also accepts a signer directly below the root.
 - Every certificate must have version 3, an ECDSA key on P-256 or P-384, and a signature with SHA-256 or SHA-384. The algorithm outside the signed part must equal the one inside.
-- Unknown critical extensions, name constraints, and policy constraints are rejected. The TypeScript version ignored each one that was tried.
+- Unknown critical extensions, name constraints, and policy constraints are rejected. The TypeScript version ignored each one that was tried. A critical extended key usage or certificate policy only has to be well formed.
 - The path length of the root counts. CA certificates must have a key usage that allows signing certificates. The leaf must not be a CA, and its key usage, if present, must allow signatures.
 - Issuer names must match byte for byte. The TypeScript version ignores case.
-- A receipt must not contain its signer or intermediate twice, or revocation lists.
+- A receipt must not contain its signer twice, more than 4 certificates with the name of the issuer, more than 16 certificates in all, or revocation lists.
 - CBOR may nest 16 levels and have 64 entries in a map. App Attest needs 3 levels and 5 entries.
 
 It is looser in two ways. Neither lets anyone but the holder of Apple's keys make a valid proof.
 
-- Other certificates in a receipt, such as a copy of the root, only have to be well formed. The TypeScript version also rejects a receipt if some of their fields are wrong.
-- The root may take the place of the intermediate, if it issued the leaf itself. The TypeScript version rejects this in an attestation.
+- Other certificates in a receipt, such as a copy of the root, are ignored. The TypeScript version rejects a receipt if some of their fields are wrong.
+- The signature of a receipt may use SHA-384 instead of SHA-256.
 
 If the encryption of a verified receipt fails, the Swift version answers 500. The TypeScript version answers 401, except for wrong keys in the settings.
+
+The Swift version also logs the stage at which it rejected an attestation, as `app_attest_attestation_rejected` with one of the fixed names in the library. Physical devices have not tested the stricter checks yet, and the response does not say which one failed. The log contains nothing from the request.
 
 ## Open before the switch
 
