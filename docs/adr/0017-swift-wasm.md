@@ -59,7 +59,7 @@ The Swift version also logs the stage at which it rejected an attestation, as `a
 
 ## Known limits
 
-- App Attest in Swift was verified on the sandbox with the attestation and an assertion of a development build on a physical iPhone, on 2026-12-23. That uses the development environment of App Attest. A check with a TestFlight or App Store build, which uses the production environment, is not recorded here. Record it before the removal is merged.
+- App Attest in Swift was verified on the sandbox with the attestation and an assertion of a development build on a physical iPhone, on 2026-12-23. That uses the development environment of App Attest. On the same day production deployed the Swift program, after the owner approved its Environment, and verified an assertion of a TestFlight build, which uses the production environment. Three notifications reached APNs and the device. No attestation of a TestFlight or App Store build has been verified in Swift yet. The first new enrollment will be the first.
 - CodeQL analyses JavaScript and TypeScript, so it no longer reads the relay.
 - CPU time on Cloudflare for the first request of an isolate after the warm-up. On the sandbox, the minute with that enrollment had a maximum of 11.2 ms, from 11 of its 14 requests.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
