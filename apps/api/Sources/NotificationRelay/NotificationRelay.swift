@@ -8,6 +8,6 @@ struct NotificationRelay: Worker {
   func responseToOversizedBody(for request: HTTPRequest) -> Response { App.responseToOversizedBody(for: request) }
 
   func fetch(_ request: Request, env: Env, context: ExecutionContext) async throws -> Response {
-    await App.handle(request, env)
+    await App.handle(request, env, context)
   }
 }

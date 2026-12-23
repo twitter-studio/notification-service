@@ -151,6 +151,9 @@ enum SessionRenewal {
 
 extension Problem {
   static let invalidCredentials = Problem(401, "Unauthorized", "The credentials are invalid.")
+  static let missingCredentials = Problem(
+    401, "Unauthorized", headers: [.wwwAuthenticate: #"Bearer realm="notification-service""#])
+  static let unavailable = Problem(503, "Service Unavailable", headers: [.retryAfter: "60"])
   static let deliveryPaused = Problem(503, "Service Unavailable", headers: [.retryAfter: "900"])
   static let inactiveInstallation = Problem(401, "Unauthorized", "The installation is not active.")
   static let usedChallenge = Problem(409, "Conflict", "The challenge has already been used.")

@@ -11,9 +11,7 @@ struct Session {
     let token = (request.headers[.authorization] ?? "").after("Bearer ")
     guard let token, token.after("tss_")?.matches(43...43, isBase64URL) == true,
       let session = try await find(BearerToken.Hash(of: token), policy, env)
-    else {
-      throw Problem(401, "Unauthorized", headers: [.wwwAuthenticate: #"Bearer realm="notification-service""#])
-    }
+    else { throw Problem.missingCredentials }
     return session
   }
 

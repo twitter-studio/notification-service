@@ -17,6 +17,5 @@ function apnsClient(configuration: string | undefined) {
  */
 export default createSwiftRelay({
   appAttestVerifier: appleAppAttest,
-  sendDeviceVerification: (env) =>
-    new ApnsPushGateway(env, { client: apnsClient(env.APNS_PROVIDER_KEYS) }).sendDeviceVerification,
+  gateway: (env) => new ApnsPushGateway(env, { client: apnsClient(env.APNS_PROVIDER_KEYS) }),
 });

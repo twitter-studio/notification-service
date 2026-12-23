@@ -1,5 +1,8 @@
 import type { DeviceVerificationPush, DeviceVerificationSender } from "../devices/verification";
+import type { OutgoingNotification } from "../notifications/payload";
+import type { PushGateway, PushTarget } from "../notifications/push";
 import { ProblemError } from "../problem";
+import { SEND_BUDGET_MS } from "../routes/notifications";
 import { type AppAttestVerifier, registrationProof } from "../security/app-attest/registration";
 import { instantiate } from "./generated/instantiate.js";
 import module from "./generated/NotificationRelay.wasm";
@@ -36,7 +39,9 @@ function appAttestService(env: Env, verifier: AppAttestVerifier) {
 /** What the Swift version still leaves to TypeScript (ADR-0017). */
 export type SwiftRelayOptions = {
   appAttestVerifier: AppAttestVerifier;
-  sendDeviceVerification: (env: Env) => DeviceVerificationSender;
+  gateway: (env: Env) => { push: PushGateway; sendDeviceVerification: DeviceVerificationSender };
+  /** Time to deliver one event to all devices. */
+  sendBudgetMs?: number;
 };
 
 /** Sends pushes for Swift until APNs moves there. */
@@ -44,8 +49,18 @@ function apnsService(env: Env, options: SwiftRelayOptions) {
   return {
     async fetch(request: Request): Promise<Response> {
       try {
-        const push = await request.json<DeviceVerificationPush>();
-        return Response.json(await options.sendDeviceVerification(env)(push));
+        const gateway = options.gateway(env);
+        if (new URL(request.url).pathname === "/verification")
+          return Response.json(
+            await gateway.sendDeviceVerification(await request.json<DeviceVerificationPush>()),
+          );
+        const { target, notification, timeout } = await request.json<{
+          target: PushTarget;
+          notification: OutgoingNotification;
+          timeout: number;
+        }>();
+        const signal = AbortSignal.timeout(timeout);
+        return Response.json(await gateway.push(target, notification, { signal }));
       } catch {
         // The message could contain the token or the code.
         return new Response(null, { status: 500 });
@@ -62,6 +77,7 @@ function swiftEnv(env: Env, options: SwiftRelayOptions): Env {
   return Object.assign({}, env, "PUBLIC_TRIAL" in env ? { PUBLIC_TRIAL: "present" } : {}, {
     APP_ATTEST: appAttestService(env, options.appAttestVerifier),
     APNS_GATEWAY: apnsService(env, options),
+    SEND_BUDGET_MS: String(options.sendBudgetMs ?? SEND_BUDGET_MS),
   });
 }
 
