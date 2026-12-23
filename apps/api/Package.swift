@@ -27,7 +27,7 @@ let package = Package(
     // Web Crypto instead of swift-crypto, which is the default.
     .package(
       url: "https://github.com/zunda-pixel/appattest-swift.git",
-      revision: "a706f566abbde94286b1bfb5538927a6f0332dae", traits: ["WebCrypto"]),
+      revision: "9b66e0cd560ca48a28fbc0bee6b39d14105d3e3d", traits: ["WebCrypto"]),
   ],
   targets: [
     .target(
