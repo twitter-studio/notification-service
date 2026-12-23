@@ -87,7 +87,8 @@ const day = new Date().toISOString().slice(0, 10);
 const image512 = `https://pbs.twimg.com/profile_images/${"a".repeat(475)}`;
 
 describe("POST /v1/notifications in Swift", () => {
-  it.each<[string, object, number]>([
+  // Times near a limit are functions, because a slow run can take seconds to reach the test.
+  it.each<[string, object | (() => object), number]>([
     ...["mention", "reply", "quote", "retweet", "like"].flatMap(
       (type): [string, object, number][] => [
         [type, { type }, 202],
@@ -157,10 +158,10 @@ describe("POST /v1/notifications in Swift", () => {
     ["a missing route", { route_id: undefined }, 422],
     ["a long handle", { preview: { ...preview, author: "a".repeat(16) } }, 422],
     ["a handle with an @", { preview: { ...preview, author: "@a" } }, 422],
-    ["now minus the maximum age", { occurred_at: at(-MAX_EVENT_AGE_MS + 5000) }, 202],
-    ["too old an event", { occurred_at: at(-MAX_EVENT_AGE_MS - 5000) }, 422],
-    ["a clock that is ahead", { occurred_at: at(295_000) }, 202],
-    ["a time in the future", { occurred_at: at(305_000) }, 422],
+    ["now minus the maximum age", () => ({ occurred_at: at(-MAX_EVENT_AGE_MS + 5000) }), 202],
+    ["too old an event", () => ({ occurred_at: at(-MAX_EVENT_AGE_MS - 5000) }), 422],
+    ["a clock that is ahead", () => ({ occurred_at: at(295_000) }), 202],
+    ["a time in the future", () => ({ occurred_at: at(305_000) }), 422],
     ["the first year", { occurred_at: "0000-01-01T00:00:00Z" }, 422],
     ["a day that does not exist", { occurred_at: "2026-02-29T00:00:00Z" }, 422],
     ["a time without seconds", { occurred_at: `${day}T00:00Z` }, 422],
@@ -172,7 +173,7 @@ describe("POST /v1/notifications in Swift", () => {
     ["a long image URL", { preview: { ...preview, author_image: `${image512}a` } }, 422],
   ])("treats %s like the TypeScript version", async (_, change, status) => {
     const { owner, token } = await withDevice();
-    const body = event(change);
+    const body = event(typeof change === "function" ? change() : change);
 
     const seen = await compare(owner, (version) => relay(version, owner, body));
 

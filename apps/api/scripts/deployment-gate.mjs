@@ -15,14 +15,27 @@ export function publicDeploymentMode(env) {
   return mode;
 }
 
+/** Only the sandbox can deploy the Swift version until the owner approves the switch (ADR-0017). */
+export function deploymentProgram(env, publicProduction = false) {
+  const program = env.DEPLOY_PROGRAM ?? "typescript";
+  if (
+    program !== "typescript" &&
+    (program !== "swift" || publicProduction || env.DEPLOY_OPERATION !== "deploy")
+  )
+    throw new DeploymentFailure();
+  return program;
+}
+
 export function deploymentRequest(env, allowMigration = false, publicProduction = false) {
   const publicMode = publicProduction ? publicDeploymentMode(env) : "closed";
+  const program = deploymentProgram(env, publicProduction);
   const operation = env.DEPLOY_OPERATION;
   const enabled = publicProduction
     ? env.PUBLIC_PRODUCTION_DEPLOY_ENABLED
     : env.SANDBOX_DEPLOY_ENABLED;
   const target = publicProduction ? "production" : "sandbox";
-  const confirmation = publicMode === "closed" ? operation : `deploy-${publicMode}`;
+  const variant = program === "swift" ? program : publicMode;
+  const confirmation = variant === "closed" ? operation : `deploy-${variant}`;
   const requiresBackup = operation === "migrate" || publicMode === "maintenance";
   if (
     env.GITHUB_ACTIONS !== "true" ||
@@ -43,6 +56,7 @@ export function deploymentRequest(env, allowMigration = false, publicProduction 
     throw new DeploymentFailure();
   return {
     operation,
+    program,
     environment: operation === "migrate" ? `${target}-migrations` : target,
     sha: env.GITHUB_SHA,
     repository: env.GITHUB_REPOSITORY,
@@ -100,20 +114,23 @@ export async function checkDeploymentGate(
     policies.branch_policies[0].type !== "branch"
   )
     throw new DeploymentFailure();
-  const runs = await get(
-    `actions/workflows/ci.yml/runs?event=push&head_sha=${request.sha}&per_page=5`,
-  );
-  if (
-    !runs.workflow_runs?.some(
-      (run) =>
-        run.head_sha === request.sha &&
-        run.event === "push" &&
-        run.head_branch === "main" &&
-        run.status === "completed" &&
-        run.conclusion === "success",
+  // The Swift version has its own workflow, which must not block a deployment of the other one.
+  for (const workflow of request.program === "swift" ? ["ci.yml", "swift.yml"] : ["ci.yml"]) {
+    const runs = await get(
+      `actions/workflows/${workflow}/runs?event=push&head_sha=${request.sha}&per_page=5`,
+    );
+    if (
+      !runs.workflow_runs?.some(
+        (run) =>
+          run.head_sha === request.sha &&
+          run.event === "push" &&
+          run.head_branch === "main" &&
+          run.status === "completed" &&
+          run.conclusion === "success",
+      )
     )
-  )
-    throw new DeploymentFailure();
+      throw new DeploymentFailure();
+  }
   if (requireApproval) {
     const history = await get(`actions/runs/${env.GITHUB_RUN_ID}/approvals`);
     if (

@@ -250,7 +250,29 @@ test("updates the paused sandbox and verifies the live version, settings, queue,
   assert.equal(f.count(), 1);
   assert.equal(result.status, "sandbox_deployed");
   assert.equal(result.version, version);
+  assert.equal(result.program, "typescript");
   assert.equal(JSON.stringify(result).includes("secret"), false);
+});
+test("deploys the Swift entry point to the sandbox with otherwise equal settings", async () => {
+  const swift = {
+    ...env,
+    DEPLOY_PROGRAM: "swift",
+    DEPLOY_CONFIRMATION: `deploy-swift:${sha}`,
+  };
+  const written = [];
+  const f = fixture({ inspectWritten: (config) => written.push(config) });
+  assert.equal((await executeDeployment(swift, f)).program, "swift");
+  assert.equal(written.length, 1);
+  const { config } = deploymentConfig(env);
+  assert.match(config.main, /\/src\/index\.ts$/);
+  assert.deepEqual(written[0], {
+    ...config,
+    main: config.main.replace("/src/index.ts", "/src/swift/index.ts"),
+  });
+  assert.throws(
+    () => deploymentConfig({ ...publicEnv, DEPLOY_PROGRAM: "swift" }, { publicProduction: true }),
+    DeploymentFailure,
+  );
 });
 for (const [name, options] of [
   [
