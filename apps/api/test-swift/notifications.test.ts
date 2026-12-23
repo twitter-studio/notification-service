@@ -506,6 +506,25 @@ describe("POST /v1/notifications in Swift", () => {
     expect(pushes).toHaveLength(1);
   });
 
+  it.each(versions)("ends a delivery well before its lease in %s", async (version) => {
+    const { owner } = await withDevice();
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    try {
+      expect((await relay(version, owner, event())).status).toBe(202);
+      const [limit] = timeout.mock.calls.at(-1) ?? [];
+      // After two minutes another request may take over and deliver the event again.
+      expect(limit).toBeGreaterThan(50_000);
+      expect(limit).toBeLessThanOrEqual(60_000);
+      expect(pushes[0]?.[2].signal).toBe(timeout.mock.results.at(-1)?.value);
+
+      await send(version, "POST", "/v1/notifications/test", { headers: bearer(owner) });
+      expect(timeout.mock.calls.at(-1)).toEqual([10_000]);
+      expect(pushes[1]?.[2].signal).toBe(timeout.mock.results.at(-1)?.value);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it.each(versions)("limits an account to 1,000 events a day in %s", async (version) => {
     const [{ owner }, other] = [await withDevice(), await withDevice()];
     const midnight = Date.now() - (Date.now() % 86_400_000);

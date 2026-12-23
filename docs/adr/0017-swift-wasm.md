@@ -28,6 +28,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 ## Open before the switch
 
 - `openapi.json` is generated from the zod schemas. It needs another source or a test against the Swift version.
+- The Swift entry point has no handlers for the retry queue and the scheduled jobs yet. Without them, delayed retries would be lost and old records would stay.
 - CPU time on Cloudflare, including the first request of an isolate. The user's Worker needed a warm-up while the script loads.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
 - The library reads the body before the relay's code runs. If reading fails, it answers with its own plain 500 and logs the runtime's error message, which this repository's rules forbid. The library needs a hook for this.
