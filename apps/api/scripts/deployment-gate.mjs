@@ -1,3 +1,5 @@
+import { appendFileSync } from "node:fs";
+
 export class DeploymentFailure extends Error {
   constructor() {
     super("deployment_rejected");
@@ -116,20 +118,23 @@ export async function checkDeploymentGate(
     throw new DeploymentFailure();
   // The Swift version has its own workflow, which must not block a deployment of the other one.
   for (const workflow of request.program === "swift" ? ["ci.yml", "swift.yml"] : ["ci.yml"]) {
-    const runs = await get(
+    const { workflow_runs: runs } = await get(
       `actions/workflows/${workflow}/runs?event=push&head_sha=${request.sha}&per_page=5`,
     );
-    if (
-      !runs.workflow_runs?.some(
-        (run) =>
-          run.head_sha === request.sha &&
-          run.event === "push" &&
-          run.head_branch === "main" &&
-          run.status === "completed" &&
-          run.conclusion === "success",
-      )
-    )
-      throw new DeploymentFailure();
+    const passed = runs?.find(
+      (run) =>
+        run.head_sha === request.sha &&
+        run.event === "push" &&
+        run.head_branch === "main" &&
+        run.status === "completed" &&
+        run.conclusion === "success",
+    );
+    if (!passed) throw new DeploymentFailure();
+    // The deployment uses the program that this run compiled and tested.
+    if (workflow === "swift.yml") {
+      if (!Number.isSafeInteger(passed.id) || passed.id <= 0) throw new DeploymentFailure();
+      request.swiftRun = String(passed.id);
+    }
   }
   if (requireApproval) {
     const history = await get(`actions/runs/${env.GITHUB_RUN_ID}/approvals`);
@@ -149,10 +154,11 @@ export async function checkDeploymentGate(
 if (import.meta.main) {
   try {
     const publicProduction = process.argv[2] === "public-production";
-    await checkDeploymentGate(process.env, {
+    const { swiftRun } = await checkDeploymentGate(process.env, {
       allowMigration: publicProduction || process.argv[2] === "service",
       publicProduction,
     });
+    if (swiftRun) appendFileSync(process.env.GITHUB_OUTPUT, `swift_run=${swiftRun}\n`);
     console.log("deployment_gate_ok");
   } catch {
     console.error("deployment_gate_rejected");

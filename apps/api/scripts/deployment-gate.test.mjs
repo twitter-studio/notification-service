@@ -144,10 +144,15 @@ for (const [name, change] of [
 const swift = { DEPLOY_PROGRAM: "swift", DEPLOY_CONFIRMATION: `deploy-swift:${sha}` };
 test("deploys the Swift version to the sandbox only after its own workflow passed", async () => {
   const paths = [];
-  const withSwift = (conclusion) => {
+  const withSwift = (conclusion, id = 42) => {
     const r = remote((values) => {
       const [run] = values[2].workflow_runs;
-      values.push({ workflow_runs: [{ ...run, conclusion }] });
+      values.push({
+        workflow_runs: [
+          { ...run, id: 7, conclusion: "failure" },
+          { ...run, id, conclusion },
+        ],
+      });
     });
     const fetchImpl = (url, init) => {
       paths.push(new URL(url).pathname);
@@ -155,10 +160,15 @@ test("deploys the Swift version to the sandbox only after its own workflow passe
     };
     return checkDeploymentGate(environment(swift), { fetchImpl });
   };
-  assert.equal((await withSwift("success")).program, "swift");
+  const request = await withSwift("success");
+  assert.equal(request.program, "swift");
+  assert.equal(request.swiftRun, "42");
   assert.match(paths[2], /\/ci\.yml\/runs$/);
   assert.match(paths[3], /\/swift\.yml\/runs$/);
   await assert.rejects(withSwift("failure"), DeploymentFailure);
+  for (const id of [null, 0, 1.5, "1\nswift_run=2"])
+    await assert.rejects(withSwift("success", id), DeploymentFailure);
+  assert.equal((await checkDeploymentGate(environment(), remote())).swiftRun, undefined);
 });
 for (const [name, change, publicProduction] of [
   ["an ordinary confirmation", { DEPLOY_CONFIRMATION: `deploy:${sha}` }],
