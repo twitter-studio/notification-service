@@ -82,6 +82,15 @@ struct DeviceTokenKeys {
       fingerprint: try await fingerprint(of: token))
   }
 
+  /// `ar1.<key ID>.<nonce and ciphertext>`. The purpose and the App Attest key ID in the additional data prevent
+  /// decryption for another purpose or key (ADR-0014).
+  func sealReceipt(_ receipt: [UInt8], keyID: String) async throws -> String {
+    guard let current = keys[currentID] else { throw KeyConfigurationError() }
+    let additionalData = JSON(["twitter-studio/app-attest-receipt", "ar1", currentID, keyID]).text
+    let box = try await current.seal(receipt, authenticating: Array(additionalData.utf8))
+    return "ar1.\(currentID).\(Base64URL.encode(box.combined))"
+  }
+
   private func fingerprint(of token: DeviceToken) async throws -> String {
     "f1.\(Base64URL.encode(try await fingerprint.authenticationCode(for: Array(token.text.utf8))))"
   }

@@ -1,4 +1,3 @@
-import type { AppAttestVerifier } from "../security/app-attest/registration";
 import type { Handlers } from "./host";
 import { relayHandler } from "./relay";
 import { warmUp } from "./warm";
@@ -9,8 +8,8 @@ import { warmUp } from "./warm";
  * runtime that Swift does not expect, the promise never settles. Then the script does not load, which
  * Cloudflare reports on deployment.
  */
-export async function warmRelay(swift: Handlers, verifier: AppAttestVerifier, warm = warmUp) {
-  const relay = relayHandler(swift, verifier);
+export async function warmRelay(swift: Handlers, warm = warmUp) {
+  const relay = relayHandler(swift);
   let isFailureUnreported = false;
   try {
     await warm(swift);

@@ -16,7 +16,9 @@ enum Enrollment {
     }
   }
 
-  static func respond(to request: Request, _ env: Env) async throws -> Response {
+  static func respond(
+    to request: Request, _ env: Env, _ verifier: AppAttestVerifier
+  ) async throws -> Response {
     let body = try Body(request.json())
     try await enforceRateLimit(env, "CLIENT_RATE_LIMITER", key: ClientAddress.key(request.headers))
     guard try isPublicOperationEnabled(env, "PUBLIC_ENROLLMENT_ENABLED") else { throw notAvailable }
@@ -35,7 +37,7 @@ enum Enrollment {
     let installations = Installations(database: try env.d1(.main))
     let existing = try await installations.find(publicKey: body.publicKey)
     let attestation = try await SessionAttestation.verify(
-      body.proof, existing: existing?.installation?.attestation, clientData: message, now: now, env)
+      body.proof, existing: existing?.installation?.attestation, clientData: message, now: now, verifier, env)
     let relaySecret = try await BearerToken(.relay)
     let session = try await NewSession(now: now)
     do {
@@ -111,7 +113,9 @@ enum SessionRenewal {
   private static let unknownKey =
     "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU"
 
-  static func respond(to request: Request, _ env: Env) async throws -> Response {
+  static func respond(
+    to request: Request, _ env: Env, _ verifier: AppAttestVerifier
+  ) async throws -> Response {
     let json = try request.json()
     guard let installationID = json["installation_id"]?.string, installationID.isUUID else { throw Problem.invalidBody }
     let proof = try AppAttestProof(json["app_attest"])
@@ -132,7 +136,7 @@ enum SessionRenewal {
     try await enforceRateLimit(env, "INSTALLATION_RATE_LIMITER", key: "installation:\(installationID)")
 
     let attestation = try await SessionAttestation.verify(
-      proof, existing: installation.attestation, clientData: message, now: now, env)
+      proof, existing: installation.attestation, clientData: message, now: now, verifier, env)
     let session = try await NewSession(now: now)
     do {
       guard

@@ -3,21 +3,30 @@ import { env as testEnv } from "cloudflare:workers";
 import type { AppOptions } from "../../src/app";
 import { notConfiguredVerificationSender } from "../../src/devices/verification";
 import { notConfiguredPushGateway } from "../../src/notifications/push";
-import { appleAppAttest } from "../../src/security/app-attest/verifier";
+import type { AppAttestVerifier } from "../../src/security/app-attest/registration";
+import type { newAuthorities } from "../../test/security/app-attest/fixtures";
 import { createSwiftRelay } from "./relay";
 
 export * from "../../src/app";
 
+/** A verifier in `test/` for the Swift version, which cannot call it, so take only its roots. */
+function rootsOf(verifier: AppAttestVerifier | undefined) {
+  if (verifier === undefined) return undefined;
+  const { roots } = verifier as Partial<Awaited<ReturnType<typeof newAuthorities>>["verifier"]>;
+  if (!roots) throw new Error("The Swift version needs the roots of the verifier");
+  return roots;
+}
+
 /** Replaces `createApp` in `test/` so that those tests check the Swift version (vitest.config.ts). */
 export function createApp(options: AppOptions = {}) {
   const {
-    appAttestVerifier = appleAppAttest,
+    appAttestVerifier,
     sendDeviceVerification = notConfiguredVerificationSender,
     push = notConfiguredPushGateway,
     relaySendBudgetMs,
   } = options;
   const relay = createSwiftRelay({
-    appAttestVerifier,
+    appAttestRoots: rootsOf(appAttestVerifier),
     gateway: () => ({ push, sendDeviceVerification }),
     ...(relaySendBudgetMs === undefined ? {} : { sendBudgetMs: relaySendBudgetMs }),
   });

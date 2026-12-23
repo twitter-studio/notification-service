@@ -1,5 +1,6 @@
 /// Structured logs with predefined fields only (ADR-0013).
 package enum Telemetry {
+  case assertionRejected(stage: String)
   case httpRequest(requestID: String, status: Int)
   case notificationAccepted(requestID: String, outcome: String)
   case apnsResponse(status: Int, kind: String)
@@ -9,6 +10,8 @@ package enum Telemetry {
 
   package func record() {
     switch self {
+    case .assertionRejected(let stage):
+      Log.object(.info, ["event": "app_attest_assertion_rejected", "stage": .string(stage)])
     case .apnsResponse(let status, let kind):
       Log.object(
         .info,

@@ -220,21 +220,19 @@ it("avoids creating an unverified account if deletion races assertion verificati
   const challenge = (await issueChallenge(await challengeKeyFromEnv(env), "enroll")).challenge;
   const message = enrollmentMessage(challenge, t.device.publicKey);
   const assertion = await t.test.assertion(1, new TextEncoder().encode(message));
-  const app = createApp({
-    appAttestVerifier: {
-      ...t.test.verifier,
-      assertion: async (input) => {
-        const counter = await t.test.verifier.assertion(input);
-        await deleteAccountFromInstallation(createDb(env.DB), {
-          accountId: account.account_id,
-          installationId: account.installation_id,
-          challenge: consumedChallenge(),
-        });
-        return counter;
-      },
+  // The relay asks this limiter after it has verified the assertion and before it writes. Verification itself
+  // is no hook, because the Swift version does not call TypeScript for it.
+  const deletingLimiter = {
+    limit: async () => {
+      await deleteAccountFromInstallation(createDb(env.DB), {
+        accountId: account.account_id,
+        installationId: account.installation_id,
+        challenge: consumedChallenge(),
+      });
+      return { success: true };
     },
-  });
-  const response = await app.request(
+  };
+  const response = await t.app.request(
     "/v1/enrollments",
     {
       method: "POST",
@@ -246,7 +244,7 @@ it("avoids creating an unverified account if deletion races assertion verificati
         app_attest: { ...t.proof, kind: "assertion", data: toBase64Url(assertion) },
       }),
     },
-    t.bindings,
+    { ...t.bindings, INSTALLATION_RATE_LIMITER: deletingLimiter },
   );
   expect(response.status).toBe(401);
   expect(

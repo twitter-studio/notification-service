@@ -1,6 +1,14 @@
 {
-  "originHash" : "81a64fdbada3da116a01784b532711abce35841696607669efd2b5c6be4cc3b1",
+  "originHash" : "20bbe308e0b8f8088608c8c1a610d1416a3a201fb64a810d09bd264bbf9c5a5c",
   "pins" : [
+    {
+      "identity" : "appattest-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/zunda-pixel/appattest-swift.git",
+      "state" : {
+        "revision" : "c05ae25cc3bd742ad5516f1404695bc4dc5afd85"
+      }
+    },
     {
       "identity" : "javascriptkit",
       "kind" : "remoteSourceControl",
@@ -8,6 +16,14 @@
       "state" : {
         "branch" : "main",
         "revision" : "265a321aa94477a1c19ed5c93756da58e07a860a"
+      }
+    },
+    {
+      "identity" : "swift-asn1",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/zunda-pixel/swift-asn1.git",
+      "state" : {
+        "revision" : "c0e01cbbbec1eaa5266e9e1f846c3cd0d73e4270"
       }
     },
     {

@@ -23,6 +23,11 @@ let package = Package(
     .package(
       url: "https://github.com/zunda-pixel/swift-cloudflare-workers.git",
       revision: "17d510fb503d368a0a06413d19dc1600b344f153"),
+    // SwiftPM accepts it only by revision, because it pins a fork of swift-asn1. Without its default trait,
+    // it does not need swift-crypto.
+    .package(
+      url: "https://github.com/zunda-pixel/appattest-swift.git",
+      revision: "c05ae25cc3bd742ad5516f1404695bc4dc5afd85", traits: []),
   ],
   targets: [
     .target(
@@ -30,6 +35,7 @@ let package = Package(
       dependencies: [
         .product(name: "JavaScriptKit", package: "JavaScriptKit"),
         .product(name: "WebCrypto", package: "swift-webcrypto"),
+        .product(name: "AppAttest", package: "appattest-swift"),
         .product(name: "CloudflareWorkers", package: "swift-cloudflare-workers"),
       ],
       swiftSettings: settings
@@ -42,11 +48,13 @@ let package = Package(
       ],
       swiftSettings: settings,
       linkerSettings: linker),
-    // Lets tests decide what happens to a push. A separate product keeps this out of the deployed Wasm.
+    // Lets tests decide what happens to a push and which App Attest roots to trust. A separate product keeps
+    // this out of the deployed Wasm.
     .executableTarget(
       name: "TestRelay",
       dependencies: [
         .target(name: "RelayCore"),
+        .product(name: "AppAttest", package: "appattest-swift"),
         .product(name: "CloudflareWorkers", package: "swift-cloudflare-workers"),
       ],
       swiftSettings: settings,

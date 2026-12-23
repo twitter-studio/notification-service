@@ -4,7 +4,7 @@ import type {
 } from "../../src/devices/verification";
 import type { OutgoingNotification } from "../../src/notifications/payload";
 import type { PushGateway, PushTarget } from "../../src/notifications/push";
-import type { AppAttestVerifier } from "../../src/security/app-attest/registration";
+import { toBase64Url } from "../../src/security/encoding";
 import { startSwift } from "../../src/swift/host";
 import { relayHandler } from "../../src/swift/relay";
 import { instantiate } from "../generated/instantiate.js";
@@ -14,7 +14,8 @@ import { checkResponse } from "./contract";
 const swift = await startSwift(module, instantiate);
 
 export type SwiftRelayOptions = {
-  appAttestVerifier: AppAttestVerifier;
+  /** DER certificates to trust instead of Apple's. Only TestRelay.swift reads them. */
+  appAttestRoots?: { attestation: Uint8Array; receipt: Uint8Array } | undefined;
   gateway: () => { push: PushGateway; sendDeviceVerification: DeviceVerificationSender };
   sendBudgetMs?: number;
 };
@@ -45,13 +46,20 @@ function apnsService({ gateway }: SwiftRelayOptions) {
 
 /** The Swift relay with the pushes that a test decides. */
 export function createSwiftRelay(options: SwiftRelayOptions) {
-  const relay = relayHandler(swift, options.appAttestVerifier);
+  const relay = relayHandler(swift);
+  const roots = options.appAttestRoots && {
+    APP_ATTEST_ROOTS: JSON.stringify({
+      attestation: toBase64Url(options.appAttestRoots.attestation),
+      receipt: toBase64Url(options.appAttestRoots.receipt),
+    }),
+  };
   return {
     async fetch(request, env, context) {
       const response = await relay.fetch(
         request,
         Object.assign({}, env, {
           APNS_GATEWAY: apnsService(options),
+          ...roots,
           ...(options.sendBudgetMs === undefined
             ? {}
             : { SEND_BUDGET_MS: String(options.sendBudgetMs) }),

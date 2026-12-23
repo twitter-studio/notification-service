@@ -13,7 +13,7 @@ struct NotificationRelay: Worker {
   }
 
   func fetch(_ request: Request, env: Env, context: ExecutionContext) async throws -> Response {
-    await App.handle(request, env, context, .live)
+    await App.handle(request, env, context, .live, .apple)
   }
 
   func queue(_ batch: MessageBatch, env: Env, context: ExecutionContext) async throws {
