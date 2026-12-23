@@ -26,12 +26,12 @@ const name = (value: string) =>
       new AttributeTypeAndValue({ type: "2.5.4.3", value: new asn1.Utf8String({ value }) }),
     ],
   });
-export async function keys() {
-  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+export async function keys(namedCurve: "P-256" | "P-384" = "P-256") {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve }, true, [
     "sign",
     "verify",
   ]);
-  if (!("privateKey" in pair)) throw new Error("P256 expected");
+  if (!("privateKey" in pair)) throw new Error("a key pair expected");
   return pair;
 }
 let serial = 1;
@@ -68,22 +68,25 @@ async function issue(
     ...extra,
   ];
   await cert.subjectPublicKeyInfo.importKey(pair.publicKey, engine());
-  await cert.sign(issuer?.keys.privateKey ?? pair.privateKey, "SHA-256", engine());
+  await cert.sign(issuer?.keys.privateKey ?? pair.privateKey, ca ? "SHA-384" : "SHA-256", engine());
   return { cert, keys: pair };
 }
-/** The synthetic counterparts of Apple's CAs. Apple's receipts have an intermediate certificate. */
+/**
+ * The synthetic counterparts of Apple's CAs, which have P-384 keys. Apple's receipts have an intermediate
+ * certificate.
+ */
 export async function newAuthorities({
   now = new Date(),
   hasAttestationIntermediate = true,
   hasReceiptIntermediate = true,
 } = {}) {
-  const attRoot = await issue(now, "Attest Root", await keys(), undefined, true);
+  const attRoot = await issue(now, "Attest Root", await keys("P-384"), undefined, true);
   const intermediate = hasAttestationIntermediate
-    ? await issue(now, "Attest Intermediate", await keys(), attRoot, true)
+    ? await issue(now, "Attest Intermediate", await keys("P-384"), attRoot, true)
     : attRoot;
-  const receiptRoot = await issue(now, "Receipt Root", await keys(), undefined, true);
+  const receiptRoot = await issue(now, "Receipt Root", await keys("P-384"), undefined, true);
   const receiptIssuer = hasReceiptIntermediate
-    ? await issue(now, "Receipt Intermediate", await keys(), receiptRoot, true)
+    ? await issue(now, "Receipt Intermediate", await keys("P-384"), receiptRoot, true)
     : receiptRoot;
   const receiptSigner = await issue(now, "Receipt Signer", await keys(), receiptIssuer, false, [
     new Extension({ extnID: "1.2.840.113635.100.12.15", extnValue: new asn1.Null().toBER() }),
