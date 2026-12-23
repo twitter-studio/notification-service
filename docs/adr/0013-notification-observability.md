@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04
 
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)) and writes these log entries in `apps/api/Sources/RelayCore/Telemetry.swift`. `src/telemetry.ts` remains for the maintenance entry point and the isolated fault tests. `src/monitoring.ts` is unchanged.
+
 ## Context
 
 QA-001 collected physical-device evidence for normal delivery, the queue path and notification taps. We still needed aggregate records of retries, discards and HTTP errors without identifiers or bodies, plus rules for triggering alerts. External exceptions may contain secrets in both `message` and `name`.

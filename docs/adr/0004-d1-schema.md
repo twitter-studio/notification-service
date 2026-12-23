@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04
 
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)). Function and file names below are those of the TypeScript version, which is removed. The decisions stand. The code is in `apps/api/Sources/RelayCore`. No request revokes an installation, and the function for it (`revokeInstallation`) is removed with the other queries. The relay only reads `revoked_at`.
+
 ## Context
 
 Section 3 of design v1.1 proposes a D1 schema. Two rounds of review for DB-001 (notification-service#12) exposed problems in the proposal and our first revisions.

@@ -393,6 +393,35 @@ describe("Request bodies", () => {
   );
 });
 
+describe("openapi.json", () => {
+  it("names the credentials of each operation", () => {
+    const security = Object.fromEntries(
+      operations.map(({ method, path, security }) => [`${method} ${path}`, security]),
+    );
+    expect(security).toEqual({
+      "GET /health": undefined,
+      "POST /v1/enrollments/challenge": undefined,
+      "POST /v1/enrollments": undefined,
+      "POST /v1/sessions": undefined,
+      "POST /v1/relay-credentials/rotate": [{ session: [] }],
+      "DELETE /v1/relay-credentials/{id}": [{ session: [] }],
+      "GET /v1/settings": [{ session: [] }],
+      "DELETE /v1/account": [{ session: [] }],
+      "PUT /v1/devices/{id}": [{ session: [] }],
+      "DELETE /v1/devices/{id}": [{ session: [] }],
+      "POST /v1/devices/{id}/verification": [{ session: [] }],
+      "POST /v1/notifications/test": [{ session: [] }],
+      "POST /v1/notifications": [{ relay: [] }],
+    });
+  });
+
+  it("lets only the settings have no device", () => {
+    expect(resolve({ $ref: "#/components/schemas/Device" }).type).toBe("object");
+    const settings = resolve({ $ref: "#/components/schemas/NotificationSettings" });
+    expect(resolve(settings.properties?.device ?? {}).type).toEqual(["object", "null"]);
+  });
+});
+
 describe("The check itself", () => {
   const request = new Request("https://notification.test/v1/settings");
   const body = { device: null, relay_credential: null };

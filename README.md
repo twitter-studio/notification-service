@@ -2,13 +2,12 @@
 
 Tweetbox's notification relay API receives events from users' Workers and sends them to registered devices through APNs. See `docs/design/` in notification-docs for the design.
 
-The API runs on Cloudflare Workers (`*.workers.dev`) with Hono and `@hono/zod-openapi`. D1 stores registrations. See [ADR-0016](docs/adr/0016-tweetbox.md) for the App ID and APNs topic required for delivery.
+The API runs on Cloudflare Workers (`*.workers.dev`). It is written in Embedded Swift and compiled to WebAssembly ([ADR-0017](docs/adr/0017-swift-wasm.md)). D1 stores registrations. See [ADR-0016](docs/adr/0016-tweetbox.md) for the App ID and APNs topic required for delivery.
 
 ## Repository layout
 
-- `apps/api` contains the Hono Worker, its `wrangler.jsonc` configuration and tests in `apps/api/test/`.
-- `packages/db` contains the Drizzle schema for D1, migrations (`migrations/`) and database access functions.
-- `packages/*` is where additional packages such as API contracts (OpenAPI schemas) belong.
+- `apps/api` contains the Worker: the relay in Swift (`Sources`), the TypeScript that starts it (`src/swift`), the maintenance entry point, `wrangler.jsonc`, the API description that the app's client is generated from (`openapi.json`), and tests in `test/` and `test-swift/`.
+- `packages/db` contains the Drizzle schema for D1 and its migrations (`migrations/`).
 - `docs/adr` contains architecture decision records for this API.
 
 ## Development
@@ -19,7 +18,8 @@ The API runs on Cloudflare Workers (`*.workers.dev`) with Hono and `@hono/zod-op
 pnpm install --frozen-lockfile
 pnpm lint        # Biome
 pnpm typecheck   # wrangler types --check and tsc
-pnpm test        # Vitest running on workerd
+pnpm --filter @notification-service/api wasm   # Compile the relay. Needs Swift 6.4.4 with its Wasm SDK and Binaryen 134
+pnpm test        # Vitest running on workerd, against the compiled relay
 pnpm build       # wrangler deploy --dry-run (no deployment)
 pnpm --filter @notification-service/api dev   # Run locally (http://localhost:8787/health)
 ```

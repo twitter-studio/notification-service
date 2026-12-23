@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04
 
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)). Function and file names below are those of the TypeScript version, which is removed. The decisions stand. The code is in `apps/api/Sources/RelayCore`.
+
 ## Context
 
 Section 3 of design v1.1 requires encrypting APNs device tokens at rest with keys managed as Cloudflare secrets and rotating them using versioned key IDs. Enforcing token uniqueness in the database (ADR-0004) also requires a comparable value that avoids storing plaintext. The DB-001 security review (notification-service#13) identified problems with key rotation, accidental fingerprint key substitution and binding ciphertext to database rows. These findings informed the following design.

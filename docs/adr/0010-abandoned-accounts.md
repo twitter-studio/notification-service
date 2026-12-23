@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04
 
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)). Function and file names below are those of the TypeScript version, which is removed. The decisions stand. The code is in `apps/api/Sources/RelayCore`.
+
 ## Context
 
 When users lose a key after deleting the app or replacing a device, they enroll again with a new key and account (ADR-0006). The previous account remains inaccessible to its owner but retains an unrevoked relay credential (ADR-0007), an installation row (public key) and a device row (encrypted token and fingerprint). Cleanup removes invalidated and unverified unused device rows after 30 days (ADR-0004, notification-service#14). User-disabled rows and verified rows that never transferred on device replacement remain. Section 3 of the design calls for D1 deletion and retention policies and time-based cleanup (notification-service#20).

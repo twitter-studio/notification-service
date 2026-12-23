@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04
 
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)). Function and file names below are those of the TypeScript version, which is removed. The decisions stand. The code is in `apps/api/Sources/RelayCore`.
+
 ## Context
 
 Section 4 of design v1.1 requires the user's Worker to call `POST /v1/notifications` with a relay credential. The operator's API delivers to devices on the credential's account. Requirements include a body size limit, an event type allowlist, UTC timestamps, per-account rate limits and deduplication by `event_id`. DB-001 also left us to define retries during processing and to reject replays after acceptance records expire by checking event freshness (ADR-0004 and ADR-0005).

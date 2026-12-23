@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04
 
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)), which lists two differences in delivery: a response whose body breaks off, and concurrent JWT signatures. The TypeScript gateway that this record describes remains only in the isolated fault tests (`apps/api/qa`).
+
 ## Context
 
 The Worker sends notifications directly to APNs. Apple requires a 15-minute wait before retrying 5xx responses, ruling out short retries within ADR-0009's 60-second delivery window.
