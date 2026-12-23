@@ -1,3 +1,4 @@
+import type { DeviceVerificationPush, DeviceVerificationSender } from "../devices/verification";
 import { ProblemError } from "../problem";
 import { type AppAttestVerifier, registrationProof } from "../security/app-attest/registration";
 import { instantiate } from "./generated/instantiate.js";
@@ -32,18 +33,40 @@ function appAttestService(env: Env, verifier: AppAttestVerifier) {
   };
 }
 
+/** What the Swift version still leaves to TypeScript (ADR-0017). */
+export type SwiftRelayOptions = {
+  appAttestVerifier: AppAttestVerifier;
+  sendDeviceVerification: (env: Env) => DeviceVerificationSender;
+};
+
+/** Sends pushes for Swift until APNs moves there. */
+function apnsService(env: Env, options: SwiftRelayOptions) {
+  return {
+    async fetch(request: Request): Promise<Response> {
+      try {
+        const push = await request.json<DeviceVerificationPush>();
+        return Response.json(await options.sendDeviceVerification(env)(push));
+      } catch {
+        // The message could contain the token or the code.
+        return new Response(null, { status: 500 });
+      }
+    },
+  };
+}
+
 /**
  * What Swift sees as its environment. `PUBLIC_TRIAL` blocks enrollment and delivery whatever its
  * value is (ADR-0015), and Swift reads only text settings.
  */
-function swiftEnv(env: Env, verifier: AppAttestVerifier): Env {
+function swiftEnv(env: Env, options: SwiftRelayOptions): Env {
   return Object.assign({}, env, "PUBLIC_TRIAL" in env ? { PUBLIC_TRIAL: "present" } : {}, {
-    APP_ATTEST: appAttestService(env, verifier),
+    APP_ATTEST: appAttestService(env, options.appAttestVerifier),
+    APNS_GATEWAY: apnsService(env, options),
   });
 }
 
-export function createSwiftRelay(verifier: AppAttestVerifier) {
+export function createSwiftRelay(options: SwiftRelayOptions) {
   return {
-    fetch: (request, env, context) => swift.fetch(request, swiftEnv(env, verifier), context),
+    fetch: (request, env, context) => swift.fetch(request, swiftEnv(env, options), context),
   } satisfies ExportedHandler<Env>;
 }

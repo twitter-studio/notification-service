@@ -6,6 +6,8 @@ struct BearerToken {
   enum Kind: String {
     case session = "tss_"
     case relay = "tsr_"
+    /// Travels by push to prove who holds a device token.
+    case verification = "tsv_"
   }
 
   /// SHA-256 in Base64URL. A type of its own keeps plaintext out of the database.

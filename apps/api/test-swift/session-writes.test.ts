@@ -2,6 +2,7 @@ import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
+import { notConfiguredVerificationSender } from "../src/devices/verification";
 import type { AppAttestVerifier } from "../src/security/app-attest/registration";
 import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
 import { toBase64Url } from "../src/security/encoding";
@@ -21,7 +22,10 @@ const verifier = {
 } satisfies AppAttestVerifier;
 
 const typescript = createApp({ appAttestVerifier: verifier });
-const swift = createSwiftRelay(verifier);
+const swift = createSwiftRelay({
+  appAttestVerifier: verifier,
+  sendDeviceVerification: () => notConfiguredVerificationSender,
+});
 
 /** Runs after a request has read the installation and before it writes. */
 let beforeWrite: () => Promise<unknown> = async () => {};

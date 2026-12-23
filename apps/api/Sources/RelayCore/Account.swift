@@ -6,29 +6,15 @@ enum Account {
   static func settings(for request: Request, _ env: Env) async throws -> Response {
     let session = try await Session.require(request, env)
     let results = try await env.d1(.main).batch([
-      D1Statement(
-        """
-        SELECT id, state, verified_at FROM devices
-        WHERE installation_id = ?2 AND installation_id IN (
-          SELECT installations.id FROM installations
-          INNER JOIN notification_accounts ON notification_accounts.id = installations.account_id
-          WHERE installations.account_id = ?1 AND installations.revoked_at IS NULL
-            AND notification_accounts.state = 'active')
-        """, [.text(session.accountID), .text(session.installationID)]),
+      Device.statement(for: session),
       D1Statement(
         """
         SELECT id, expires_at FROM relay_credentials
         WHERE account_id = ?1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?2) LIMIT 1
         """, [.text(session.accountID), .integer(JavaScript.now())]),
     ])
-    var device = JSON.null, credential = JSON.null
-    if let row = results[0].rows.first {
-      device = [
-        "device_id": .string(try row.required("id")),
-        "state": .string(try row.required("state")),
-        "verified": .bool(try row.integer("verified_at") != nil),
-      ]
-    }
+    let device = try Device(results[0])
+    var credential = JSON.null
     if let row = results[1].rows.first {
       let expiresAt = try row.integer("expires_at")
       credential = [
@@ -36,7 +22,7 @@ enum Account {
         "expires_at": try expiresAt.map { .string(try JavaScript.isoString($0)) } ?? .null,
       ]
     }
-    return .json(["device": device, "relay_credential": credential])
+    return .json(["device": device?.json ?? .null, "relay_credential": credential])
   }
 
   /// `DELETE /v1/account`, with a signature that no other operation accepts.
