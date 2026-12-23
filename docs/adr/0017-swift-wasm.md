@@ -16,7 +16,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - Keep the D1 schema, the format of queued jobs, stored ciphertext, and every signed message unchanged, so either version can run on the same data and a rollback stays possible.
 - Check the Swift version against `openapi.json`, which the zod schemas still generate. Every response in its tests must match the document, and bodies made from each limit in the schemas must be accepted or rejected as documented. Once the zod schemas are gone, `openapi.json` is edited by hand and these tests keep it true.
 - Keep drizzle-kit for the schema and its migrations.
-- Build with Embedded Swift. Do not commit the compiled program. The Swift workflow builds it from source, separately from CI, because deployments wait for CI. Two builds of one commit differ, so the sandbox deploys the program from the run that tested it. The sandbox can deploy either version. Production cannot deploy the Swift version until the switch is approved.
+- Build with Embedded Swift. Do not commit the compiled program. The Swift workflow builds it from source, separately from CI, because deployments wait for CI. Two builds of one commit differ, so the sandbox deploys the program from the run that tested it. The sandbox can deploy either version. Production deploys the Swift version only while the repository variable `PUBLIC_PRODUCTION_SWIFT_ENABLED` is `true`, under a confirmation that names the program. Only the owner sets it. [The deployment guide](../../ops/deployment.md#switch-production-to-the-swift-version) has the steps and the way back.
 - Start the program while the script loads, with a hash seed derived from the Worker's variables and secrets, because Workers forbids random values at that point.
 - Then warm it up, still while the script loads, with made-up events and settings (`src/swift/warm.ts`): a relayed notification with its APNs request, a delayed retry, the settings, a session renewal, and the scheduled jobs. Otherwise the engine compiles these paths during the first event, which took more than the Free plan's 10 ms in the user's Worker. The warm-up replaces `fetch` and other globals, restores them, and never replaces `crypto.getRandomValues`. The renewal has a wrong App Attest signature, so it warms up the verification of assertions and stops before it needs a session token. Paths that need secret random values stay cold. So does the verification of attestations, because nobody else can make one that Apple's root signed. If an event takes another path, the relay starts anyway and logs `warm_up_failed` with its first event. A trap in Swift during the warm-up stops the script from loading, which fails the deployment.
 
@@ -52,12 +52,12 @@ It is looser in three ways. Neither lets anyone but the holder of Apple's keys m
 
 If the encryption of a verified receipt fails, the Swift version answers 500. The TypeScript version answers 401, except for wrong keys in the settings.
 
-The Swift version also logs the stage at which it rejected an attestation, as `app_attest_attestation_rejected` with one of the fixed names in the library. Physical devices have not tested the stricter checks yet, and the response does not say which one failed. The log contains nothing from the request.
+The Swift version also logs the stage at which it rejected an attestation, as `app_attest_attestation_rejected` with one of the fixed names in the library. Few physical devices have tested the stricter checks, and the response does not say which one failed. The log contains nothing from the request.
 
 ## Open before the switch
 
-- App Attest in Swift with a physical device and Apple's certificates. Tests use synthetic ones.
-- CPU time on Cloudflare, including the first request of an isolate after the warm-up.
+- App Attest in Swift with a TestFlight or App Store build, which uses the production environment of App Attest. On 2026-12-23 the sandbox verified the attestation and an assertion of a development build on a physical iPhone, which uses the development environment.
+- CPU time on Cloudflare for the first request of an isolate after the warm-up. On the sandbox, the minute with that enrollment had a maximum of 11.2 ms, from 11 of its 14 requests.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
 - D1 behavior on Cloudflare. Tests use the local D1.
 

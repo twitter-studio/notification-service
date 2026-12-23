@@ -17,12 +17,17 @@ export function publicDeploymentMode(env) {
   return mode;
 }
 
-/** Only the sandbox can deploy the Swift version until the owner approves the switch (ADR-0017). */
+/**
+ * Production deploys the Swift version only while the owner keeps `PUBLIC_PRODUCTION_SWIFT_ENABLED` on
+ * (ADR-0017). Migrations and the maintenance entry point have no Swift version.
+ */
 export function deploymentProgram(env, publicProduction = false) {
   const program = env.DEPLOY_PROGRAM ?? "typescript";
+  if (program === "typescript") return program;
+  if (program !== "swift" || env.DEPLOY_OPERATION !== "deploy") throw new DeploymentFailure();
   if (
-    program !== "typescript" &&
-    (program !== "swift" || publicProduction || env.DEPLOY_OPERATION !== "deploy")
+    publicProduction &&
+    (env.PUBLIC_PRODUCTION_SWIFT_ENABLED !== "true" || env.PUBLIC_DEPLOY_MODE === "maintenance")
   )
     throw new DeploymentFailure();
   return program;
@@ -36,8 +41,12 @@ export function deploymentRequest(env, allowMigration = false, publicProduction 
     ? env.PUBLIC_PRODUCTION_DEPLOY_ENABLED
     : env.SANDBOX_DEPLOY_ENABLED;
   const target = publicProduction ? "production" : "sandbox";
-  const variant = program === "swift" ? program : publicMode;
-  const confirmation = variant === "closed" ? operation : `deploy-${variant}`;
+  // The reviewer types the program and the mode, for example deploy-swift-open.
+  const confirmation = [
+    operation,
+    ...(program === "swift" ? [program] : []),
+    ...(publicMode === "closed" ? [] : [publicMode]),
+  ].join("-");
   const requiresBackup = operation === "migrate" || publicMode === "maintenance";
   if (
     env.GITHUB_ACTIONS !== "true" ||
