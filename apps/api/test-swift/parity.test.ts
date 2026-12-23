@@ -1,6 +1,7 @@
 import { exports } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import { createApp, MAX_BODY_BYTES } from "../src/app";
+import { expectSame } from "./support/recorded";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -56,6 +57,6 @@ describe("The Swift version answers like the TypeScript version", () => {
     const typescript = await observe((value) => app.request(value), request());
     const swift = await observe((value) => exports.default.fetch(value), request());
 
-    expect(swift).toEqual(typescript);
+    expectSame(swift, typescript);
   });
 });

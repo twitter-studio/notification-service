@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChallengePurpose } from "../src/security/challenge";
 import { deleteAccountMessage } from "../src/security/installation-key";
 import { enrollNewDevice } from "../test/helpers/api";
+import { expectSame } from "./support/recorded";
 import {
   bearer,
   challengeFor,
@@ -155,7 +156,7 @@ describe("Sessions in Swift", () => {
     ];
 
     expect(ts.status).toBe(status);
-    expect(sw).toEqual(ts);
+    expectSame(sw, ts, { credential: owner.enrolled.relay_credential_id });
   });
 
   it("refuses a session whose account does not own the installation", async () => {
@@ -195,7 +196,7 @@ describe("Sessions in Swift", () => {
         await send("swift", method, path, { headers }),
       ];
       expect(ts.status).toBe(401);
-      expect(sw).toEqual(ts);
+      expectSame(sw, ts);
     }
   });
 
@@ -222,7 +223,7 @@ describe("Sessions in Swift", () => {
     for (const version of versions) await send(version, "GET", "/v1/settings", { headers });
 
     expect(observed.steps).toHaveLength(2);
-    expect(observed.steps[1]).toBe(observed.steps[0]);
+    expectSame(observed.steps[1], observed.steps[0]);
   });
 
   it("stops at the limit without reading D1", async () => {
@@ -238,7 +239,7 @@ describe("Sessions in Swift", () => {
     ];
 
     expect(ts.status).toBe(429);
-    expect(sw).toEqual(ts);
+    expectSame(sw, ts);
     expect(prepare).not.toHaveBeenCalled();
   });
 });
@@ -270,7 +271,7 @@ describe("GET /v1/settings in Swift", () => {
       device: { device_id: device, ...expected },
       relay_credential: { id: owner.enrolled.relay_credential_id, expires_at: null },
     });
-    expect(sw).toEqual(ts);
+    expectSame(sw, ts, { device, credential: owner.enrolled.relay_credential_id });
   });
 
   const future = Date.now() + 3_600_000;
@@ -300,7 +301,10 @@ describe("GET /v1/settings in Swift", () => {
     ];
 
     expect(JSON.parse(ts.text)).toEqual({ device: null, relay_credential: expected });
-    expect(sw).toEqual(ts);
+    expectSame(sw, ts, {
+      credential: owner.enrolled.relay_credential_id,
+      time: new Date(future).toISOString(),
+    });
   });
 
   it("survives a stored time that JavaScript cannot represent", async () => {

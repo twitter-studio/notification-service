@@ -1,0 +1,422 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`The Swift version answers like the TypeScript version > GET /health 1`] = `
+{
+  "headers": {
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 200,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 200,
+  "text": "{"status":"ok"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > GET /health with a query 1`] = `
+{
+  "headers": {
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 200,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 200,
+  "text": "{"status":"ok"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > GET /health/ 1`] = `
+{
+  "headers": {
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > HEAD /health 1`] = `
+{
+  "headers": {
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 200,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > POST /health 1`] = `
+{
+  "headers": {
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > a body at the limit 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > a body over the limit 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 413,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 413,
+  "text": "{"type":"about:blank","title":"Content Too Large","status":413,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > a caller's request ID 1`] = `
+{
+  "headers": {
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > a doubly escaped letter 1`] = `
+{
+  "headers": {
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > a large body to /v1 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 413,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 413,
+  "text": "{"type":"about:blank","title":"Content Too Large","status":413,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > a large body to an unknown path 1`] = `
+{
+  "headers": {
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > a malformed escape before a valid one 1`] = `
+{
+  "headers": {
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > a malformed escape inside /v1 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > an escaped /v1 with a large body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 413,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 413,
+  "text": "{"type":"about:blank","title":"Content Too Large","status":413,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > an escaped letter 1`] = `
+{
+  "headers": {
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 200,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 200,
+  "text": "{"status":"ok"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > an escaped slash 1`] = `
+{
+  "headers": {
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > an unknown /v1 path 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`The Swift version answers like the TypeScript version > the exact path /v1 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "logs": [
+    [
+      {
+        "auth_error_count": 0,
+        "event": "http_request",
+        "request_id": "<request id>",
+        "server_error_count": 0,
+        "status": 404,
+        "throttled_count": 0,
+      },
+    ],
+  ],
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;

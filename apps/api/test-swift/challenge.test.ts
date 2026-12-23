@@ -5,6 +5,7 @@ import { createApp } from "../src/app";
 import { challengeKeyFromEnv, verifyChallenge } from "../src/security/challenge";
 import { toBase64Url } from "../src/security/encoding";
 import swift from "./support/entry";
+import { expectSame } from "./support/recorded";
 
 const typescript = createApp();
 
@@ -60,11 +61,11 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
       expect(verified.expiresAt.toISOString()).toBe(issued.expires_at);
       expect(verified.expiresAt.getTime() - before).toBeGreaterThanOrEqual(300_000);
       expect(verified.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(300_000);
-      expect(Object.keys(issued)).toEqual(Object.keys(JSON.parse(ts.text)));
+      expectSame(Object.keys(issued), Object.keys(JSON.parse(ts.text)));
       const decode = (text: string) =>
         Object.keys(JSON.parse(atob((JSON.parse(text).challenge as string).split(".")[1] ?? "")));
-      expect(decode(swift.text)).toEqual(decode(ts.text));
-      expect({ ...swift.shape, text: "" }).toEqual({ ...ts.shape, text: "" });
+      expectSame(decode(swift.text), decode(ts.text));
+      expectSame({ ...swift.shape, text: "" }, { ...ts.shape, text: "" });
     },
   );
 
@@ -108,7 +109,7 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     for (const spy of spies) spy.mockRestore();
 
     expect(answers[0]?.status).toBe(500);
-    expect(answers[1]).toEqual(answers[0]);
+    expectSame(answers[1], answers[0]);
     expect(JSON.stringify(logs)).not.toContain("secret");
   });
 
@@ -154,8 +155,8 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     const { ts, swift } = await both({ headers, body });
 
     expect(ts.response.status).toBe(status);
-    if (status === 200) expect({ ...swift.shape, text: "" }).toEqual({ ...ts.shape, text: "" });
-    else expect(swift.shape).toEqual(ts.shape);
+    if (status === 200) expectSame({ ...swift.shape, text: "" }, { ...ts.shape, text: "" });
+    else expectSame(swift.shape, ts.shape);
   });
 
   it.each([
@@ -188,14 +189,14 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     const { ts, swift } = await both({ headers, body: enroll });
 
     expect(ts.shape.keys).toHaveLength(1);
-    expect(swift.shape.keys).toEqual(ts.shape.keys);
+    expectSame(swift.shape.keys, ts.shape.keys);
   });
 
   it("returns 429 over the limit", async () => {
     const { ts, swift } = await both({ headers: json, body: enroll }, {}, false);
 
     expect(ts.response.status).toBe(429);
-    expect(swift.shape).toEqual(ts.shape);
+    expectSame(swift.shape, ts.shape);
   });
 
   const deviceKey = Object.values(
@@ -224,7 +225,7 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     const { ts, swift } = await both({ headers: json, body: enroll }, bindings);
 
     expect(ts.response.status).toBe(status);
-    if (status === 200) expect({ ...swift.shape, text: "" }).toEqual({ ...ts.shape, text: "" });
-    else expect(swift.shape).toEqual(ts.shape);
+    if (status === 200) expectSame({ ...swift.shape, text: "" }, { ...ts.shape, text: "" });
+    else expectSame(swift.shape, ts.shape);
   });
 });

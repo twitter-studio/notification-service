@@ -7,6 +7,7 @@ import { notConfiguredPushGateway } from "../src/notifications/push";
 import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
 import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
 import { newDeviceKey } from "../test/helpers/device-key";
+import { expectSame } from "./support/recorded";
 import { createSwiftRelay } from "./support/relay";
 
 const app = createApp();
@@ -125,7 +126,7 @@ describe("Enrollment and session renewal in Swift", () => {
       });
     }
 
-    expect(outcomes[1]).toEqual(outcomes[0]);
+    expectSame(outcomes[1], outcomes[0]);
   });
 
   it("lets either version renew a session for an installation of the other", async () => {
@@ -210,7 +211,7 @@ describe("Enrollment and session renewal in Swift", () => {
     log.mockRestore();
 
     expect(typescript?.status).toBe(status);
-    expect(swift).toEqual(typescript);
+    expectSame(swift, typescript);
   });
 
   it.each([

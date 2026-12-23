@@ -1,0 +1,606 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Device requests in Swift > answers DELETE /v1/devices/ like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > answers DELETE /v1/devices/x/verification like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > answers GET /v1/devices/x like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > answers POST /v1/devices//verification like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > answers POST /v1/devices/x like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > answers POST /v1/devices/x/verification like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > answers POST /v1/devices/x/verification/ like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > answers PUT /v1/devices/ like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > answers PUT /v1/devices/a/b like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 404,
+  "text": "{"type":"about:blank","title":"Not Found","status":404,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > answers PUT /v1/devices/x like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > answers PUT /v1/devices/x like the TypeScript version 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > treats a key without a check like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "status": 500,
+}
+`;
+
+exports[`Device requests in Swift > treats a long topic like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats a missing fingerprint key like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "status": 500,
+}
+`;
+
+exports[`Device requests in Swift > treats a missing ring like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "status": 500,
+}
+`;
+
+exports[`Device requests in Swift > treats a null setting like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats a paused delivery like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 503,
+    "title": "Service Unavailable",
+    "type": "about:blank",
+  },
+  "retry": "900",
+  "status": 503,
+}
+`;
+
+exports[`Device requests in Swift > treats a ring without the current key like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "status": 500,
+}
+`;
+
+exports[`Device requests in Swift > treats a short key like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "status": 500,
+}
+`;
+
+exports[`Device requests in Swift > treats a text setting like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats a token of 15 bytes like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The APNs token is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats a token of 16 bytes like the TypeScript version 1`] = `
+{
+  "body": {
+    "device_id": "<device>",
+    "request_id": "",
+    "state": "active",
+    "verification_sent": true,
+    "verified": false,
+  },
+  "status": 200,
+}
+`;
+
+exports[`Device requests in Swift > treats a token of 128 bytes like the TypeScript version 1`] = `
+{
+  "body": {
+    "device_id": "<device>",
+    "request_id": "",
+    "state": "active",
+    "verification_sent": true,
+    "verified": false,
+  },
+  "status": 200,
+}
+`;
+
+exports[`Device requests in Swift > treats a token of 129 bytes like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats a token that is not hexadecimal like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The APNs token is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats a token with a newline like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The APNs token is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats an empty configured topic like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The topic is not allowed.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats an inherited current key like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "status": 500,
+}
+`;
+
+exports[`Device requests in Swift > treats an odd token like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The APNs token is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats an old key with its check like the TypeScript version 1`] = `
+{
+  "body": {
+    "device_id": "<device>",
+    "request_id": "",
+    "state": "active",
+    "verification_sent": true,
+    "verified": false,
+  },
+  "status": 200,
+}
+`;
+
+exports[`Device requests in Swift > treats an unknown environment like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats an unreadable ring like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "status": 500,
+}
+`;
+
+exports[`Device requests in Swift > treats another environment than signed like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The signature is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "status": 401,
+}
+`;
+
+exports[`Device requests in Swift > treats another fingerprint key like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "status": 500,
+}
+`;
+
+exports[`Device requests in Swift > treats another setting than signed like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The signature is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "status": 401,
+}
+`;
+
+exports[`Device requests in Swift > treats another token than signed like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The signature is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "status": 401,
+}
+`;
+
+exports[`Device requests in Swift > treats another topic like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The topic is not allowed.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats no setting where one was signed like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The signature is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "status": 401,
+}
+`;
+
+exports[`Device requests in Swift > treats no topic like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;
+
+exports[`Device requests in Swift > treats one key for both purposes like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "status": 500,
+}
+`;
+
+exports[`Device requests in Swift > treats the code {"code":""} like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The verification code is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > treats the code {"code":""} like the TypeScript version 2`] = `
+[
+  "auth ip:unknown",
+  "installation device-verification:<session>",
+]
+`;
+
+exports[`Device requests in Swift > treats the code {"code":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"} like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The verification code is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > treats the code {"code":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"} like the TypeScript version 2`] = `
+[
+  "auth ip:unknown",
+  "installation device-verification:<session>",
+]
+`;
+
+exports[`Device requests in Swift > treats the code {"code":"ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"} like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > treats the code {"code":"ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"} like the TypeScript version 2`] = `
+[
+  "auth ip:unknown",
+]
+`;
+
+exports[`Device requests in Swift > treats the code {"code":1} like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > treats the code {"code":1} like the TypeScript version 2`] = `
+[
+  "auth ip:unknown",
+]
+`;
+
+exports[`Device requests in Swift > treats the code {} like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`Device requests in Swift > treats the code {} like the TypeScript version 2`] = `
+[
+  "auth ip:unknown",
+]
+`;
+
+exports[`Device requests in Swift > treats two configured topics like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The topic is not allowed.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "status": 422,
+}
+`;

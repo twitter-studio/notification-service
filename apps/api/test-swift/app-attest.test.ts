@@ -13,6 +13,7 @@ import { newDeviceKey } from "../test/helpers/device-key";
 import { fixture, newAuthorities, policy } from "../test/security/app-attest/fixtures";
 import { authorities, newAppAttestKey, type Proof, type Prove } from "./support/app-attest";
 import deployed from "./support/entry";
+import { expectSame } from "./support/recorded";
 import { createSwiftRelay } from "./support/relay";
 
 const gateway = () => ({
@@ -166,7 +167,7 @@ async function expectRefusal(
     stage === undefined ? [] : [{ event: "app_attest_assertion_rejected", stage }],
   );
   const { attestationRejections, ...rest } = actual;
-  expect({ ...rest, attestationRejections: [] }).toEqual(expected);
+  expectSame({ ...rest, attestationRejections: [] }, expected);
   expect(await everything()).toEqual(before);
   return attestationRejections;
 }
@@ -222,7 +223,7 @@ describe("App Attest in Swift", () => {
       expect((await stored(id))?.public_key).toBe(toBase64Url(point as never));
       outcomes.push({ answers, states });
     }
-    expect(outcomes[1]).toEqual(outcomes[0]);
+    expectSame(outcomes[1], outcomes[0]);
   });
 
   it.each([
@@ -710,7 +711,7 @@ describe("The policy", () => {
       if (status !== 201) outcomes.push(result.answer);
     }
     expect(outcomes[0]).toMatchObject({ status });
-    expect(outcomes.slice(outcomes.length / 2)).toEqual(outcomes.slice(0, outcomes.length / 2));
+    expectSame(outcomes.slice(outcomes.length / 2), outcomes.slice(0, outcomes.length / 2));
   });
 });
 

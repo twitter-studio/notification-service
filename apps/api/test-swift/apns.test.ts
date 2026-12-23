@@ -2,10 +2,13 @@ import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test"
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import typescript from "../src/index";
+import { eventKeyOf } from "../src/notifications/payload";
+import { loadDeviceTokenKeys } from "../src/security/device-token";
 import { fromBase64Url } from "../src/security/encoding";
 import { signingConfiguration } from "../test/helpers/apns";
 import { topic, withDevice } from "./support/device";
 import swift from "./support/entry";
+import { expectSame } from "./support/recorded";
 import { bearer, type Owner, run, versions } from "./support/versions";
 
 // Runs both complete Workers. Only APNs, the queue, and the rate limits are replaced.
@@ -106,6 +109,15 @@ async function observe(
 }
 
 type Device = Awaited<ReturnType<typeof withDevice>>;
+/** The values of a device that differ between runs. */
+const randomOf = ({ owner, token, deviceId, fingerprint }: Device) => ({
+  account: owner.enrolled.account_id,
+  credential: owner.enrolled.relay_credential_id,
+  installation: owner.enrolled.installation_id,
+  device: deviceId,
+  token,
+  fingerprint,
+});
 /** Resets what an event leaves in D1, sends one, and returns everything it did. */
 async function relay(version: Version, { owner, deviceId }: Device, change: object = {}) {
   const account = owner.enrolled.account_id;
@@ -143,7 +155,22 @@ async function compare(change: object, device?: Device) {
   const target = device ?? (await withDevice());
   const ts = await relay("typescript", target, change);
   const sw = await relay("swift", target, change);
-  expect(sw).toEqual(ts);
+  // The snapshots hide random values, so check here that a queued job names this device.
+  for (const { body } of sw.queued)
+    expect(body).toMatchObject({
+      accountId: target.owner.enrolled.account_id,
+      authority: { kind: "relay", credentialId: target.owner.enrolled.relay_credential_id },
+      deviceId: target.deviceId,
+      fingerprint: target.fingerprint,
+    });
+  const eventKey = await eventKeyOf(
+    await loadDeviceTokenKeys(env),
+    target.owner.enrolled.account_id,
+    "event-1",
+  );
+  for (const { headers } of sw.requests) expect(headers["apns-collapse-id"]).toBe(eventKey);
+  for (const { body } of sw.queued) expect(body.eventKey).toBe(eventKey);
+  expectSame(sw, ts, { ...randomOf(target), eventKey });
   return ts;
 }
 
@@ -527,7 +554,8 @@ describe("APNs in Swift", () => {
 
   it("sends test notifications and verification codes like the TypeScript version", async () => {
     const { json } = await signingConfiguration();
-    const { owner } = await withDevice();
+    const device = await withDevice();
+    const { owner } = device;
     const test = (version: Version) =>
       observe(version, async (worker) => {
         const request = new Request("https://notification.test/v1/notifications/test", {
@@ -543,7 +571,7 @@ describe("APNs in Swift", () => {
     const hide = (seen: typeof ts) =>
       JSON.stringify(seen).replace(/"apns-collapse-id":"[^"]+"/, '""');
     expect(ts.result).toBe(200);
-    expect(hide(sw)).toBe(hide(ts));
+    expectSame(hide(sw), hide(ts), randomOf(device));
   });
 });
 
@@ -619,7 +647,7 @@ describe("The retry queue in Swift", () => {
       ...seen,
       requests: seen.requests.map(({ body, ...rest }) => ({ ...rest, body: JSON.parse(body) })),
     });
-    expect(parse(sw)).toEqual(parse(ts));
+    expectSame(parse(sw), parse(ts), randomOf(device));
     return ts;
   }
 

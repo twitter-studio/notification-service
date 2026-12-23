@@ -6,13 +6,16 @@ import {
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import typescript from "../src/index";
-import { testHash } from "../test/db/helpers";
 import swift from "./support/entry";
+import { expectSame } from "./support/recorded";
 
 // Runs both complete Workers on the same rows and compares the queries, the logs, and what is left.
 const workers = { typescript, swift };
 type Version = keyof typeof workers;
 type Row = Record<string, string | number | null>;
+
+/** A value of the length of a hash that is the same in every run, so that the rows can be recorded. */
+const hashOf = (name: string) => name.padEnd(43, "A");
 
 const CLEANUP = "17,27,37,47 18 * * *";
 const at = (minute: number) => Date.UTC(2026, 10, 10, 18, minute);
@@ -131,7 +134,7 @@ async function compare(minute: number, seed: Seed) {
   }
   const [ts, sw] = seen;
   if (!ts || !sw) throw new Error("not run");
-  expect(sw).toEqual(ts);
+  expectSame(sw, ts);
   expect(ts.error).toBe("");
   return ts;
 }
@@ -160,7 +163,7 @@ function account(
       {
         id: `c-${name}`,
         account_id: name,
-        secret_hash: testHash(),
+        secret_hash: hashOf(`c-${name}`),
         created_at: 1,
         ...change.credential,
       },
@@ -183,7 +186,7 @@ function account(
       "device_verifications",
       {
         device_id: `d-${name}`,
-        code_hash: testHash(),
+        code_hash: hashOf(`v-${name}`),
         token_fingerprint: `f1.${name}`,
         apns_environment: "sandbox",
         topic: "t",
@@ -198,7 +201,7 @@ function account(
         id: `s-${name}`,
         account_id: name,
         installation_id: `i-${name}`,
-        token_hash: testHash(),
+        token_hash: hashOf(`s-${name}`),
         created_at: 1,
         expires_at: Date.UTC(2027, 0),
       },
@@ -207,7 +210,7 @@ function account(
       "installation_attestations",
       {
         installation_id: `i-${name}`,
-        key_id: testHash(),
+        key_id: hashOf(`k-${name}`),
         public_key: "k",
         counter: 0,
         app_id: "a",
@@ -345,9 +348,9 @@ it.each([
   const [ts, sw] = [recorded(endless), recorded(endless)];
   const expected = await observe("typescript", CLEANUP, at(minute), { DB: ts.DB });
   const seen = await observe("swift", CLEANUP, at(minute), { DB: sw.DB });
-  expect(seen).toEqual(expected);
+  expectSame(seen, expected);
   expect(seen.logs.join()).toContain(`"deleted":${deleted},"capped":true`);
-  expect(sw.queries).toEqual(ts.queries);
+  expectSame(sw.queries, ts.queries);
   expect(sw.queries).toHaveLength(count);
 });
 
@@ -387,7 +390,7 @@ it.each(
   ]),
 )("fails at minute %i without the message of D1 if it fails %s", async (minute, _, DB) => {
   const expected = await observe("typescript", CLEANUP, at(minute), { DB });
-  expect(await observe("swift", CLEANUP, at(minute), { DB })).toEqual(expected);
+  expectSame(await observe("swift", CLEANUP, at(minute), { DB }), expected);
   expect(expected.error).toBe("Error: cleanup_failed");
   expect(expected.logs).toHaveLength(1);
 });
@@ -400,7 +403,7 @@ it.each([
 ])("rejects the cron %j at %i", async (cron, time) => {
   const { DB, queries } = recorded();
   const expected = await observe("typescript", cron, time, { DB });
-  expect(await observe("swift", cron, time, { DB })).toEqual(expected);
+  expectSame(await observe("swift", cron, time, { DB }), expected);
   expect(expected).toEqual({
     error: "Error: unknown_cron",
     logs: ['error {"event":"unknown_cron"}'],
@@ -451,7 +454,7 @@ it.each<[string, () => unknown, string]>([
   const change = { APNS_RETRIES: { sendBatch() {}, metrics: async () => metrics() } };
   const ts = await observe("typescript", "*/5 * * * *", at(5), change);
   const sw = await observe("swift", "*/5 * * * *", at(5), change);
-  expect(sw.logs.map(sorted)).toEqual(ts.logs.map(sorted));
+  expectSame(sw.logs.map(sorted), ts.logs.map(sorted));
   expect(sw.error).toBe("");
   expect(sw.logs.join()).toContain(expected);
   expect(sw.logs.join()).not.toContain("secret");

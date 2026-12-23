@@ -1,0 +1,5065 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`APNs in Swift > handles 200 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"sent":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 200 with a body like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"sent":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 204 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":204,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 302 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":302,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 400 for an unregistered token like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 400 for the token like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "invalidated",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"invalid_token":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 400 for the topic like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 400 whose body breaks off like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 400 with 1,024 bytes like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "invalidated",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"invalid_token":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 400 with 1,025 bytes like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 400 with a null timestamp like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 400 with an invalid timestamp like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 400 with text like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 400 without a body like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 403 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":403,"push_type":"alert","server_error_count":0,"auth_error_count":1,"throttled_count":0}",
+    "error {"event":"apns_auth_failed","status":403}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 404 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":404,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 410 for another reason like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":410,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 410 from before the registration like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":410,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"invalid_token":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 410 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "invalidated",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":410,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"invalid_token":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 410 without a time like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":410,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 413 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":413,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 429 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":429,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":1}",
+    "info {"event":"delivery_retry","stage":"queued","attempt":1,"delay_seconds":63}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"queued":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [
+    {
+      "body": {
+        "accountId": "<account>",
+        "authority": {
+          "credentialId": "<credential>",
+          "kind": "relay",
+        },
+        "deviceId": "<device>",
+        "environment": "sandbox",
+        "eventKey": "<eventKey>",
+        "fingerprint": "<fingerprint>",
+        "payload": {
+          "actor": {
+            "username": "a",
+          },
+          "aps": {
+            "alert": {
+              "body": "名前 "\\/",
+              "title": "@a",
+            },
+            "mutable-content": 1,
+            "sound": "default",
+          },
+          "event_type": "mention",
+          "post_id": "1234567890123456789",
+          "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+        },
+        "topic": "com.twitter-studio.Tweetbox",
+      },
+      "expiresIn": 60,
+      "options": 63,
+    },
+  ],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 500 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":500,"push_type":"alert","server_error_count":1,"auth_error_count":0,"throttled_count":0}",
+    "info {"event":"delivery_retry","stage":"queued","attempt":1,"delay_seconds":949}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"queued":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [
+    {
+      "body": {
+        "accountId": "<account>",
+        "authority": {
+          "credentialId": "<credential>",
+          "kind": "relay",
+        },
+        "deviceId": "<device>",
+        "environment": "sandbox",
+        "eventKey": "<eventKey>",
+        "fingerprint": "<fingerprint>",
+        "payload": {
+          "actor": {
+            "username": "a",
+          },
+          "aps": {
+            "alert": {
+              "body": "名前 "\\/",
+              "title": "@a",
+            },
+            "mutable-content": 1,
+            "sound": "default",
+          },
+          "event_type": "mention",
+          "post_id": "1234567890123456789",
+          "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+        },
+        "topic": "com.twitter-studio.Tweetbox",
+      },
+      "expiresIn": 60,
+      "options": 949,
+    },
+  ],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 503 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":503,"push_type":"alert","server_error_count":1,"auth_error_count":0,"throttled_count":0}",
+    "info {"event":"delivery_retry","stage":"queued","attempt":1,"delay_seconds":949}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"queued":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [
+    {
+      "body": {
+        "accountId": "<account>",
+        "authority": {
+          "credentialId": "<credential>",
+          "kind": "relay",
+        },
+        "deviceId": "<device>",
+        "environment": "sandbox",
+        "eventKey": "<eventKey>",
+        "fingerprint": "<fingerprint>",
+        "payload": {
+          "actor": {
+            "username": "a",
+          },
+          "aps": {
+            "alert": {
+              "body": "名前 "\\/",
+              "title": "@a",
+            },
+            "mutable-content": 1,
+            "sound": "default",
+          },
+          "event_type": "mention",
+          "post_id": "1234567890123456789",
+          "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+        },
+        "topic": "com.twitter-studio.Tweetbox",
+      },
+      "expiresIn": 60,
+      "options": 949,
+    },
+  ],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles 599 like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":599,"push_type":"alert","server_error_count":1,"auth_error_count":0,"throttled_count":0}",
+    "info {"event":"delivery_retry","stage":"queued","attempt":1,"delay_seconds":949}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"queued":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [
+    {
+      "body": {
+        "accountId": "<account>",
+        "authority": {
+          "credentialId": "<credential>",
+          "kind": "relay",
+        },
+        "deviceId": "<device>",
+        "environment": "sandbox",
+        "eventKey": "<eventKey>",
+        "fingerprint": "<fingerprint>",
+        "payload": {
+          "actor": {
+            "username": "a",
+          },
+          "aps": {
+            "alert": {
+              "body": "名前 "\\/",
+              "title": "@a",
+            },
+            "mutable-content": 1,
+            "sound": "default",
+          },
+          "event_type": "mention",
+          "post_id": "1234567890123456789",
+          "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+        },
+        "topic": "com.twitter-studio.Tweetbox",
+      },
+      "expiresIn": 60,
+      "options": 949,
+    },
+  ],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > handles a transport error like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_transport_or_signing_failed"}",
+    "info {"event":"delivery_retry","stage":"queued","attempt":1,"delay_seconds":63}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"queued":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [
+    {
+      "body": {
+        "accountId": "<account>",
+        "authority": {
+          "credentialId": "<credential>",
+          "kind": "relay",
+        },
+        "deviceId": "<device>",
+        "environment": "sandbox",
+        "eventKey": "<eventKey>",
+        "fingerprint": "<fingerprint>",
+        "payload": {
+          "actor": {
+            "username": "a",
+          },
+          "aps": {
+            "alert": {
+              "body": "名前 "\\/",
+              "title": "@a",
+            },
+            "mutable-content": 1,
+            "sound": "default",
+          },
+          "event_type": "mention",
+          "post_id": "1234567890123456789",
+          "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+        },
+        "topic": "com.twitter-studio.Tweetbox",
+      },
+      "expiresIn": 60,
+      "options": 63,
+    },
+  ],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > keeps the event open if the queue refuses the retry 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":503,"push_type":"alert","server_error_count":1,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"relay_delivery_failed","request_id":""}",
+    "info {"event":"http_request","request_id":"","status":503,"server_error_count":1,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": "60",
+    "status": 503,
+  },
+}
+`;
+
+exports[`APNs in Swift > queues a retry without an error log after a timeout 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"delivery_retry","stage":"queued","attempt":1,"delay_seconds":63}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"queued":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [
+    {
+      "body": {
+        "accountId": "<account>",
+        "authority": {
+          "credentialId": "<credential>",
+          "kind": "relay",
+        },
+        "deviceId": "<device>",
+        "environment": "sandbox",
+        "eventKey": "<eventKey>",
+        "fingerprint": "<fingerprint>",
+        "payload": {
+          "actor": {
+            "username": "a",
+          },
+          "aps": {
+            "alert": {
+              "body": "名前 "\\/",
+              "title": "@a",
+            },
+            "mutable-content": 1,
+            "sound": "default",
+          },
+          "event_type": "mention",
+          "post_id": "1234567890123456789",
+          "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+        },
+        "topic": "com.twitter-studio.Tweetbox",
+      },
+      "expiresIn": 60,
+      "options": 63,
+    },
+  ],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > sends test notifications and verification codes like the TypeScript version 1`] = `"{"result":200,"logs":["info {\\"event\\":\\"apns_response\\",\\"status\\":200,\\"push_type\\":\\"alert\\",\\"server_error_count\\":0,\\"auth_error_count\\":0,\\"throttled_count\\":0}","info {\\"event\\":\\"http_request\\",\\"request_id\\":\\"\\",\\"status\\":200,\\"server_error_count\\":0,\\"auth_error_count\\":0,\\"throttled_count\\":0}"],"requests":[{"url":"https://api.sandbox.push.apple.com/3/device/<token>","method":"POST","redirect":"manual","headers":{"","apns-priority":"10","apns-push-type":"alert","apns-topic":"com.twitter-studio.Tweetbox","content-type":"application/json"},"scheme":"bearer ","header":"{\\"alg\\":\\"ES256\\",\\"kid\\":\\"TESTKEY001\\"}","claim":{"iss":"TESTTEAM01"},"signature":86,"age":0,"expiresIn":60,"body":"{\\"aps\\":{\\"alert\\":{\\"loc-key\\":\\"You have a new notification.\\"},\\"sound\\":\\"default\\"},\\"event_type\\":\\"test\\"}"}],"queued":[]}"`;
+
+exports[`APNs in Swift > sends to the production host 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"sent":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"PRODKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a key for another topic in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"not_configured":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a key for production in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"not_configured":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a key in one line in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"sent":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a key in short lines in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"sent":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a key that is not PEM in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_signing_failed"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a key with a space before it in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_signing_failed"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a key with spaces after it in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"sent":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a key with text after it in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_signing_failed"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a key without line breaks in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_signing_failed"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a key without padding in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"sent":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a long key in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a long topic in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a lowercase team ID in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a missing field in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a missing setting in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"not_configured":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats a short key ID in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats an empty key in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats an empty setting in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"not_configured":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats an invalid topic in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats an object in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats an unknown environment in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats an unknown field in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats an unreadable key in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_signing_failed"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats eight keys in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "log {"event":"relay_delivered","request_id":"","outcomes":{"sent":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": "{"aps":{"alert":{"title":"@a","body":"名前 \\"\\\\/"},"sound":"default","mutable-content":1},"event_type":"mention","post_id":"1234567890123456789","route_id":"3b241101-e2bb-4255-8caf-4136c566a962","actor":{"username":"a"}}",
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 60,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "<eventKey>",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats malformed JSON in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats nine keys in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats no keys in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"not_configured":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats spaces in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"not_configured":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats the same key twice in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats two keys for one topic in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`APNs in Swift > treats two topics with one key ID in the settings like the TypeScript version 1`] = `
+{
+  "device": {
+    "state": "active",
+  },
+  "logs": [
+    "error {"event":"apns_configuration_invalid"}",
+    "error {"event":"relay_delivered","request_id":"","outcomes":{"failed":1}}",
+    "info {"event":"notification_accepted","request_id":"","outcome":"accepted"}",
+    "info {"event":"http_request","request_id":"","status":202,"server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": {
+    "retryAfter": null,
+    "status": 202,
+  },
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a badge like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a connection test like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "follow",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a direct message like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new direct message.",
+          },
+          "sound": "default",
+        },
+        "event_type": "dm",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a direct message with an excerpt like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a direct message with the other text like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "dm",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a follow like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+            "title": "Tweetbox",
+          },
+          "mutable-content": 1,
+          "sound": "default",
+        },
+        "event_type": "follow",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a follow with a message text like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a follow with a post like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a follow without a title like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a follower in a connection test like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a follower like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+            "title": "Tweetbox",
+          },
+          "mutable-content": 1,
+          "sound": "default",
+        },
+        "event_type": "follow",
+        "follower_username": "a",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a follower with a profile like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "actor": {
+          "image": "https://pbs.twimg.com/profile_images/1/a.jpg",
+          "name": "n",
+          "username": "a",
+        },
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+            "title": "Tweetbox",
+          },
+          "mutable-content": 1,
+          "sound": "default",
+        },
+        "event_type": "follow",
+        "follower_username": "a",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a mention like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a mention with a follower like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a mention with a message text like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new direct message.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a mention without a post like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a message of another event like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a null name like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a plain alert like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a post with a leading zero like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a preview like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "actor": {
+          "image": "https://pbs.twimg.com/profile_images/1/a.jpg",
+          "name": "n",
+          "username": "a",
+        },
+        "aps": {
+          "alert": {
+            "body": "text",
+            "title": "@a",
+          },
+          "mutable-content": 1,
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a preview without an actor like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "body": "text",
+            "title": "@a",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a preview without the extension like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a profile without a follower like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of a titled mention like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+            "title": "Tweetbox",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an actor with a fixed text like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an empty profile like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an encrypted mention like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an encrypted message like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new direct message.",
+            "title": "Tweetbox",
+          },
+          "mutable-content": 1,
+          "sound": "default",
+        },
+        "dm_preview": {
+          "event_id": "x2_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "sealed": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        },
+        "event_type": "dm",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an encrypted message with an actor like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an encrypted message with the other text like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an encrypted message without a title like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an encrypted message without the extension like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an excerpt with another field like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an unknown field like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an unknown type like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an unreadable message like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of an unsafe excerpt like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of another actor like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of another follower like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of another image like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of another sound like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of another text like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of another value of mutable-content like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of no route like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of no sound like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > checks the payload of the extension without an actor like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > discards a job after a disabled account 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"unauthorized"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > discards a job after a revoked credential 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"unauthorized"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > discards a job after a revoked installation 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"unauthorized"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > discards a job after an expired credential 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"unauthorized"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > discards a job of a credential that belongs to another account 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"unauthorized"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles a fractional time like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles a job from the future like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"expired"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles a missing field like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles a negative time like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles a short event key like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles a test like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "test",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles a test of another installation like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"unauthorized"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles a test under relay authority like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles a test with its fields in another order like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "test",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an array like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an authority with another field like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an event like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an event under installation authority like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an expired job like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"expired"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an invalid APNs ID like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an invalid account like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an invalid fingerprint like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an invalid policy on each attempt like the TypeScript version 1`] = `
+{
+  "logs": [
+    "error {"event":"apns_queue_configuration_invalid"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "retry",
+      {
+        "delaySeconds": 900,
+      },
+    ],
+    [
+      1,
+      "retry",
+      {
+        "delaySeconds": 900,
+      },
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an invalid policy on each attempt like the TypeScript version 2`] = `
+{
+  "logs": [
+    "error {"event":"apns_queue_configuration_invalid"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+    [
+      1,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an unknown authority like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles an unknown field like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles another account like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"unauthorized"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles another credential like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"unauthorized"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles another device like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"inactive_device"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles another environment like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles another token like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"inactive_device"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles another topic like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"inactive_device"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles another topic on each attempt like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"inactive_device"}",
+    "info {"event":"delivery_discarded","reason":"inactive_device"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+    [
+      1,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles another topic on each attempt like the TypeScript version 2`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"inactive_device"}",
+    "info {"event":"delivery_discarded","reason":"inactive_device"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+    [
+      1,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles each message of a batch 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":503,"push_type":"alert","server_error_count":1,"auth_error_count":0,"throttled_count":0}",
+    "info {"event":"delivery_retry","stage":"requeued","attempt":2,"delay_seconds":1899}",
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+    "info {"event":"delivery_discarded","reason":"expired"}",
+    "info {"event":"apns_response","status":503,"push_type":"alert","server_error_count":1,"auth_error_count":0,"throttled_count":0}",
+    "info {"event":"delivery_retry","stage":"requeued","attempt":2,"delay_seconds":1899}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "retry",
+      {
+        "delaySeconds": 1899,
+      },
+    ],
+    [
+      1,
+      "ack",
+    ],
+    [
+      2,
+      "ack",
+    ],
+    [
+      3,
+      "retry",
+      {
+        "delaySeconds": 1899,
+      },
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles invalid keys on each attempt like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_retry","stage":"requeued","attempt":2,"delay_seconds":1899}",
+    "info {"event":"delivery_retry","stage":"requeued","attempt":2,"delay_seconds":1899}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "retry",
+      {
+        "delaySeconds": 1899,
+      },
+    ],
+    [
+      1,
+      "retry",
+      {
+        "delaySeconds": 1899,
+      },
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles invalid keys on each attempt like the TypeScript version 2`] = `
+{
+  "logs": [
+    "error {"event":"apns_delivery_exhausted","outcome":"retry"}",
+    "error {"event":"apns_delivery_exhausted","outcome":"retry"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+    [
+      1,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles no APNs keys on each attempt like the TypeScript version 1`] = `
+{
+  "logs": [
+    "error {"event":"apns_delivery_exhausted","outcome":"not_configured"}",
+    "error {"event":"apns_delivery_exhausted","outcome":"not_configured"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+    [
+      1,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles no APNs keys on each attempt like the TypeScript version 2`] = `
+{
+  "logs": [
+    "error {"event":"apns_delivery_exhausted","outcome":"not_configured"}",
+    "error {"event":"apns_delivery_exhausted","outcome":"not_configured"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+    [
+      1,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles no database on each attempt like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_retry","stage":"requeued","attempt":2,"delay_seconds":1899}",
+    "info {"event":"delivery_retry","stage":"requeued","attempt":2,"delay_seconds":1899}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "retry",
+      {
+        "delaySeconds": 1899,
+      },
+    ],
+    [
+      1,
+      "retry",
+      {
+        "delaySeconds": 1899,
+      },
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles no database on each attempt like the TypeScript version 2`] = `
+{
+  "logs": [
+    "error {"event":"apns_delivery_exhausted","outcome":"retry"}",
+    "error {"event":"apns_delivery_exhausted","outcome":"retry"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+    [
+      1,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles null like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles paused delivery on each attempt like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"operations_paused"}",
+    "info {"event":"delivery_discarded","reason":"operations_paused"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+    [
+      1,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles paused delivery on each attempt like the TypeScript version 2`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"operations_paused"}",
+    "info {"event":"delivery_discarded","reason":"operations_paused"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+    [
+      1,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles production like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"inactive_device"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles text like the TypeScript version 1`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"invalid_job"}",
+    "error {"event":"apns_retry_invalid_job"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 200 on each attempt 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 200 on each attempt 2`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":200,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 200 on each attempt 3`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"attempt_limit"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 400 on each attempt 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 400 on each attempt 2`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":400,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 400 on each attempt 3`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"attempt_limit"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 403 on each attempt 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":403,"push_type":"alert","server_error_count":0,"auth_error_count":1,"throttled_count":0}",
+    "error {"event":"apns_auth_failed","status":403}",
+    "error {"event":"apns_delivery_exhausted","outcome":"failed"}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 403 on each attempt 2`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":403,"push_type":"alert","server_error_count":0,"auth_error_count":1,"throttled_count":0}",
+    "error {"event":"apns_auth_failed","status":403}",
+    "error {"event":"apns_delivery_exhausted","outcome":"failed"}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 403 on each attempt 3`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"attempt_limit"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 410 on each attempt 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":410,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"apns_delivery_exhausted","outcome":"failed"}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 410 on each attempt 2`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":410,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"apns_delivery_exhausted","outcome":"failed"}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 410 on each attempt 3`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"attempt_limit"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 429 on each attempt 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":429,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":1}",
+    "info {"event":"delivery_retry","stage":"requeued","attempt":2,"delay_seconds":126}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "retry",
+      {
+        "delaySeconds": 126,
+      },
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 429 on each attempt 2`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":429,"push_type":"alert","server_error_count":0,"auth_error_count":0,"throttled_count":1}",
+    "error {"event":"apns_delivery_exhausted","outcome":"retry"}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 429 on each attempt 3`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"attempt_limit"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 500 on each attempt 1`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":500,"push_type":"alert","server_error_count":1,"auth_error_count":0,"throttled_count":0}",
+    "info {"event":"delivery_retry","stage":"requeued","attempt":2,"delay_seconds":1899}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "retry",
+      {
+        "delaySeconds": 1899,
+      },
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 500 on each attempt 2`] = `
+{
+  "logs": [
+    "info {"event":"apns_response","status":500,"push_type":"alert","server_error_count":1,"auth_error_count":0,"throttled_count":0}",
+    "error {"event":"apns_delivery_exhausted","outcome":"retry"}",
+  ],
+  "queued": [],
+  "requests": [
+    {
+      "age": 0,
+      "body": {
+        "aps": {
+          "alert": {
+            "loc-key": "You have a new notification.",
+          },
+          "sound": "default",
+        },
+        "event_type": "mention",
+        "post_id": "1",
+        "route_id": "3b241101-e2bb-4255-8caf-4136c566a962",
+      },
+      "claim": {
+        "iss": "TESTTEAM01",
+      },
+      "expiresIn": 30,
+      "header": "{"alg":"ES256","kid":"TESTKEY001"}",
+      "headers": {
+        "apns-collapse-id": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "apns-priority": "10",
+        "apns-push-type": "alert",
+        "apns-topic": "com.twitter-studio.Tweetbox",
+        "content-type": "application/json",
+      },
+      "method": "POST",
+      "redirect": "manual",
+      "scheme": "bearer ",
+      "signature": 86,
+      "url": "https://api.sandbox.push.apple.com/3/device/<token>",
+    },
+  ],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;
+
+exports[`The retry queue in Swift > handles the status 500 on each attempt 3`] = `
+{
+  "logs": [
+    "info {"event":"delivery_discarded","reason":"attempt_limit"}",
+  ],
+  "queued": [],
+  "requests": [],
+  "result": [
+    [
+      0,
+      "ack",
+    ],
+  ],
+}
+`;

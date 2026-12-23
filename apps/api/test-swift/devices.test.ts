@@ -8,6 +8,7 @@ import { rateLimitKeyOf } from "../src/security/rate-limit";
 import { enrollNewDevice } from "../test/helpers/api";
 import { signingConfiguration } from "../test/helpers/apns";
 import swiftEntry from "./support/entry";
+import { expectSame } from "./support/recorded";
 import {
   bearer,
   challengeFor,
@@ -471,7 +472,7 @@ describe("Device requests in Swift", () => {
     }));
 
     expect(ts?.status).toBe(status);
-    expect(swift).toEqual(ts);
+    expectSame(swift, ts, { device: ts?.body.device_id });
   });
 
   function ring(change: object) {
@@ -555,7 +556,7 @@ describe("Device requests in Swift", () => {
       await send("typescript", method, path, { headers: bearer(owner), body }),
       await send("swift", method, path, { headers: bearer(owner), body }),
     ];
-    expect(swift).toEqual(ts);
+    expectSame(swift, ts);
   });
 
   it.each([{}, { code: 1 }, { code: "" }, { code: "c".repeat(64) }, { code: "c".repeat(65) }])(
@@ -569,9 +570,15 @@ describe("Device requests in Swift", () => {
         await send("typescript", "POST", path, { headers: bearer(owner), body }),
         await send("swift", "POST", path, { headers: bearer(owner), body }),
       ];
-      expect(swift).toEqual(ts);
+      expectSame(swift, ts);
       const half = observed.steps.length / 2;
-      expect(observed.steps.slice(half)).toEqual(observed.steps.slice(0, half));
+      expectSame(observed.steps.slice(half), observed.steps.slice(0, half), {
+        session: (
+          await env.DB.prepare("SELECT id FROM sessions WHERE installation_id = ?1")
+            .bind(owner.enrolled.installation_id)
+            .first<{ id: string }>()
+        )?.id,
+      });
     },
   );
 });

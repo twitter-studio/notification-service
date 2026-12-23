@@ -2,7 +2,10 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PushGateway, PushOutcome } from "../src/notifications/push";
 import { MAX_EVENT_AGE_MS } from "../src/routes/notifications";
+import { loadDeviceTokenKeys, openDeviceToken } from "../src/security/device-token";
+import { toBase64Url } from "../src/security/encoding";
 import { topic, withDevice } from "./support/device";
+import { expectSame } from "./support/recorded";
 import {
   bearer,
   type Owner,
@@ -56,6 +59,8 @@ async function observe(version: Version, owner: Owner, request: () => ReturnType
   [logs, pushes, observed.steps] = [[], [], []];
   const response = await request();
   const rows = async (sql: string) => (await env.DB.prepare(sql).bind(id).all()).results;
+  const midnight = Date.now() - (Date.now() % 86_400_000);
+  const usage = await rows("SELECT window_start, count FROM relay_usage WHERE account_id = ?1");
   return {
     version,
     ...response,
@@ -63,17 +68,73 @@ async function observe(version: Version, owner: Owner, request: () => ReturnType
     steps: observed.steps,
     pushes: pushes.map(([target, notification]) => ({ target, notification })),
     dedup: await rows("SELECT event_key, state FROM delivery_dedup WHERE account_id = ?1"),
-    usage: await rows("SELECT window_start, count FROM relay_usage WHERE account_id = ?1"),
+    usage: usage.map(({ window_start: start, count }) => ({
+      sinceMidnight: Number(start) - midnight,
+      count,
+    })),
   };
+}
+type Seen = Omit<Awaited<ReturnType<typeof observe>>, "version">;
+/** The values in what a request did that differ between runs. */
+const randomIn = (owner: Owner, { pushes, dedup }: Pick<Seen, "pushes" | "dedup">) => {
+  const [target] = pushes.map(({ target }) => target);
+  return {
+    account: owner.enrolled.account_id,
+    credential: owner.enrolled.relay_credential_id,
+    installation: owner.enrolled.installation_id,
+    device: target?.deviceId,
+    token: target?.apnsToken,
+    ciphertext: target?.registrationCiphertext,
+    fingerprint: target?.tokenFingerprint,
+    eventKey: dedup.map((row) => String(row.event_key))[0] ?? pushes[0]?.notification.eventKey,
+  };
+};
+/**
+ * The snapshots hide random values, so check here that each push names the registered device, its token as
+ * stored, and the key of the event.
+ */
+async function expectRegisteredTarget(owner: Owner, { pushes, dedup, text }: Seen) {
+  const { account_id: accountId, installation_id: installationId } = owner.enrolled;
+  const keys = await loadDeviceTokenKeys(env);
+  const { event_id: eventId } = JSON.parse(text || "{}") as { event_id?: string };
+  const message = ["twitter-studio/event-key/v1", accountId, eventId].join("\n");
+  const signed = await crypto.subtle.sign(
+    "HMAC",
+    keys.fingerprintKey,
+    new TextEncoder().encode(message),
+  );
+  const eventKey = toBase64Url(new Uint8Array(signed));
+  if (eventId !== undefined) for (const row of dedup) expect(row.event_key).toBe(eventKey);
+  const device = await env.DB.prepare("SELECT * FROM devices WHERE installation_id = ?1")
+    .bind(installationId)
+    .first<Record<string, string>>();
+  for (const { target, notification } of pushes) {
+    const stored = {
+      ciphertext: device?.apns_token_ciphertext,
+      fingerprint: device?.token_fingerprint,
+      installationId,
+      apnsEnvironment: device?.apns_environment,
+      topic: device?.topic,
+    };
+    expect(target).toMatchObject({
+      accountId,
+      deviceId: device?.id,
+      registrationCiphertext: stored.ciphertext,
+      tokenFingerprint: stored.fingerprint,
+      apnsToken: await openDeviceToken(keys, stored as Parameters<typeof openDeviceToken>[1]),
+    });
+    if (eventId !== undefined) expect(notification.eventKey).toBe(eventKey);
+  }
 }
 async function compare(owner: Owner, request: (version: Version) => ReturnType<typeof send>) {
   const { version: _, ...ts } = await observe("typescript", owner, () => request("typescript"));
   const { version: __, ...swift } = await observe("swift", owner, () => request("swift"));
-  expect(swift).toEqual(ts);
+  await expectRegisteredTarget(owner, swift);
+  expectSame(swift, ts, randomIn(owner, ts));
   // APNs receives the payload as text, so the order of its fields should match too.
   const payloads = ({ pushes }: typeof ts) =>
     JSON.stringify(pushes.map(({ notification }) => notification.payload));
-  expect(payloads(swift)).toBe(payloads(ts));
+  expectSame(payloads(swift), payloads(ts));
   return ts;
 }
 
@@ -603,7 +664,7 @@ describe("Relay credentials in Swift", () => {
       await send("swift", "POST", "/v1/notifications", { headers }),
     ];
     expect(ts.status).toBe(401);
-    expect(swift).toEqual(ts);
+    expectSame(swift, ts);
   });
 
   it.each(versions)("records the last use once an hour in %s", async (version) => {
@@ -646,13 +707,15 @@ describe("POST /v1/notifications/test in Swift", () => {
     ["no configuration", async () => ({ kind: "not_configured" }), 503],
     ["an error", () => Promise.reject(new Error("secret")), 503],
   ])("reports %s like the TypeScript version", async (_, result, status) => {
-    const { owner } = await withDevice();
+    const device = await withDevice();
+    const { owner } = device;
     outcome = result;
     const [ts, swift] = [
       await observe("typescript", owner, () => test("typescript", owner)),
       await observe("swift", owner, () => test("swift", owner)),
     ].map(({ version: _, pushes, ...rest }) => ({
       ...rest,
+      random: randomIn(owner, { pushes, dedup: [] }),
       // The key belongs to a random event.
       pushes: pushes.map(({ target, notification }) => ({
         target,
@@ -661,7 +724,16 @@ describe("POST /v1/notifications/test in Swift", () => {
       })),
     }));
     expect(ts?.status).toBe(status);
-    expect(swift).toEqual(ts);
+    if (swift) await expectRegisteredTarget(owner, { ...swift, pushes: [] });
+    for (const { target } of swift?.pushes ?? [])
+      expect(target).toMatchObject({
+        accountId: owner.enrolled.account_id,
+        deviceId: device.deviceId,
+        apnsToken: device.token,
+        tokenFingerprint: device.fingerprint,
+      });
+    const { random, ...recorded } = ts ?? {};
+    expectSame({ ...swift, random: undefined }, { ...recorded, random: undefined }, random);
     expect(swift?.pushes).toHaveLength(1);
   });
 

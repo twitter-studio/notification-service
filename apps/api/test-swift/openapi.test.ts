@@ -341,6 +341,8 @@ describe("Request bodies", () => {
       const create = async () => (await Promise.all(bodies[name]?.(owner) ?? [])) as Body[];
       const wrong: string[] = [];
       const stricter = new Set<string>();
+      /** The status that the TypeScript version gave each change. Dates differ between runs. */
+      const recorded: [string, number | undefined][] = [];
       let [accepted, rejected] = [0, 0];
       const body = (await create())[index] ?? {};
       for (const [label, apply] of changes(schema)) {
@@ -355,6 +357,7 @@ describe("Request bodies", () => {
           answers.push(status);
         }
         const [typescript, swift] = answers;
+        recorded.push([label.replace(/"\d{4}-\d\d-\d/, '"<date>'), typescript]);
         if (isValid) accepted++;
         else rejected++;
         if (isValid && swift === 422 && !label.includes("\\u0000"))
@@ -365,6 +368,7 @@ describe("Request bodies", () => {
         if (swift !== typescript) wrong.push(`${label}: TypeScript ${typescript}, Swift ${swift}`);
       }
       expect(wrong).toEqual([]);
+      expect(recorded).toMatchSnapshot();
       expect([...stricter].sort()).toEqual(
         (stricterThanSchema[name] ?? []).filter(
           (field) => body.type === undefined || field.startsWith(`${body.type} `),
