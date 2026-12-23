@@ -33,7 +33,7 @@ export default defineConfig(async ({ mode }) => {
     plugins: [
       ...(isSwift ? [swiftModules] : []),
       cloudflareTest({
-        ...(isSwift ? { main: "./src/swift/index.ts" } : {}),
+        ...(isSwift ? { main: "./test-swift/support/entry.ts" } : {}),
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
           outboundService: (request) => {

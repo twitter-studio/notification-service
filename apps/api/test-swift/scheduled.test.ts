@@ -6,8 +6,8 @@ import {
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import typescript from "../src/index";
-import swift from "../src/swift/index";
 import { testHash } from "../test/db/helpers";
+import swift from "./support/entry";
 
 // Runs both complete Workers on the same rows and compares the queries, the logs, and what is left.
 const workers = { typescript, swift };

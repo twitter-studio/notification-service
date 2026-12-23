@@ -18,7 +18,7 @@ type Content = Record<string, { schema: Schema }>;
 export type Operation = {
   method: string;
   path: string;
-  security?: unknown;
+  security?: Record<string, unknown>[];
   requestBody?: { content: Content };
   responses: Record<
     string,
@@ -56,7 +56,7 @@ const known = new Set<string>([
 ]);
 const formats: Record<string, RegExp> = {
   uuid: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,
-  "date-time": /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z$/,
+  "date-time": /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/,
 };
 const typeOf = (value: unknown) => {
   if (value === null) return "null";
@@ -107,7 +107,9 @@ export const answered = new Set<string>();
 
 /** Throws if openapi.json does not allow this response of the Swift version. */
 export async function checkResponse(request: Request, response: Response) {
-  const { pathname } = new URL(request.url);
+  // Paths may be escaped, and some of the tests send malformed escapes.
+  const { pathname: escaped } = new URL(request.url);
+  const pathname = /%(?![0-9a-f]{2})|%[89a-f]/i.test(escaped) ? escaped : decodeURI(escaped);
   const method = request.method === "HEAD" ? "GET" : request.method;
   const operation = operations.find(
     (operation) =>
@@ -127,7 +129,8 @@ export async function checkResponse(request: Request, response: Response) {
   if (!expected) return fail("unknown status");
   for (const [name, { required, schema }] of Object.entries(expected.headers ?? {})) {
     const value = headers.get(name);
-    if (value === null ? required : violations(schema, Number(value)).length > 0)
+    const parsed = value !== null && /^\d+$/.test(value) ? Number(value) : value;
+    if (value === null ? required : violations(schema, parsed).length > 0)
       fail(`${name}: ${value}`);
   }
   const text = await response.clone().text();
@@ -139,6 +142,8 @@ export async function checkResponse(request: Request, response: Response) {
   const [type, { schema }] = content;
   if (headers.get("Content-Type") !== type) fail(`Content-Type: ${headers.get("Content-Type")}`);
   if (request.method === "HEAD") return;
-  const found = violations(schema, JSON.parse(text), true);
+  const body = JSON.parse(text);
+  const found = violations(schema, body, true);
+  if (type === "application/problem+json" && body.status !== status) found.push("another status");
   if (found.length > 0) fail(found.join(", "));
 }

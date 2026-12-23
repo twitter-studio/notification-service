@@ -31,8 +31,8 @@ import {
   versions,
 } from "./support/versions";
 
-// The app's client is generated from openapi.json. `support/relay.ts` checks every response of the Swift
-// version against it, in all tests.
+// The app's client is generated from openapi.json. `support/relay.ts` and `support/entry.ts` check every
+// response of the Swift version against it, in all tests.
 let owner: Owner;
 let code = "";
 beforeEach(async () => {
@@ -131,8 +131,13 @@ const bodies: Record<string, (owner: Owner) => Promise<object>[]> = {
 
 const idOf = ({ path }: Operation, { enrolled }: Owner) =>
   (path.startsWith("/v1/devices") ? enrolled.installation_id : enrolled.relay_credential_id) ?? "";
-const headersOf = ({ path, security }: Operation, owner: Owner) =>
-  security === undefined ? {} : path === "/v1/notifications" ? relayBearer(owner) : bearer(owner);
+const schemes: Record<string, (owner: Owner) => Record<string, string>> = {
+  session: bearer,
+  relay: relayBearer,
+};
+const schemeOf = ({ security }: Operation) => Object.keys(security?.[0] ?? {})[0];
+const headersOf = (operation: Operation, owner: Owner) =>
+  schemes[schemeOf(operation) ?? ""]?.(owner) ?? {};
 type Named = Operation & { operationId: string };
 const named = operations as Named[];
 const withBody = named.filter(({ requestBody }) => requestBody);
@@ -200,6 +205,11 @@ it.each(named.map((operation) => [operation.operationId, operation] as const))(
     const { status, headers } = await call("swift", operation, { headers: {}, body });
     expect(status === 401).toBe(operation.security !== undefined);
     expect("www-authenticate" in headers).toBe(operation.security !== undefined);
+    for (const [scheme, authorize] of Object.entries(schemes)) {
+      if (operation.security === undefined || scheme === schemeOf(operation)) continue;
+      const other = await call("swift", operation, { headers: authorize(owner), body });
+      expect(other.status, scheme).toBe(401);
+    }
   },
 );
 
@@ -215,6 +225,39 @@ it.each(
 type Body = Record<string, unknown>;
 type Change = [label: string, apply: (body: Body) => Body];
 
+/** Values on both sides of each rule. A new or changed pattern needs its own. */
+const samples: Record<string, string[]> = {
+  "^[A-Za-z0-9._:-]{1,128}$": ["a", "._:-Z9", "a".repeat(128), "a".repeat(129), "a/", "a\n"],
+  "^[1-9][0-9]{0,18}$": ["1", "9".repeat(19), "9".repeat(20), "0", "01", "1a", "1\n"],
+  "^[A-Za-z0-9_]{1,15}$": ["_", "a".repeat(15), "a".repeat(16), "a-", "@a", "a\n"],
+  "^[A-Za-z0-9_-]+$": ["-_Az09".repeat(8), `${"A".repeat(40)}=`, `${"A".repeat(40)}+`],
+  uuid: ["3b241101-e2bb-4255-8caf-4136c566a962", "3b241101e2bb42558caf4136c566a962", "x"],
+  "date-time": [
+    new Date().toISOString(),
+    new Date().toISOString().replace(/\.\d+/, ""),
+    new Date().toISOString().replace("Z", ""),
+    new Date().toISOString().slice(0, 16).concat("Z"),
+    new Date().toISOString().replace("T", " "),
+    "2026-12-23",
+  ],
+};
+const samplesOf = ({ pattern, format }: Schema) =>
+  [pattern, format].flatMap((rule) => {
+    if (rule === undefined) return [];
+    const found = samples[rule];
+    if (!found) throw new Error(`No samples for ${rule}`);
+    return found;
+  });
+
+/** The shortest object that the schema allows, so that a nested change is the only one. */
+const smallest = (schema: Schema): Body =>
+  Object.fromEntries(
+    (schema.required ?? []).map((name) => {
+      const property = resolve(schema.properties?.[name] ?? {});
+      return [name, property.enum?.[0] ?? "A".repeat(property.minLength ?? 1)];
+    }),
+  );
+
 /** One change around each limit in the schema. `violations` tells which results are valid. */
 function* changes(input: Schema): Generator<Change> {
   const schema = resolve(input);
@@ -223,6 +266,7 @@ function* changes(input: Schema): Generator<Change> {
     const property = resolve(reference);
     yield [`no ${name}`, ({ [name]: _, ...rest }) => rest];
     const values: unknown[] = [null, 1, true, "", "\u0000", "é", [], {}, ...(property.enum ?? [])];
+    values.push(...samplesOf(property));
     for (const limit of [property.minLength, property.maxLength])
       if (limit !== undefined)
         for (const length of [limit - 1, limit, limit + 1])
@@ -236,15 +280,16 @@ function* changes(input: Schema): Generator<Change> {
       for (const [label, apply] of changes(property))
         yield [
           `${name}.${label}`,
-          (body) => ({ ...body, [name]: apply((body[name] ?? {}) as Body) }),
+          (body) => ({ ...body, [name]: apply((body[name] ?? smallest(property)) as Body) }),
         ];
   }
 }
 
 /**
- * Fields with rules that openapi.json only describes, such as the format of a key or which fields belong to
- * an event. Everything else that the schema allows must not get 422. Text with a control character is also
- * refused.
+ * Fields with rules that the schemas do not express, such as the format of a key or which fields belong to an
+ * event. No other change here may get 422 if the schema allows it. For these fields, a longer `maxLength` in
+ * openapi.json would go unnoticed. Not tried here: both versions also refuse outer spaces in display text,
+ * UUIDs of an unknown version, and dates that do not exist.
  */
 const stricterThanSchema: Record<string, string[]> = {
   enroll: ["public_key"],
@@ -252,21 +297,35 @@ const stricterThanSchema: Record<string, string[]> = {
   verifyDevice: ["code"],
   relayNotification: [
     "dm dm_preview",
+    "dm event_id",
     "dm follower_image",
     "dm follower_name",
+    "dm follower_username",
+    "dm post_id",
+    "dm preview",
     "dm type",
     "follow dm_preview",
     "follow follower_image",
     "follow follower_username",
+    "follow post_id",
+    "follow preview",
     "follow type",
     "mention dm_preview",
     "mention follower_image",
     "mention follower_name",
+    "mention follower_username",
     "mention post_id",
     "mention preview.author_image",
     "mention type",
   ],
 };
+
+/** The changed field after the type of the event. Without the fields inside one that the event lacks. */
+function fieldOf(label: string, body: Body) {
+  const path = label.replace(/:.*|\bno /g, "");
+  const [field = ""] = path.split(".");
+  return `${body.type ?? ""} ${field in body ? path : field}`.trim();
+}
 
 describe("Request bodies", () => {
   // The events come one by one, because their changes take the longest.
@@ -286,10 +345,11 @@ describe("Request bodies", () => {
       const body = (await create())[index] ?? {};
       for (const [label, apply] of changes(schema)) {
         const isValid = violations(schema, apply(body)).length === 0;
-        // Keep the account for the next change.
-        if (isValid && name === "deleteNotificationAccount") continue;
+
         const answers = [];
         for (const version of versions) {
+          // A valid body deletes the account.
+          if (name === "deleteNotificationAccount") ({ owner } = await withDevice());
           const fresh = isValid ? (await create())[index] : body;
           const { status } = await call(version, operation, { body: apply(fresh ?? {}) });
           answers.push(status);
@@ -298,9 +358,10 @@ describe("Request bodies", () => {
         if (isValid) accepted++;
         else rejected++;
         if (isValid && swift === 422 && !label.includes("\\u0000"))
-          stricter.add(`${body.type ?? ""} ${label.replace(/^no |:.*/g, "")}`.trim());
+          stricter.add(fieldOf(label, body));
         // A long App Attest proof can exceed the limit of the whole body first.
         if (!isValid && swift !== 422 && swift !== 413) wrong.push(`${label}: Swift ${swift}`);
+        if (isValid && (swift ?? 500) >= 500) wrong.push(`${label}: Swift ${swift}`);
         if (swift !== typescript) wrong.push(`${label}: TypeScript ${typescript}, Swift ${swift}`);
       }
       expect(wrong).toEqual([]);
@@ -310,7 +371,7 @@ describe("Request bodies", () => {
         ),
       );
       expect(rejected).toBeGreaterThan(5);
-      if (name !== "deleteNotificationAccount") expect(accepted).toBeGreaterThan(0);
+      expect(accepted).toBeGreaterThan(0);
     },
     20_000,
   );
@@ -321,6 +382,7 @@ describe("Request bodies", () => {
       const headers = headersOf(operation, owner);
       const type = { ...headers, "Content-Type": "text/plain" };
       expect((await call("swift", operation, { headers: type, body: {} })).status).toBe(415);
+      expect((await call("swift", operation, { headers })).status).toBe(400);
       const large = { a: "a".repeat(100_000) };
       expect((await call("swift", operation, { headers, body: large })).status).toBe(413);
     },
@@ -341,6 +403,14 @@ describe("The check itself", () => {
     ["an unknown field", () => check({ ...body, extra: 1 })],
     ["another type", () => check({ ...body, device: "x" })],
     ["an unknown status", () => check(body, { status: 201 })],
+    [
+      "a problem with another status",
+      () =>
+        check(
+          { type: "about:blank", title: "t", status: 400, request_id: "r" },
+          { status: 401, headers: { "Content-Type": "application/problem+json" } },
+        ),
+    ],
     ["another content type", () => check(body, { headers: { "Content-Type": "text/plain" } })],
     [
       "a missing header",

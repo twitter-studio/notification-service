@@ -3,9 +3,9 @@ import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import typescript from "../src/index";
 import { fromBase64Url } from "../src/security/encoding";
-import swift from "../src/swift/index";
 import { signingConfiguration } from "../test/helpers/apns";
 import { topic, withDevice } from "./support/device";
+import swift from "./support/entry";
 import { bearer, type Owner, run, versions } from "./support/versions";
 
 // Runs both complete Workers. Only APNs, the queue, and the rate limits are replaced.

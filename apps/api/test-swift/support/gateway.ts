@@ -1,7 +1,7 @@
 import { createExecutionContext } from "cloudflare:test";
 import { vi } from "vitest";
 import { ApnsPushGateway as TypeScriptGateway } from "../../src/apns/gateway";
-import swift from "../../src/swift/index";
+import swift from "./entry";
 
 export * from "../../src/apns/gateway";
 
