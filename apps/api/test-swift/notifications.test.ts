@@ -1,11 +1,8 @@
 import { env } from "cloudflare:workers";
-import { createDb, registerDeviceToken } from "@notification-service/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PushGateway, PushOutcome } from "../src/notifications/push";
 import { MAX_EVENT_AGE_MS } from "../src/routes/notifications";
-import { loadDeviceTokenKeys, sealDeviceToken } from "../src/security/device-token";
-import { consumedChallenge } from "../test/db/helpers";
-import { enrollNewDevice } from "../test/helpers/api";
+import { topic, withDevice } from "./support/device";
 import {
   bearer,
   type Owner,
@@ -16,29 +13,6 @@ import {
   type Version,
   versions,
 } from "./support/versions";
-
-const topic = env.APNS_TOPICS;
-
-/** Adds a verified device, whose token the TypeScript version encrypted. */
-async function withDevice() {
-  const owner = await enrollNewDevice();
-  const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-  const { account_id: accountId, installation_id: installationId } = owner.enrolled;
-  const binding = { installationId, apnsEnvironment: "sandbox" as const, topic };
-  const sealed = await sealDeviceToken(await loadDeviceTokenKeys(env), token, binding);
-  const registered = await registerDeviceToken(createDb(env.DB), {
-    accountId,
-    ...binding,
-    apnsTokenCiphertext: sealed.ciphertext,
-    tokenFingerprint: sealed.fingerprint,
-    challenge: consumedChallenge(),
-  });
-  if (registered.kind !== "registered") throw new Error("not registered");
-  await run("UPDATE devices SET verified_at = 5 WHERE id = ?1", registered.deviceId);
-  return { owner, token, deviceId: registered.deviceId };
-}
 
 const event = (change: object = {}) => ({
   event_id: "event-1",

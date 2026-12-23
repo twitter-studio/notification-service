@@ -501,8 +501,8 @@ describe("Device requests in Swift", () => {
 
   it("signs one APNs JWT for several pushes", async () => {
     const authorizations: (string | null)[] = [];
-    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (_, init) => {
-      authorizations.push(new Headers(init?.headers).get("authorization"));
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      authorizations.push(new Request(input, init).headers.get("authorization"));
       return new Response(null, { status: 200 });
     });
     const bindings = { ...env, APNS_PROVIDER_KEYS: (await signingConfiguration()).json };

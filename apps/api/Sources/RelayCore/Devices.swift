@@ -35,7 +35,7 @@ struct Device {
 /// Registration, verification, and pausing of the caller's device (ADR-0008). Each installation has one
 /// device, so the ID in the path is the installation ID.
 enum Devices {
-  private static let verificationLifetimeMilliseconds: Int64 = 10 * 60 * 1000
+  static let verificationLifetimeMilliseconds: Int64 = 10 * 60 * 1000
 
   private struct Registration {
     let token, environment, topic: String
@@ -64,7 +64,9 @@ enum Devices {
   }
 
   /// `PUT /v1/devices/{id}`
-  static func register(_ id: String, _ request: Request, _ env: Env) async throws -> Response {
+  static func register(
+    _ id: String, _ request: Request, _ env: Env, _ gateway: PushGateway
+  ) async throws -> Response {
     let session = try await Session.require(request, env)
     guard id.isUUID else { throw Problem.invalidBody }
     let body = try Registration(request.json())
@@ -103,7 +105,9 @@ enum Devices {
     {
       let code = try await BearerToken(.verification)
       if try await storeCode(code.hash, deviceID, sealed, binding, session, now: now, database) {
-        isSent = try await sendCode(code, to: token, deviceID, sealed, binding, env)
+        let device = DeliveryDevice(
+          id: deviceID, ciphertext: sealed.ciphertext, fingerprint: sealed.fingerprint, binding: binding)
+        isSent = try await gateway.sendVerification(VerificationPush(device: device, token: token, code: code.text), env)
       }
     }
 
@@ -148,10 +152,12 @@ enum Devices {
 
   /// The single APNs topic (bundle ID) for registration and delivery.
   static func configuredTopic(_ env: Env) -> String? {
-    guard let topic = try? env.string("APNS_TOPICS"),
-      topic.matches(1...255, { isLetterOrDigit($0) || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "-") })
-    else { return nil }
+    guard let topic = try? env.string("APNS_TOPICS"), isTopic(topic) else { return nil }
     return topic
+  }
+
+  static func isTopic(_ text: String) -> Bool {
+    text.matches(1...255) { isLetterOrDigit($0) || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "-") }
   }
 
   /// Returns 404 for other installations whether or not they exist.
@@ -162,28 +168,6 @@ enum Devices {
   /// Hides the fingerprint from the rate limiter.
   private static func shortHash(of text: String) async throws -> String {
     hex(try await SHA256.hash(Array(text.utf8)).prefix(16))
-  }
-
-  /// The TypeScript gateway sends it until APNs moves to Swift (`src/swift/relay.ts`, ADR-0017).
-  private static func sendCode(
-    _ code: BearerToken, to token: DeviceToken, _ deviceID: String, _ sealed: SealedDeviceToken,
-    _ binding: DeviceBinding, _ env: Env
-  ) async throws -> Bool {
-    let push: JSON = [
-      "deviceId": .string(deviceID),
-      "tokenFingerprint": .string(sealed.fingerprint),
-      "registrationCiphertext": .string(sealed.ciphertext),
-      "apnsToken": .string(token.text),
-      "apnsEnvironment": .string(binding.environment),
-      "topic": .string(binding.topic),
-      "code": .string(code.text),
-    ]
-    let request = try Request(method: .post, url: "https://apns.invalid/verification", body: Array(push.text.utf8))
-    let response = try await env.service("APNS_GATEWAY").fetch(request)
-    guard response.status.code == 200, let isSent = try? JSON.parse(response.text).bool else {
-      throw WorkersError.unexpectedValue("APNS_GATEWAY")
-    }
-    return isSent
   }
 }
 

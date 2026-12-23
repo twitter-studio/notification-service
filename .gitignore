@@ -21,3 +21,4 @@ key.txt
 # Swift build output.
 .build/
 apps/api/src/swift/generated/
+apps/api/test-swift/generated/

@@ -7,9 +7,9 @@ enum Notifications {
   private static let maximumAge: Int64 = (7 - 1) * 24 * 60 * 60 * 1000 - maximumClockSkew
 
   /// `POST /v1/notifications`, from the user's Worker (design §4, ADR-0009).
-  static func relay(_ request: Request, _ env: Env, _ context: ExecutionContext, requestID: String) async throws
-    -> Response
-  {
+  static func relay(
+    _ request: Request, _ env: Env, _ context: ExecutionContext, _ gateway: PushGateway, requestID: String
+  ) async throws -> Response {
     let credential = try await RelayCredential.require(request, env, context, requestID: requestID)
     // Count before validating the body, to include malformed ones.
     try await enforceRateLimit(env, "RELAY_RATE_LIMITER", key: "relay:\(credential.accountID)")
@@ -40,10 +40,9 @@ enum Notifications {
       throw Problem(409, "Conflict", "The event is being processed.", headers: [.retryAfter: "30"])
     }
 
-    let gateway = PushGateway(accountID: credential.accountID, authority: .relay(credentialID: credential.id), env: env)
     let outcomes: JSONObject
     do {
-      outcomes = try await deliver(event.payload, eventKey: ledger.eventKey, to: devices, keys, gateway, ledger.database)
+      outcomes = try await deliver(event.payload, credential, ledger, to: devices, keys, gateway, env)
     } catch {
       // Remove the record so that a retry is accepted. Devices that already received the event get it
       // again.
@@ -98,16 +97,12 @@ enum Notifications {
 
   /// Returns how many devices had each outcome.
   private static func deliver(
-    _ payload: JSON, eventKey: String, to devices: [DeliveryDevice], _ keys: DeviceTokenKeys, _ gateway: PushGateway,
-    _ database: D1Database
+    _ payload: JSON, _ credential: RelayCredential, _ ledger: EventLedger, to devices: [DeliveryDevice],
+    _ keys: DeviceTokenKeys, _ gateway: PushGateway, _ env: Env
   ) async throws -> JSONObject {
     var outcomes = JSONObject()
     func count(_ outcome: String) { outcomes[outcome] = JSON((outcomes[outcome]?.integer ?? 0) + 1) }
-    // Ends before the lease, so that a request that takes over does not deliver at the same time.
-    guard let budget = Int64(try gateway.env.string("SEND_BUDGET_MS")) else {
-      throw WorkersError.unexpectedValue("SEND_BUDGET_MS")
-    }
-    let deadline = JavaScript.now() + budget
+    let deadline = JavaScript.now() + gateway.deliveryMilliseconds(env)
     for device in devices {
       let remaining = deadline - JavaScript.now()
       guard remaining > 0 else {
@@ -119,16 +114,23 @@ enum Notifications {
         count("unreadable")
         continue
       }
-      let outcome = try await gateway.send(
-        payload, eventKey: eventKey, to: device, token, timeoutMilliseconds: remaining)
+      let push = Push(
+        accountID: credential.accountID, authority: .relay(credentialID: credential.id), device: device, token: token,
+        eventKey: ledger.eventKey, payload: payload)
+      let outcome = try await gateway.send(push, remaining, env)
       count(outcome.name)
-      if case .invalidToken(let before) = outcome { try await device.invalidate(before: before, database) }
+      if case .invalidToken(let before) = outcome { try await device.invalidate(before: before, ledger.database) }
     }
     return outcomes
   }
 
+  static let testPayload: JSON = [
+    "aps": ["alert": ["loc-key": "You have a new notification."], "sound": "default"],
+    "event_type": "test",
+  ]
+
   /// `POST /v1/notifications/test`, a fixed notification to the caller's own device (ADR-0012).
-  static func test(_ request: Request, _ env: Env) async throws -> Response {
+  static func test(_ request: Request, _ env: Env, _ gateway: PushGateway) async throws -> Response {
     let session = try await Session.require(request, env)
     guard try isPublicOperationEnabled(env, "PUBLIC_DELIVERY_ENABLED") else { throw Problem.deliveryPaused }
     try await enforceRateLimit(env, "INSTALLATION_RATE_LIMITER", key: "test-notification:\(session.installationID)")
@@ -141,16 +143,10 @@ enum Notifications {
     let keys = try await DeviceTokenKeys(env)
     let token = try await keys.open(device)
     let eventKey = try await keys.eventKey(accountID: session.accountID, eventID: JavaScript.randomUUID())
-    let gateway = PushGateway(
-      accountID: session.accountID, authority: .installation(id: session.installationID), env: env)
-    let payload: JSON = [
-      "aps": ["alert": ["loc-key": "You have a new notification."], "sound": "default"],
-      "event_type": "test",
-    ]
-    guard
-      let outcome = try? await gateway.send(
-        payload, eventKey: eventKey, to: device, token, timeoutMilliseconds: 10_000)
-    else { throw Problem.unavailable }
+    let push = Push(
+      accountID: session.accountID, authority: .installation(id: session.installationID), device: device, token: token,
+      eventKey: eventKey, payload: testPayload)
+    guard let outcome = try? await gateway.send(push, 10_000, env) else { throw Problem.unavailable }
     switch outcome {
     case .sent, .queued: return .json(["status": .string(outcome.name)])
     case .invalidToken(let before): try await device.invalidate(before: before, database)

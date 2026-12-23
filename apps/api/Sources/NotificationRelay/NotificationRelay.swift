@@ -7,7 +7,16 @@ struct NotificationRelay: Worker {
 
   func responseToOversizedBody(for request: HTTPRequest) -> Response { App.responseToOversizedBody(for: request) }
 
+  /// Leaves the runtime's message out of the log.
+  func responseToUnreadableBody(for request: HTTPRequest, error: WorkersError) -> Response {
+    App.responseToUnreadableBody(for: request)
+  }
+
   func fetch(_ request: Request, env: Env, context: ExecutionContext) async throws -> Response {
-    await App.handle(request, env, context)
+    await App.handle(request, env, context, .live)
+  }
+
+  func queue(_ batch: MessageBatch, env: Env, context: ExecutionContext) async throws {
+    try await RetryQueue.consume(batch, env)
   }
 }

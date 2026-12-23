@@ -10,8 +10,8 @@ import {
   challengeKeyFromEnv,
   issueChallenge,
 } from "../../src/security/challenge";
-import { createSwiftRelay } from "../../src/swift/relay";
 import type { enrollNewDevice } from "../../test/helpers/api";
+import { createSwiftRelay } from "./relay";
 
 const sendDeviceVerification = (push: DeviceVerificationPush) => observed.sendCode(push);
 const push: PushGateway = (...push) => observed.push(...push);

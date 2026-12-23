@@ -85,6 +85,33 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     expect(fixed).toBe(toBase64Url(new Uint8Array(32).fill(7)));
   });
 
+  it("hides why a body could not be read", async () => {
+    const answers = [];
+    const logs: unknown[] = [];
+    const spies = (["log", "info", "error"] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation((value) => void logs.push(value)),
+    );
+    for (const send of [typescript.fetch, swift.fetch]) {
+      const request = new Request("https://notification.test/v1/enrollments/challenge", {
+        method: "POST",
+        headers: json,
+        body: new ReadableStream({
+          pull: (controller) => controller.error(new Error("secret")),
+        }),
+      });
+      const response = await send(request as never, env, createExecutionContext());
+      const { request_id: id, ...body } = await response.json<Record<string, unknown>>();
+      expect(response.headers.get("X-Request-Id")).toBe(id);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      answers.push({ status: response.status, body });
+    }
+    for (const spy of spies) spy.mockRestore();
+
+    expect(answers[0]?.status).toBe(500);
+    expect(answers[1]).toEqual(answers[0]);
+    expect(JSON.stringify(logs)).not.toContain("secret");
+  });
+
   it("refuses JSON nested so deeply that it could exhaust the Wasm stack", async () => {
     const nested = (depth: number) =>
       `{"purpose":"enroll","x":${"[".repeat(depth)}${"]".repeat(depth)}}`;

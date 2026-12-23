@@ -1,0 +1,61 @@
+import type {
+  DeviceVerificationPush,
+  DeviceVerificationSender,
+} from "../../src/devices/verification";
+import type { OutgoingNotification } from "../../src/notifications/payload";
+import type { PushGateway, PushTarget } from "../../src/notifications/push";
+import type { AppAttestVerifier } from "../../src/security/app-attest/registration";
+import { startSwift } from "../../src/swift/host";
+import { relayHandler } from "../../src/swift/relay";
+import { instantiate } from "../generated/instantiate.js";
+import module from "../generated/TestRelay.wasm";
+
+const swift = await startSwift(module, instantiate);
+
+export type SwiftRelayOptions = {
+  appAttestVerifier: AppAttestVerifier;
+  gateway: () => { push: PushGateway; sendDeviceVerification: DeviceVerificationSender };
+  sendBudgetMs?: number;
+};
+
+/** Answers the pushes of TestRelay.swift. */
+function apnsService({ gateway }: SwiftRelayOptions) {
+  return {
+    async fetch(request: Request): Promise<Response> {
+      try {
+        const { push, sendDeviceVerification } = gateway();
+        if (new URL(request.url).pathname === "/verification")
+          return Response.json(
+            await sendDeviceVerification(await request.json<DeviceVerificationPush>()),
+          );
+        const { target, notification, timeout } = await request.json<{
+          target: PushTarget;
+          notification: OutgoingNotification;
+          timeout: number;
+        }>();
+        const signal = AbortSignal.timeout(timeout);
+        return Response.json(await push(target, notification, { signal }));
+      } catch {
+        return new Response(null, { status: 500 });
+      }
+    },
+  };
+}
+
+/** The Swift relay with the pushes that a test decides. */
+export function createSwiftRelay(options: SwiftRelayOptions) {
+  const relay = relayHandler(swift, options.appAttestVerifier);
+  return {
+    fetch: (request, env, context) =>
+      relay.fetch(
+        request,
+        Object.assign({}, env, {
+          APNS_GATEWAY: apnsService(options),
+          ...(options.sendBudgetMs === undefined
+            ? {}
+            : { SEND_BUDGET_MS: String(options.sendBudgetMs) }),
+        }),
+        context,
+      ),
+  } satisfies ExportedHandler<Env>;
+}

@@ -12,6 +12,9 @@ package enum JavaScript {
     return JSObject.global.Date.function!.new(Double(milliseconds)).toISOString!().string!
   }
 
+  /// From 0 up to but not including 1. Not for secrets.
+  static func random() -> Double { JSObject.global.Math.object!.random!().number! }
+
   package static func randomUUID() -> String { JSObject.global.crypto.object!.randomUUID!().string! }
 
   /// Nil if an escape is malformed or not UTF-8.

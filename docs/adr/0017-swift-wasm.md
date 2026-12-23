@@ -11,7 +11,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - Move one group of endpoints at a time into `apps/api/Sources`, next to the TypeScript version. `wrangler.jsonc` keeps deploying `src/index.ts` until everything has moved, so merging a step changes nothing in production. Switching the entry point needs the owner's approval.
 - Check each step by sending the same requests to both versions and comparing status, headers, body, and logs. `test-swift/parity.test.ts` does this in workerd.
 - Keep App Attest verification (ADR-0014) in TypeScript and call it from Swift. `src/swift/relay.ts` offers it like a service binding, which only the Swift program can reach. It covers `registrationProof`, so the encryption of the receipt stays there too. The owner decided this on 2026-12-22. Moving it needs certificate and CMS verification in Swift and a security review of its own.
-- Until APNs moves, Swift hands every push to the TypeScript gateway in the same way.
+- Test pushes through a second program, `TestRelay`, that contains the same code and lets a test decide what happens to a push. It is never deployed.
 - Keep the D1 schema, the format of queued jobs, stored ciphertext, and every signed message unchanged, so either version can run on the same data and a rollback stays possible.
 - Keep drizzle-kit for the schema and its migrations.
 - Build with Embedded Swift. Do not commit the compiled program. The Swift workflow builds it from source, separately from CI, because deployments wait for CI, and the deployment workflows must do the same before the switch.
@@ -23,15 +23,15 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - A JSON number of tens of thousands of digits gets 400. The TypeScript version ignores it in unknown fields.
 - Control characters in a header count as spaces, because swift-http-types replaces them. In `Content-Type`, only spaces and tabs may precede a parameter, not other Unicode spaces.
 - A display name or excerpt with the noncharacter U+FDD0 gets 422. The Swift version uses it to mark a lone surrogate, which a Swift string cannot hold.
+- After APNs answered, the Swift version believes the status even if the body breaks off. The TypeScript version takes that for a transport error, so a 200 would send the notification again.
 - A key ID of `__proto__` in the key settings is an ordinary ID. The TypeScript version ignores it.
 
 ## Open before the switch
 
 - `openapi.json` is generated from the zod schemas. It needs another source or a test against the Swift version.
-- The Swift entry point has no handlers for the retry queue and the scheduled jobs yet. Without them, delayed retries would be lost and old records would stay.
+- The Swift entry point has no handler for the scheduled jobs yet. Without them, old records would stay.
 - CPU time on Cloudflare, including the first request of an isolate. The user's Worker needed a warm-up while the script loads.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
-- The library reads the body before the relay's code runs. If reading fails, it answers with its own plain 500 and logs the runtime's error message, which this repository's rules forbid. The library needs a hook for this.
 - D1 behavior on Cloudflare. Tests use the local D1.
 
 ## Alternatives considered
