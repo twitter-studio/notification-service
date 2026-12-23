@@ -35,6 +35,12 @@ Success reports `sandbox_deployed` and the active version. The workflow verifies
 
 Re-run jobs is rejected for failed runs. Check the actual active version, settings and queue, then start a new manual run with fresh approval. A failed run may already have deployed. There is no automatic rollback.
 
+### Test the Swift version
+
+The sandbox can run the [Swift version](../docs/adr/0017-swift-wasm.md) of the relay. Follow the steps above, but select `swift` as the program and enter `deploy-swift:<full SHA>`. The push run of the Swift workflow for that SHA must have passed too. The workflow compiles the program again without credentials before the approval. Success reports `"program":"swift"`. The production workflow rejects this program.
+
+Both versions use the same database, secrets and format of queued jobs. To return, deploy with `typescript` as the program and `deploy:<full SHA>`.
+
 ### Required account routes
 
 In each environment, confirm all senders include the app-issued `route_id` UUID on every [relay event](../docs/adr/0009-relay-notifications.md), including Worker connection tests. Check that both the sender and APNs retry queues have drained before deploying the stricter relay. Missing or invalid routes cause a terminal 422 at intake and an `invalid_job` discard on retry. Only the app's installation test at `POST /v1/notifications/test` uses no route.

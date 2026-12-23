@@ -141,6 +141,54 @@ for (const [name, change] of [
   test(`blocks deployment with ${name}`, async () => {
     await assert.rejects(checkDeploymentGate(environment(), remote(change)), DeploymentFailure);
   });
+const swift = { DEPLOY_PROGRAM: "swift", DEPLOY_CONFIRMATION: `deploy-swift:${sha}` };
+test("deploys the Swift version to the sandbox only after its own workflow passed", async () => {
+  const paths = [];
+  const withSwift = (conclusion) => {
+    const r = remote((values) => {
+      const [run] = values[2].workflow_runs;
+      values.push({ workflow_runs: [{ ...run, conclusion }] });
+    });
+    const fetchImpl = (url, init) => {
+      paths.push(new URL(url).pathname);
+      return r.fetchImpl(url, init);
+    };
+    return checkDeploymentGate(environment(swift), { fetchImpl });
+  };
+  assert.equal((await withSwift("success")).program, "swift");
+  assert.match(paths[2], /\/ci\.yml\/runs$/);
+  assert.match(paths[3], /\/swift\.yml\/runs$/);
+  await assert.rejects(withSwift("failure"), DeploymentFailure);
+});
+for (const [name, change, publicProduction] of [
+  ["an ordinary confirmation", { DEPLOY_CONFIRMATION: `deploy:${sha}` }],
+  ["an unknown program", { DEPLOY_PROGRAM: "other" }],
+  ["an empty program", { DEPLOY_PROGRAM: "" }],
+  ["a confirmation without the program", { DEPLOY_PROGRAM: "typescript" }],
+  [
+    "a migration",
+    {
+      DEPLOY_OPERATION: "migrate",
+      DEPLOY_CONFIRMATION: `migrate:${sha}`,
+      BACKUP_CONFIRMED: "true",
+    },
+  ],
+  ["production", { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true" }, true],
+  [
+    "production with an ordinary confirmation",
+    { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true", DEPLOY_CONFIRMATION: `deploy:${sha}` },
+    true,
+  ],
+])
+  test(`rejects the Swift version with ${name} before making any requests`, async () => {
+    const r = remote();
+    const options = { ...r, publicProduction, allowMigration: true };
+    await assert.rejects(
+      checkDeploymentGate(environment({ ...swift, ...change }), options),
+      DeploymentFailure,
+    );
+    assert.equal(r.count(), 0);
+  });
 test("treats a failed GitHub API call as missing protection", async () => {
   await assert.rejects(
     checkDeploymentGate(environment(), {

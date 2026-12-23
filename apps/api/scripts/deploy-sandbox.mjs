@@ -9,6 +9,7 @@ import { z } from "zod";
 import {
   checkDeploymentGate,
   DeploymentFailure,
+  deploymentProgram,
   publicDeploymentMode,
 } from "./deployment-gate.mjs";
 
@@ -39,7 +40,8 @@ export function deploymentConfig(env, { publicProduction = false } = {}) {
   if (input.WORKER_NAME !== expectedWorker) throw new DeploymentFailure();
   config.name = input.WORKER_NAME;
   config.account_id = input.CLOUDFLARE_ACCOUNT_ID;
-  config.main = resolve(directory, "src/index.ts");
+  const isSwift = deploymentProgram(env, publicProduction) === "swift";
+  config.main = resolve(directory, isSwift ? "src/swift/index.ts" : "src/index.ts");
   config.send_metrics = false;
   config.preview_urls = false;
   config.workers_dev = true;
@@ -495,6 +497,7 @@ export async function executeDeployment(
     return {
       status: publicProduction ? `public_production_${publicMode}_deployed` : "sandbox_deployed",
       sha: request.sha,
+      program: request.program,
       version,
     };
   } finally {
