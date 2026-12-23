@@ -36,11 +36,13 @@ struct SealedDeviceToken {
   }
 }
 
+/// A stored token that no key opens, or that belongs to another row.
+struct UnreadableDeviceToken: Error {}
+
 /// The keys in `DEVICE_TOKEN_KEYS` and `DEVICE_TOKEN_FINGERPRINT_KEY`.
 struct DeviceTokenKeys {
   private let currentID: String
-  /// Older keys only decrypt, so that new ciphertext always uses the current key.
-  private let current: AES.GCM.Key
+  private let keys: [String: AES.GCM.Key]
   private let fingerprint: HMAC<SHA256>.Key
 
   /// Checks every key against `DEVICE_TOKEN_KEY_CHECKS`, including those it does not use. A mistyped old
@@ -50,31 +52,60 @@ struct DeviceTokenKeys {
     guard let json = try? JSON.parse(try env.string("DEVICE_TOKEN_KEYS")), let currentID = json["current"]?.string,
       let entries = json["keys"]?.object?.entries
     else { throw KeyConfigurationError() }
-    var current: [UInt8]?
+    var keys: [String: AES.GCM.Key] = [:]
     var used: [String] = []
     for (id, value) in entries {
       guard KeyChecks.isKeyID(id), let key = value.string.flatMap(decodeKey32) else { throw KeyConfigurationError() }
       let check = try await KeyChecks.value(for: key)
       guard checks.keys[id] == check else { throw KeyConfigurationError() }
       used.append(check)
-      if id == currentID { current = key }
+      keys[id] = try await AES.GCM.Key(data: key)
     }
-    guard let current, let fingerprint = decodeKey32(try env.string("DEVICE_TOKEN_FINGERPRINT_KEY")) else {
+    guard keys[currentID] != nil, let fingerprint = decodeKey32(try env.string("DEVICE_TOKEN_FINGERPRINT_KEY")) else {
       throw KeyConfigurationError()
     }
     let check = try await KeyChecks.value(for: fingerprint)
     guard checks.fingerprint == check, !used.contains(check) else { throw KeyConfigurationError() }
     self.currentID = currentID
-    self.current = try await AES.GCM.Key(data: current)
+    self.keys = keys
     self.fingerprint = try await HMAC<SHA256>.Key(data: fingerprint)
   }
 
   func seal(_ token: DeviceToken, for device: DeviceBinding) async throws -> SealedDeviceToken {
+    // Older keys only decrypt.
+    guard let current = keys[currentID] else { throw KeyConfigurationError() }
     let text = Array(token.text.utf8)
     let box = try await current.seal(text, authenticating: device.additionalData(keyID: currentID))
     let body = Base64URL.encode(box.ciphertext + box.tag)
     return SealedDeviceToken(
       ciphertext: "v1.\(currentID).\(Base64URL.encode(box.nonce.bytes)).\(body)",
-      fingerprint: "f1.\(Base64URL.encode(try await fingerprint.authenticationCode(for: text)))")
+      fingerprint: try await fingerprint(of: token))
+  }
+
+  private func fingerprint(of token: DeviceToken) async throws -> String {
+    "f1.\(Base64URL.encode(try await fingerprint.authenticationCode(for: Array(token.text.utf8))))"
+  }
+
+  /// Throws if the ciphertext was changed, copied from another row, or encrypted with an unknown key.
+  func open(_ device: DeliveryDevice) async throws -> DeviceToken {
+    let parts = device.ciphertext.utf8.split(separator: UInt8(ascii: "."), omittingEmptySubsequences: false).map {
+      String(decoding: $0, as: UTF8.self)
+    }
+    guard parts.count == 4, parts[0] == "v1", let key = keys[parts[1]], let nonce = Base64URL.decode(parts[2]),
+      nonce.count == AES.GCM.nonceByteCount, let body = Base64URL.decode(parts[3]), body.count > AES.GCM.tagByteCount
+    else { throw UnreadableDeviceToken() }
+    let box = try AES.GCM.SealedBox(combined: nonce + body)
+    let plaintext = try await key.open(box, authenticating: device.binding.additionalData(keyID: parts[1]))
+    guard let token = DeviceToken(String(decoding: plaintext, as: UTF8.self)),
+      try await fingerprint(of: token) == device.fingerprint
+    else { throw UnreadableDeviceToken() }
+    return token
+  }
+
+  /// Identifies an event in the database and to APNs. Event IDs may contain an X ID, which a plain hash
+  /// would let others guess. The prefix keeps it apart from fingerprints of tokens.
+  func eventKey(accountID: String, eventID: String) async throws -> String {
+    let message = "twitter-studio/event-key/v1\n\(accountID)\n\(eventID)"
+    return Base64URL.encode(try await fingerprint.authenticationCode(for: Array(message.utf8)))
   }
 }

@@ -27,12 +27,12 @@ package enum App {
 
   private static func isV1(_ path: String) -> Bool { path == "/v1" || path.after("/v1/") != nil }
 
-  package static func handle(_ request: Request, _ env: Env) async -> Response {
+  package static func handle(_ request: Request, _ env: Env, _ context: ExecutionContext) async -> Response {
     let requestID = JavaScript.randomUUID()
     let path = request.head.decodedPath
     let response: Response
     do {
-      response = try await route(request, path, env)
+      response = try await route(request, path, env, context, requestID: requestID)
     } catch let problem as Problem {
       response = problem.response(requestID: requestID)
     } catch {
@@ -43,7 +43,9 @@ package enum App {
     return finish(response, path: path, isHead: request.method == .head, requestID: requestID)
   }
 
-  private static func route(_ request: Request, _ path: String, _ env: Env) async throws -> Response {
+  private static func route(
+    _ request: Request, _ path: String, _ env: Env, _ context: ExecutionContext, requestID: String
+  ) async throws -> Response {
     if let response = simpleResponse(request.method, path) { return response }
     switch (request.method == .head ? .get : request.method, path) {
     case (.post, "/v1/enrollments/challenge"): return try await Challenge.respond(to: request, env)
@@ -51,6 +53,9 @@ package enum App {
     case (.post, "/v1/sessions"): return try await SessionRenewal.respond(to: request, env)
     case (.get, "/v1/settings"): return try await Account.settings(for: request, env)
     case (.delete, "/v1/account"): return try await Account.delete(request, env)
+    case (.post, "/v1/notifications"):
+      return try await Notifications.relay(request, env, context, requestID: requestID)
+    case (.post, "/v1/notifications/test"): return try await Notifications.test(request, env)
     case (.post, "/v1/relay-credentials/rotate"): return try await RelayCredentials.rotate(request, env)
     case (.delete, _):
       if let id = parameter(of: path, after: "/v1/relay-credentials/") {

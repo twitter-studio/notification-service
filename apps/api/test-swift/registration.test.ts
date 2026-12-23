@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import { notConfiguredVerificationSender } from "../src/devices/verification";
+import { notConfiguredPushGateway } from "../src/notifications/push";
 import { appleAppAttest } from "../src/security/app-attest/verifier";
 import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
 import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
@@ -12,7 +13,10 @@ import { newDeviceKey } from "../test/helpers/device-key";
 const app = createApp();
 const relay = createSwiftRelay({
   appAttestVerifier: appleAppAttest,
-  sendDeviceVerification: () => notConfiguredVerificationSender,
+  gateway: () => ({
+    push: notConfiguredPushGateway,
+    sendDeviceVerification: notConfiguredVerificationSender,
+  }),
 });
 type Send = (request: Request, env: Env) => Promise<Response> | Response;
 const versions: Record<"typescript" | "swift", Send> = {

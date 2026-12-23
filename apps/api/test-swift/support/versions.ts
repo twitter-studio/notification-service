@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { vi } from "vitest";
 import { createApp } from "../../src/app";
 import type { DeviceVerificationPush } from "../../src/devices/verification";
+import type { PushGateway } from "../../src/notifications/push";
 import { appleAppAttest } from "../../src/security/app-attest/verifier";
 import {
   type ChallengePurpose,
@@ -13,10 +14,11 @@ import { createSwiftRelay } from "../../src/swift/relay";
 import type { enrollNewDevice } from "../../test/helpers/api";
 
 const sendDeviceVerification = (push: DeviceVerificationPush) => observed.sendCode(push);
-const typescript = createApp({ sendDeviceVerification });
+const push: PushGateway = (...push) => observed.push(...push);
+const typescript = createApp({ push, sendDeviceVerification });
 const swift = createSwiftRelay({
   appAttestVerifier: appleAppAttest,
-  sendDeviceVerification: () => sendDeviceVerification,
+  gateway: () => ({ push, sendDeviceVerification }),
 });
 export const versions = ["typescript", "swift"] as const;
 export type Version = (typeof versions)[number];
@@ -29,6 +31,7 @@ export const observed = {
   beforeWrite: async (): Promise<unknown> => undefined,
   /** Sends the verification code. */
   sendCode: async (_: DeviceVerificationPush): Promise<boolean> => true,
+  push: (async () => ({ kind: "sent" })) as PushGateway,
 };
 
 /** Call it before each test. */
@@ -36,6 +39,7 @@ export function resetObserved() {
   observed.steps = [];
   observed.beforeWrite = async () => undefined;
   observed.sendCode = async () => true;
+  observed.push = async () => ({ kind: "sent" });
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 }
@@ -64,6 +68,7 @@ export async function send(
     AUTH_RATE_LIMITER: limiter("auth"),
     INSTALLATION_RATE_LIMITER: limiter("installation"),
     TOKEN_RATE_LIMITER: limiter("token"),
+    RELAY_RATE_LIMITER: limiter("relay"),
     ...options.bindings,
   } as Env;
   const context = createExecutionContext();

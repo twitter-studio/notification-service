@@ -75,6 +75,8 @@ export default defineConfig(async ({ mode }) => {
             "test/enrollment.test.ts",
             "test/credentials.test.ts",
             "test/devices.test.ts",
+            "test/notifications.test.ts",
+            "test/settings.test.ts",
             "test/app-attest-registration.test.ts",
           ]
         : ["test/**/*.test.ts"],

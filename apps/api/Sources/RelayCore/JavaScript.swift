@@ -19,11 +19,16 @@ package enum JavaScript {
     try? JSObject.global.decodeURI.function?.throws(text).string
   }
 
+  /// The URL as `new URL` writes it. Nil if it is not one.
+  static func normalizedURL(_ text: String) -> String? {
+    try? JSObject.global.URL.function?.throws.new(text).href.string
+  }
+
   package static func string(_ value: Double) -> String { JSObject.global.String.function!(value).string! }
 }
 
 package enum Log {
-  package enum Level: String { case info, error }
+  package enum Level: String { case log, info, error }
 
   /// Logs JSON text.
   package static func text(_ level: Level, _ fields: JSON) { write(level, fields.text.jsValue) }
