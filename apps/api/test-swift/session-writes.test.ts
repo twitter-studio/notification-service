@@ -4,27 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import { notConfiguredVerificationSender } from "../src/devices/verification";
 import { notConfiguredPushGateway } from "../src/notifications/push";
-import type { AppAttestVerifier } from "../src/security/app-attest/registration";
 import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
 import { toBase64Url } from "../src/security/encoding";
 import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
 import { newDeviceKey } from "../test/helpers/device-key";
+import { authorities, newAppAttestKey, type Prove } from "./support/app-attest";
 import { createSwiftRelay } from "./support/relay";
 
-/** Accepts every proof. These tests are about what happens in D1 after verification. */
-const verifier = {
-  attestation: async ({ keyId }) => ({
-    keyId: new Uint8Array(keyId),
-    publicKey: new Uint8Array(65).fill(4),
-    receipt: new Uint8Array([1]),
-    counter: 0,
-  }),
-  assertion: async ({ previousCounter }) => previousCounter + 1,
-} satisfies AppAttestVerifier;
-
-const typescript = createApp({ appAttestVerifier: verifier });
+const typescript = createApp({ appAttestVerifier: authorities.verifier });
 const swift = createSwiftRelay({
-  appAttestVerifier: verifier,
+  appAttestRoots: authorities.verifier.roots,
   gateway: () => ({
     push: notConfiguredPushGateway,
     sendDeviceVerification: notConfiguredVerificationSender,
@@ -95,13 +84,14 @@ describe.each(["typescript", "swift"] as const)("Session writes in %s", (version
     return {
       id,
       accountId: body.account_id,
-      async renew(kind?: "attestation" | "assertion", keyId = newKeyId()) {
+      async renew(prove?: Prove) {
         const challenge = await newChallenge("session");
+        const message = sessionMessage(challenge, id);
         const response = await post("/v1/sessions", {
           installation_id: id,
           challenge,
-          signature: await device.sign(sessionMessage(challenge, id)),
-          ...(kind && { app_attest: { kind, key_id: keyId, data: "AA" } }),
+          signature: await device.sign(message),
+          ...(prove && { app_attest: await prove(message) }),
         });
         return response.status;
       },
@@ -115,16 +105,16 @@ describe.each(["typescript", "swift"] as const)("Session writes in %s", (version
 
   it("promotes a pending installation and removes its earlier sessions", async () => {
     const installation = await enroll();
-    const keyId = newKeyId();
+    const key = await newAppAttestKey();
 
     expect(await installation.renew()).toBe(201);
     expect(await installation.sessions()).toBe(2);
-    expect(await installation.renew("attestation", keyId)).toBe(201);
+    expect(await installation.renew(key.attest)).toBe(201);
 
     expect(await installation.sessions()).toBe(1);
     expect(await installation.installation()).toMatchObject({ attestation_state: "verified" });
     expect(await installation.attestation()).toMatchObject({
-      key_id: keyId,
+      key_id: key.id,
       counter: 0,
       app_id: "TESTTEAM01.com.example.attest",
       environment: "development",
@@ -134,8 +124,8 @@ describe.each(["typescript", "swift"] as const)("Session writes in %s", (version
 
   it("lets one of two concurrent renewals use a counter", async () => {
     const installation = await enroll();
-    const keyId = newKeyId();
-    expect(await installation.renew("attestation", keyId)).toBe(201);
+    const key = await newAppAttestKey();
+    expect(await installation.renew(key.attest)).toBe(201);
     let waiting = 0;
     let release = () => {};
     const bothHaveRead = new Promise<void>((resolve) => {
@@ -147,7 +137,7 @@ describe.each(["typescript", "swift"] as const)("Session writes in %s", (version
       await bothHaveRead;
     };
 
-    const statuses = await Promise.all([1, 2].map(() => installation.renew("assertion", keyId)));
+    const statuses = await Promise.all([1, 2].map(() => installation.renew(key.assert(1))));
 
     expect(statuses.sort()).toEqual([201, 401]);
     expect(await installation.attestation()).toMatchObject({ counter: 1 });
@@ -156,25 +146,31 @@ describe.each(["typescript", "swift"] as const)("Session writes in %s", (version
 
   it("refuses an assertion if the stored counter is not the one that was read", async () => {
     const installation = await enroll();
-    const keyId = newKeyId();
-    expect(await installation.renew("attestation", keyId)).toBe(201);
-    expect(await installation.renew("assertion", keyId)).toBe(201);
+    const key = await newAppAttestKey();
+    expect(await installation.renew(key.attest)).toBe(201);
+    expect(await installation.renew(key.assert(1))).toBe(201);
     beforeWrite = () =>
       run(
         "UPDATE installation_attestations SET counter = 0 WHERE installation_id = ?1",
         installation.id,
       );
 
-    expect(await installation.renew("assertion", keyId)).toBe(401);
+    expect(await installation.renew(key.assert(2))).toBe(401);
     expect(await installation.attestation()).toMatchObject({ counter: 0 });
   });
 
   it("replaces a key only if it is still the one that was read", async () => {
     const installation = await enroll();
-    const [old, replacement, other] = [newKeyId(), newKeyId(), newKeyId()];
-    expect(await installation.renew("attestation", old)).toBe(201);
-    expect(await installation.renew("attestation", replacement)).toBe(201);
-    expect(await installation.attestation()).toMatchObject({ key_id: replacement, counter: 0 });
+    const [old, replacement, late] = [
+      await newAppAttestKey(),
+      await newAppAttestKey(),
+      await newAppAttestKey(),
+    ];
+    const other = newKeyId();
+    expect(await installation.renew(old.attest)).toBe(201);
+    expect(await installation.renew(old.assert(1))).toBe(201);
+    expect(await installation.renew(replacement.attest)).toBe(201);
+    expect(await installation.attestation()).toMatchObject({ key_id: replacement.id, counter: 0 });
 
     beforeWrite = () =>
       run(
@@ -182,7 +178,7 @@ describe.each(["typescript", "swift"] as const)("Session writes in %s", (version
         installation.id,
         other,
       );
-    expect(await installation.renew("attestation")).toBe(401);
+    expect(await installation.renew(late.attest)).toBe(401);
     expect(await installation.attestation()).toMatchObject({ key_id: other });
   });
 
@@ -198,15 +194,16 @@ describe.each(["typescript", "swift"] as const)("Session writes in %s", (version
     ["an assertion", "assertion", disable],
   ] as const)("creates nothing with %s (%s) after %s", async (_, kind, sql) => {
     const installation = await enroll();
-    const keyId = newKeyId();
-    if (kind === "assertion") expect(await installation.renew("attestation", keyId)).toBe(201);
+    const key = await newAppAttestKey();
+    if (kind === "assertion") expect(await installation.renew(key.attest)).toBe(201);
+    const prove = { attestation: key.attest, assertion: key.assert(1) };
     const [sessions, attestation] = [
       await installation.sessions(),
       await installation.attestation(),
     ];
     beforeWrite = () => run(sql, installation.id);
 
-    expect(await installation.renew(kind, keyId)).toBe(401);
+    expect(await installation.renew(kind && prove[kind])).toBe(401);
     expect(await installation.sessions()).toBe(sessions);
     expect(await installation.attestation()).toEqual(attestation);
   });
@@ -227,7 +224,7 @@ describe.each(["typescript", "swift"] as const)("Session writes in %s", (version
     const keyId = newKeyId();
     beforeWrite = () => attest(installation.id, keyId);
 
-    expect(await installation.renew("attestation")).toBe(401);
+    expect(await installation.renew((await newAppAttestKey()).attest)).toBe(401);
     expect(await installation.attestation()).toMatchObject({ key_id: keyId });
     expect(await installation.installation()).toMatchObject({ attestation_state: "pending" });
     expect(await installation.sessions()).toBe(1);

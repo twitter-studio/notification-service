@@ -1,17 +1,24 @@
+import AppAttest
 import CloudflareWorkers
 
 /// The proof that a request carries, with its shape checked.
 struct AppAttestProof {
-  let json: JSON
+  enum Kind: String { case attestation, assertion }
+
+  let kind: Kind
+  let keyID, data: String
 
   /// Nil if the request has none. Throws 422 for another shape.
   init?(_ json: JSON?) throws {
     guard let json else { return nil }
-    guard let object = json.object, object.keys.count == 3, let kind = object["kind"]?.string,
-      kind == "attestation" || kind == "assertion", object["key_id"]?.string?.characterCount == 43,
+    guard let object = json.object, object.keys.count == 3,
+      let kind = object["kind"]?.string.flatMap({ Kind(rawValue: $0) }),
+      let keyID = object["key_id"]?.string, keyID.characterCount == 43,
       let data = object["data"]?.string, (1...87_382).contains(data.characterCount)
     else { throw Problem.invalidBody }
-    self.json = json
+    self.kind = kind
+    self.keyID = keyID
+    self.data = data
   }
 }
 
@@ -19,16 +26,6 @@ struct AppAttestProof {
 struct StoredAttestation {
   let keyID, publicKey, appID, environment: String
   let counter: Int64
-
-  fileprivate var json: JSON {
-    [
-      "keyId": .string(keyID),
-      "publicKey": .string(publicKey),
-      "counter": JSON(counter),
-      "appId": .string(appID),
-      "environment": .string(environment),
-    ]
-  }
 }
 
 struct NewAttestation {
@@ -41,49 +38,56 @@ enum SessionAttestation {
   case initial(NewAttestation, previousKeyID: String?)
   case assertion(keyID: String, previousCounter: Int64, counter: Int64)
 
-  /// Verifies the proof in TypeScript (`src/swift/relay.ts`, ADR-0017). Throws 401 or 428 as a `Problem`.
+  /// Verifies the proof for the signed message `clientData` (ADR-0014). Throws 401 for an invalid proof, and
+  /// 428 if the installation must attest its key first.
   static func verify(
-    _ proof: AppAttestProof?, existing: StoredAttestation?, clientData: String, now: Int64, _ env: Env
+    _ proof: AppAttestProof?, existing: StoredAttestation?, clientData: String, now: Int64,
+    _ verifier: AppAttestVerifier, _ env: Env
   ) async throws -> SessionAttestation {
-    let body: JSON = [
-      "proof": proof?.json,
-      "existing": existing?.json,
-      "clientData": .string(clientData),
-      "now": JSON(now),
-    ]
-    let request = try Request(
-      method: .post, url: "https://app-attest.invalid/", headers: [.contentType: "application/json"],
-      body: Array(body.text.utf8))
-    let response = try await env.service("APP_ATTEST").fetch(request)
-    guard let json = try? JSON.parse(response.text) else { throw WorkersError.unexpectedValue("APP_ATTEST") }
-    let status = response.status.code
-    if status == 401 || status == 428, let title = json["title"]?.string {
-      throw Problem(status, title, json["detail"]?.string)
+    let policy = try AppAttestPolicy(env)
+    guard let proof else {
+      guard existing == nil, policy.isInviteOnly else { throw Problem.invalidCredentials }
+      return .none
     }
-    guard status == 200, let result = SessionAttestation(json) else {
-      throw WorkersError.unexpectedValue("APP_ATTEST")
-    }
-    return result
-  }
+    guard let keyID = Base64URL.decode(proof.keyID), keyID.count == 32, let object = Base64URL.decode(proof.data)
+    else { throw Problem.invalidCredentials }
+    let appAttest = try verifier.appAttest(policy, env)
+    let clientData = Array(clientData.utf8)
 
-  private init?(_ json: JSON) {
-    switch json["kind"]?.string {
-    case "none": self = .none
-    case "initial":
-      guard let value = json["value"], let keyID = value["keyId"]?.string, let publicKey = value["publicKey"]?.string,
-        let appID = value["appId"]?.string, let environment = value["environment"]?.string,
-        let receipt = value["receiptCiphertext"]?.string, value["counter"]?.integer == 0
-      else { return nil }
-      self = .initial(
-        NewAttestation(
-          keyID: keyID, publicKey: publicKey, appID: appID, environment: environment, receiptCiphertext: receipt),
-        previousKeyID: json["previousKeyId"]?.string)
-    case "assertion":
-      guard let keyID = json["keyId"]?.string, let previous = json["previousCounter"]?.integer,
-        let counter = json["counter"]?.integer
-      else { return nil }
-      self = .assertion(keyID: keyID, previousCounter: previous, counter: counter)
-    default: return nil
+    switch proof.kind {
+    case .attestation:
+      // Attesting the stored key again would reset its counter.
+      guard existing?.keyID != proof.keyID else { throw Problem.invalidCredentials }
+      let verified: VerifiedAttestation
+      do {
+        verified = try await appAttest.verifyAttestation(object, keyID: keyID, clientData: clientData, now: now)
+      } catch {
+        Telemetry.attestationRejected(stage: error.stage.rawValue).record()
+        throw Problem.invalidCredentials
+      }
+      let receipt = try await DeviceTokenKeys(env).sealReceipt(verified.receipt, keyID: proof.keyID)
+      let new = NewAttestation(
+        keyID: proof.keyID, publicKey: Base64URL.encode(verified.publicKey), appID: policy.appID,
+        environment: policy.environment, receiptCiphertext: receipt)
+      return .initial(new, previousKeyID: existing?.keyID)
+
+    case .assertion:
+      guard let existing, existing.keyID == proof.keyID else {
+        throw Problem(428, "Precondition Required", "An attestation is required.")
+      }
+      guard existing.appID == policy.appID, existing.environment == policy.environment,
+        let publicKey = Base64URL.decode(existing.publicKey)
+      else { throw Problem.invalidCredentials }
+      do {
+        // No counter is above a stored one that does not fit, so clamping rejects the assertion.
+        let verified = try await appAttest.verifyAssertion(
+          object, publicKey: publicKey, previousCounter: UInt32(clamping: existing.counter), clientData: clientData)
+        return .assertion(
+          keyID: existing.keyID, previousCounter: existing.counter, counter: Int64(verified.counter))
+      } catch {
+        Telemetry.assertionRejected(stage: error.stage.rawValue).record()
+        throw Problem.invalidCredentials
+      }
     }
   }
 }

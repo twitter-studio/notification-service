@@ -1,6 +1,5 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appleAppAttest } from "../src/security/app-attest/verifier";
 import type { Handlers } from "../src/swift/host";
 import { warmRelay } from "../src/swift/start";
 import { warmUp } from "../src/swift/warm";
@@ -62,7 +61,7 @@ describe("The warm-up", () => {
     const fail = async () => {
       throw new Error("secret");
     };
-    const relay = await warmRelay(swift, appleAppAttest, fail);
+    const relay = await warmRelay(swift, fail);
     expect(errors).not.toHaveBeenCalled();
     for (let count = 0; count < 2; count++) {
       const request = new Request("https://notification.test/health");

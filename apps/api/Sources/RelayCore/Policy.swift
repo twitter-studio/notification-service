@@ -1,13 +1,16 @@
+package import AppAttest
 import CloudflareWorkers
 
 /// The nonsecret `APP_ATTEST_POLICY` setting (ADR-0014).
-struct AppAttestPolicy {
+package struct AppAttestPolicy {
   struct Invalid: Error {}
 
   let isInviteOnly: Bool
-  let appID, environment: String
+  package let appID: String
+  let environment: String
 
   var isProduction: Bool { environment == "production" }
+  package var appAttestEnvironment: AppAttestEnvironment { isProduction ? .production : .development }
 
   init(_ env: Env) throws {
     guard let json = try? JSON.parse(try env.string("APP_ATTEST_POLICY")), let object = json.object,

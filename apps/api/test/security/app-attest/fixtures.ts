@@ -26,7 +26,7 @@ const name = (value: string) =>
       new AttributeTypeAndValue({ type: "2.5.4.3", value: new asn1.Utf8String({ value }) }),
     ],
   });
-async function keys() {
+export async function keys() {
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
     "sign",
     "verify",
@@ -71,8 +71,42 @@ async function issue(
   await cert.sign(issuer?.keys.privateKey ?? pair.privateKey, "SHA-256", engine());
   return { cert, keys: pair };
 }
+/** The synthetic counterparts of Apple's CAs. Apple's receipts have an intermediate certificate. */
+export async function newAuthorities({
+  now = new Date(),
+  hasAttestationIntermediate = true,
+  hasReceiptIntermediate = true,
+} = {}) {
+  const attRoot = await issue(now, "Attest Root", await keys(), undefined, true);
+  const intermediate = hasAttestationIntermediate
+    ? await issue(now, "Attest Intermediate", await keys(), attRoot, true)
+    : attRoot;
+  const receiptRoot = await issue(now, "Receipt Root", await keys(), undefined, true);
+  const receiptIssuer = hasReceiptIntermediate
+    ? await issue(now, "Receipt Intermediate", await keys(), receiptRoot, true)
+    : receiptRoot;
+  const receiptSigner = await issue(now, "Receipt Signer", await keys(), receiptIssuer, false, [
+    new Extension({ extnID: "1.2.840.113635.100.12.15", extnValue: new asn1.Null().toBER() }),
+  ]);
+  const der = ({ cert }: { cert: Certificate }) => new Uint8Array(cert.toSchema(true).toBER());
+  const verifier = {
+    ...createAppAttestVerifier({ attestation: attRoot.cert, receipt: receiptRoot.cert }),
+    /** Lets the Swift version trust the same roots (test-swift/support/relay.ts). */
+    roots: { attestation: der(attRoot), receipt: der(receiptRoot) },
+  };
+  return { attRoot, intermediate, receiptRoot, receiptIssuer, receiptSigner, verifier };
+}
 export async function fixture(
   options: {
+    authorities?: Awaited<ReturnType<typeof newAuthorities>>;
+    /** The attested key. */
+    keys?: CryptoKeyPair;
+    receiptTime?: Date;
+    receiptHash?: "SHA-256" | "SHA-384";
+    /** Bytes in a receipt attribute that no verifier knows. */
+    receiptPadding?: number;
+    /** Leaves out the copy of the root, which verifiers have. */
+    isRootMissingInReceipt?: boolean;
     bundleVersion?: string;
     category?: number;
     clientData?: Uint8Array;
@@ -84,13 +118,9 @@ export async function fixture(
 ) {
   const now = new Date();
   const environment = options.environment ?? policy.environment;
-  const attRoot = await issue(now, "Attest Root", await keys(), undefined, true);
-  const intermediate = await issue(now, "Attest Intermediate", await keys(), attRoot, true);
-  const receiptRoot = await issue(now, "Receipt Root", await keys(), undefined, true);
-  const receiptSigner = await issue(now, "Receipt Signer", await keys(), receiptRoot, false, [
-    new Extension({ extnID: "1.2.840.113635.100.12.15", extnValue: new asn1.Null().toBER() }),
-  ]);
-  const pair = await keys();
+  const { intermediate, receiptRoot, receiptIssuer, receiptSigner, attRoot, verifier } =
+    options.authorities ?? (await newAuthorities({ now }));
+  const pair = options.keys ?? (await keys());
   const exported = await crypto.subtle.exportKey("raw", pair.publicKey);
   if (!(exported instanceof ArrayBuffer)) throw new Error("raw point expected");
   const point = new Uint8Array(exported);
@@ -157,12 +187,15 @@ export async function fixture(
       attribute(2, new TextEncoder().encode(policy.appId)),
       attribute(3, new Uint8Array(leaf.cert.toSchema(true).toBER())),
       attribute(6, new TextEncoder().encode("ATTEST")),
-      attribute(12, new TextEncoder().encode(now.toISOString())),
+      attribute(12, new TextEncoder().encode((options.receiptTime ?? now).toISOString())),
+      ...(options.receiptPadding ? [attribute(99, new Uint8Array(options.receiptPadding))] : []),
     ],
   }).toBER();
   const signed = new SignedData({
     version: 1,
-    certificates: [receiptSigner.cert, receiptRoot.cert],
+    certificates: [...new Set([receiptSigner.cert, receiptIssuer.cert, receiptRoot.cert])].filter(
+      (cert) => !options.isRootMissingInReceipt || cert !== receiptRoot.cert,
+    ),
     encapContentInfo: new EncapsulatedContentInfo({
       eContentType: "1.2.840.113549.1.7.1",
       eContent: new asn1.OctetString({ valueHex: payload }),
@@ -177,7 +210,13 @@ export async function fixture(
       }),
     ],
   });
-  await signed.sign(receiptSigner.keys.privateKey, 0, "SHA-256", undefined, engine());
+  await signed.sign(
+    receiptSigner.keys.privateKey,
+    0,
+    options.receiptHash ?? "SHA-256",
+    undefined,
+    engine(),
+  );
   const receipt = new Uint8Array(
     new ContentInfo({ contentType: "1.2.840.113549.1.7.2", content: signed.toSchema(true) })
       .toSchema()
@@ -193,10 +232,6 @@ export async function fixture(
       receipt,
     },
     authData,
-  });
-  const verifier = createAppAttestVerifier({
-    attestation: attRoot.cert,
-    receipt: receiptRoot.cert,
   });
   const input = { object, keyId: id, clientData, policy: { ...policy, environment }, now };
   async function assertion(counterValue: number, assertionClientData = clientData) {

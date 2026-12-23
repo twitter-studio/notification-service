@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import { notConfiguredVerificationSender } from "../src/devices/verification";
 import { notConfiguredPushGateway } from "../src/notifications/push";
-import { appleAppAttest } from "../src/security/app-attest/verifier";
 import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
 import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
 import { newDeviceKey } from "../test/helpers/device-key";
@@ -12,7 +11,6 @@ import { createSwiftRelay } from "./support/relay";
 
 const app = createApp();
 const relay = createSwiftRelay({
-  appAttestVerifier: appleAppAttest,
   gateway: () => ({
     push: notConfiguredPushGateway,
     sendDeviceVerification: notConfiguredVerificationSender,

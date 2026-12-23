@@ -1,7 +1,9 @@
+@_spi(Testing) import AppAttest
 import CloudflareWorkers
 import RelayCore
 
-/// The relay with a gateway that the tests provide as the binding `APNS_GATEWAY`. It is never deployed.
+/// The relay with a gateway that the tests provide as the binding `APNS_GATEWAY`, and with the App Attest roots
+/// in the setting `APP_ATTEST_ROOTS`. It is never deployed.
 @main
 struct TestRelay: Worker {
   func maximumBodySize(for request: HTTPRequest) -> Int? { App.maximumBodySize(for: request) }
@@ -13,7 +15,21 @@ struct TestRelay: Worker {
   }
 
   func fetch(_ request: Request, env: Env, context: ExecutionContext) async throws -> Response {
-    await App.handle(request, env, context, gateway)
+    await App.handle(request, env, context, gateway, verifier)
+  }
+}
+
+/// Trusts Apple's roots if the test gives none.
+private var verifier: AppAttestVerifier {
+  AppAttestVerifier { policy, env in
+    guard let text = try? env.string("APP_ATTEST_ROOTS") else { return try AppAttestVerifier.apple.appAttest(policy, env) }
+    let roots = try JSON.parse(text)
+    guard let attestation = roots["attestation"]?.string.flatMap(Base64URL.decode),
+      let receipt = roots["receipt"]?.string.flatMap(Base64URL.decode)
+    else { throw WorkersError.unexpectedValue("APP_ATTEST_ROOTS") }
+    return AppAttest(
+      appID: policy.appID, environment: policy.appAttestEnvironment, cryptography: HostCryptography(),
+      trustAnchors: TrustAnchors(attestation: attestation, receipt: receipt))
   }
 }
 

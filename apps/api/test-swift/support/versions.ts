@@ -4,7 +4,6 @@ import { vi } from "vitest";
 import { createApp } from "../../src/app";
 import type { DeviceVerificationPush } from "../../src/devices/verification";
 import type { PushGateway } from "../../src/notifications/push";
-import { appleAppAttest } from "../../src/security/app-attest/verifier";
 import {
   type ChallengePurpose,
   challengeKeyFromEnv,
@@ -16,10 +15,7 @@ import { createSwiftRelay } from "./relay";
 const sendDeviceVerification = (push: DeviceVerificationPush) => observed.sendCode(push);
 const push: PushGateway = (...push) => observed.push(...push);
 const typescript = createApp({ push, sendDeviceVerification });
-const swift = createSwiftRelay({
-  appAttestVerifier: appleAppAttest,
-  gateway: () => ({ push, sendDeviceVerification }),
-});
+const swift = createSwiftRelay({ gateway: () => ({ push, sendDeviceVerification }) });
 export const versions = ["typescript", "swift"] as const;
 export type Version = (typeof versions)[number];
 export type Owner = Awaited<ReturnType<typeof enrollNewDevice>>;

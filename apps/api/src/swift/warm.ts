@@ -46,17 +46,67 @@ const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const base64URL = (bytes: Uint8Array) =>
   base64(bytes).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 
-/** The number 1 as a P-256 key. Anyone can use it, and APNs knows no such key. */
-function publiclyKnownSigningKey(): string {
+/** The number 1 as a P-256 key in PKCS #8. Anyone can use it, and APNs knows no such key. */
+function publiclyKnownSigningKey(): Uint8Array<ArrayBuffer> {
   const prefix = "3041020100301306072a8648ce3d020106082a8648ce3d030107042730250201010420";
   const bytes = Uint8Array.from(prefix.match(/../g) ?? [], (byte) => Number.parseInt(byte, 16));
-  const key = base64(new Uint8Array([...bytes, ...new Uint8Array(31), 1]));
-  return `-----BEGIN PRIVATE KEY-----\n${key}\n-----END PRIVATE KEY-----`;
+  return new Uint8Array([...bytes, ...new Uint8Array(31), 1]);
+}
+/** Its public key, the generator point of P-256. */
+const publicKey =
+  "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU";
+const appId = `AAAAAAAAAA.${topic}`;
+const sha256 = async (text: string) =>
+  new Uint8Array(await crypto.subtle.digest("SHA-256", encode(text)));
+
+/**
+ * A session renewal whose App Attest signature is wrong. Verification runs to its end, and the request stops
+ * before it needs a random session token.
+ */
+async function renewal(challengeKey: Uint8Array<ArrayBuffer>, now: number): Promise<object> {
+  const hmac = { name: "HMAC", hash: "SHA-256" };
+  const payload = JSON.stringify({ v: 1, n: secret, p: "session", e: now + 60_000 });
+  const signed = `c1.${base64URL(encode(payload))}`;
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    await crypto.subtle.importKey("raw", challengeKey, hmac, false, ["sign"]),
+    encode(signed),
+  );
+  const challenge = `${signed}.${base64URL(new Uint8Array(mac))}`;
+  const ecdsa = { name: "ECDSA", namedCurve: "P-256", hash: "SHA-256" };
+  const signature = await crypto.subtle.sign(
+    ecdsa,
+    await crypto.subtle.importKey("pkcs8", publiclyKnownSigningKey(), ecdsa, false, ["sign"]),
+    encode(`twitter-studio/session/v1\n${challenge}\n${id}`),
+  );
+  const category = "apple_validation_category_01";
+  const authenticatorData = [
+    ...(await sha256(appId)),
+    ...[0, 0, 0, 0, 1],
+    // {category: h'04000000'}, the App Store
+    ...[0xa1, 0x78, category.length, ...encode(category), 0x44, 4, 0, 0, 0],
+  ];
+  // {"authenticatorData": …, "signature": …}, with 1 for both numbers of the signature
+  const assertion = [
+    ...[0xa2, 0x71, ...encode("authenticatorData")],
+    ...[0x58, authenticatorData.length, ...authenticatorData],
+    ...[0x69, ...encode("signature"), 0x48, 0x30, 6, 2, 1, 1, 2, 1, 1],
+  ];
+  return {
+    installation_id: id,
+    challenge,
+    signature: base64URL(new Uint8Array(signature)),
+    app_attest: { kind: "assertion", key_id: secret, data: base64URL(new Uint8Array(assertion)) },
+  };
 }
 
 /** Settings with made-up keys, and a device whose token they encrypt. */
 async function settings() {
-  const [deviceKey, fingerprintKey] = [new Uint8Array(32).fill(1), new Uint8Array(32).fill(2)];
+  const [deviceKey, fingerprintKey, challengeKey] = [
+    new Uint8Array(32).fill(1),
+    new Uint8Array(32).fill(2),
+    new Uint8Array(32).fill(3),
+  ];
   const check = async (key: Uint8Array) => {
     const text = encode("twitter-studio/key-check/v1");
     const hash = await crypto.subtle.digest("SHA-256", new Uint8Array([...text, ...key]));
@@ -80,7 +130,9 @@ async function settings() {
     await crypto.subtle.importKey("raw", fingerprintKey, hmac, false, ["sign"]),
     token,
   );
+  const signingKey = base64(publiclyKnownSigningKey());
   return {
+    challengeKey,
     device: {
       id,
       installation_id: id,
@@ -92,12 +144,13 @@ async function settings() {
       APNS_TOPICS: topic,
       APP_ATTEST_POLICY: JSON.stringify({
         mode: "required",
-        appId: `AAAAAAAAAA.${topic}`,
+        appId,
         environment: "production",
       }),
       PUBLIC_DELIVERY_ENABLED: "true",
       DEVICE_TOKEN_KEYS: JSON.stringify({ current: "k", keys: { k: base64(deviceKey) } }),
       DEVICE_TOKEN_FINGERPRINT_KEY: base64(fingerprintKey),
+      CHALLENGE_SIGNING_KEY: base64(challengeKey),
       DEVICE_TOKEN_KEY_CHECKS: JSON.stringify({
         fingerprint: await check(fingerprintKey),
         keys: { k: await check(deviceKey) },
@@ -108,7 +161,7 @@ async function settings() {
           topic,
           key_id: "AAAAAAAAAA",
           team_id: "AAAAAAAAAA",
-          private_key: publiclyKnownSigningKey(),
+          private_key: `-----BEGIN PRIVATE KEY-----\n${signingKey}\n-----END PRIVATE KEY-----`,
         },
       ]),
     },
@@ -118,7 +171,17 @@ async function settings() {
 /** Answers each query with one row that has what the query asks for. */
 function fakeDatabase(device: object, steps: string[]) {
   const credential = { id, account_id: id };
+  const installation = {
+    account_id: id,
+    public_key: publicKey,
+    key_id: secret,
+    attested_key: publicKey,
+    counter: 0,
+    app_id: appId,
+    environment: "production",
+  };
   const answers: [start: string, row: object | undefined][] = [
+    ["SELECT i.account_id, i.public_key", installation],
     ["SELECT c.id", credential],
     ["SELECT s.id", { ...credential, installation_id: id }],
     ["SELECT d.id, d.installation_id", device],
@@ -160,12 +223,14 @@ function fakeDatabase(device: object, steps: string[]) {
 export async function warmUp(swift: Handlers): Promise<void> {
   const steps: string[] = [];
   const jobs: unknown[] = [];
-  const { bindings, device } = await settings();
+  const { bindings, device, challengeKey } = await settings();
   const limiter = { limit: async () => ({ success: true }) };
   const env = {
     ...bindings,
     DB: fakeDatabase(device, steps),
     AUTH_RATE_LIMITER: limiter,
+    CLIENT_RATE_LIMITER: limiter,
+    INSTALLATION_RATE_LIMITER: limiter,
     RELAY_RATE_LIMITER: limiter,
     APNS_RETRIES: {
       send: async (job: unknown) => void jobs.push(job),
@@ -202,6 +267,11 @@ export async function warmUp(swift: Handlers): Promise<void> {
     new FakeRequest("https://warm-up.invalid/v1/settings", {
       headers: { Authorization: `Bearer tss_${secret}` },
     }),
+    new FakeRequest("https://warm-up.invalid/v1/sessions", {
+      method: "POST",
+      body: JSON.stringify(await renewal(challengeKey, Date.now())),
+      headers: { "Content-Type": "application/json" },
+    }),
     new FakeRequest("https://warm-up.invalid/health"),
   ];
   const statuses = [200, 503, 200];
@@ -223,7 +293,13 @@ export async function warmUp(swift: Handlers): Promise<void> {
     [crypto, "randomUUID", () => id],
     [Math, "random", () => 0],
     [console, "log", () => {}],
-    [console, "info", () => {}],
+    [
+      console,
+      "info",
+      ({ event, stage }: { event: string; stage?: string }) => {
+        if (event === "app_attest_assertion_rejected") steps.push(`${stage}`);
+      },
+    ],
     // Swift only logs some failures.
     [console, "error", (message: unknown) => void steps.push(String(message))],
   ];
@@ -264,6 +340,8 @@ export async function warmUp(swift: Handlers): Promise<void> {
     "APNs 503",
     "202",
     "200",
+    "signature_check",
+    "401",
     "200",
     "APNs 200",
     "ack",

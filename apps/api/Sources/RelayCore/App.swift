@@ -38,13 +38,14 @@ package enum App {
   private static func isV1(_ path: String) -> Bool { path == "/v1" || path.after("/v1/") != nil }
 
   package static func handle(
-    _ request: Request, _ env: Env, _ context: ExecutionContext, _ gateway: PushGateway
+    _ request: Request, _ env: Env, _ context: ExecutionContext, _ gateway: PushGateway,
+    _ verifier: AppAttestVerifier
   ) async -> Response {
     let requestID = JavaScript.randomUUID()
     let path = request.head.decodedPath
     let response: Response
     do {
-      response = try await route(request, path, env, context, gateway, requestID: requestID)
+      response = try await route(request, path, env, context, gateway, verifier, requestID: requestID)
     } catch let problem as Problem {
       response = problem.response(requestID: requestID)
     } catch {
@@ -57,13 +58,13 @@ package enum App {
 
   private static func route(
     _ request: Request, _ path: String, _ env: Env, _ context: ExecutionContext, _ gateway: PushGateway,
-    requestID: String
+    _ verifier: AppAttestVerifier, requestID: String
   ) async throws -> Response {
     if let response = simpleResponse(request.method, path) { return response }
     switch (request.method == .head ? .get : request.method, path) {
     case (.post, "/v1/enrollments/challenge"): return try await Challenge.respond(to: request, env)
-    case (.post, "/v1/enrollments"): return try await Enrollment.respond(to: request, env)
-    case (.post, "/v1/sessions"): return try await SessionRenewal.respond(to: request, env)
+    case (.post, "/v1/enrollments"): return try await Enrollment.respond(to: request, env, verifier)
+    case (.post, "/v1/sessions"): return try await SessionRenewal.respond(to: request, env, verifier)
     case (.get, "/v1/settings"): return try await Account.settings(for: request, env)
     case (.delete, "/v1/account"): return try await Account.delete(request, env)
     case (.post, "/v1/notifications"):
