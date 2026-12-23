@@ -27,6 +27,19 @@ enum ClientAddress {
     return "ip6:\(hex[..<4].joined(separator: ":"))::/64"
   }
 
+  /// Requests from Workers of other zones share one address, so they count by the zone that Cloudflare
+  /// names in `CF-Worker`.
+  static func authenticationKey(_ headers: HTTPFields) -> String {
+    let otherZones: [UInt16] = [0x2A06, 0x98C0, 0x3600, 0, 0, 0, 0, 0x103]
+    guard parseIPv6(headers[.connectingIP] ?? "") == otherZones else { return key(headers) }
+    let zone = (headers[.worker] ?? "").utf8.map { (0x41...0x5A).contains($0) ? $0 + 0x20 : $0 }
+    let isName = zone.allSatisfy { isLetterOrDigit($0) || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "-") }
+    guard let first = zone.first, let last = zone.last, zone.count <= 253, isName, isLetterOrDigit(first),
+      isLetterOrDigit(last)
+    else { return "worker:unknown" }
+    return "worker:\(String(decoding: zone, as: UTF8.self))"
+  }
+
   /// Eight 16-bit groups, including `::` compression and dotted IPv4 tails.
   static func parseIPv6(_ address: String) -> [UInt16]? {
     let bytes = Array(address.utf8)

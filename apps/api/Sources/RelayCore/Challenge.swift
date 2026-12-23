@@ -20,7 +20,7 @@ enum Challenge {
     try await enforceRateLimit(env, "CLIENT_RATE_LIMITER", key: ClientAddress.key(request.headers))
     let expiresAt = JavaScript.now() + lifetimeMilliseconds
     let challenge = try await issue(purpose, expiresAt: expiresAt, key: signingKey(env))
-    return .json(["challenge": .string(challenge), "expires_at": .string(JavaScript.isoString(expiresAt))])
+    return .json(["challenge": .string(challenge), "expires_at": .string(try JavaScript.isoString(expiresAt))])
   }
 
   /// `c1.<payload>.<HMAC>`

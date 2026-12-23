@@ -19,7 +19,7 @@ package enum App {
 
   package static func responseToOversizedBody(for request: HTTPRequest) -> Response {
     let path = request.decodedPath
-    return finish(path: path) { requestID in
+    return finish(path: path, isHead: request.method == .head) { requestID in
       if isV1(path) { return Problem(413, "Content Too Large").response(requestID: requestID) }
       return simpleResponse(request.method, path) ?? Problem(404, "Not Found").response(requestID: requestID)
     }
@@ -40,15 +40,17 @@ package enum App {
       Log.text(.error, ["event": "unhandled_error", "request_id": .string(requestID)])
       response = Problem(500, "Internal Server Error").response(requestID: requestID)
     }
-    return finish(response, path: path, requestID: requestID)
+    return finish(response, path: path, isHead: request.method == .head, requestID: requestID)
   }
 
   private static func route(_ request: Request, _ path: String, _ env: Env) async throws -> Response {
     if let response = simpleResponse(request.method, path) { return response }
-    switch (request.method, path) {
+    switch (request.method == .head ? .get : request.method, path) {
     case (.post, "/v1/enrollments/challenge"): return try await Challenge.respond(to: request, env)
     case (.post, "/v1/enrollments"): return try await Enrollment.respond(to: request, env)
     case (.post, "/v1/sessions"): return try await SessionRenewal.respond(to: request, env)
+    case (.get, "/v1/settings"): return try await Account.settings(for: request, env)
+    case (.delete, "/v1/account"): return try await Account.delete(request, env)
     default: throw Problem(404, "Not Found")
     }
   }
@@ -58,18 +60,18 @@ package enum App {
     // Return only status. Versions, settings, and secret availability could reveal the deployment
     // configuration.
     guard path == "/health", method == .get || method == .head else { return nil }
-    return Response(
-      headers: [.contentType: "application/json"], body: method == .head ? [] : Array(#"{"status":"ok"}"#.utf8))
+    return .json(["status": "ok"])
   }
 
   /// Ignores the caller's X-Request-Id so callers cannot make their logs look like another request's.
-  private static func finish(path: String, _ respond: (_ requestID: String) -> Response) -> Response {
+  private static func finish(path: String, isHead: Bool, _ respond: (_ requestID: String) -> Response) -> Response {
     let requestID = JavaScript.randomUUID()
-    return finish(respond(requestID), path: path, requestID: requestID)
+    return finish(respond(requestID), path: path, isHead: isHead, requestID: requestID)
   }
 
-  private static func finish(_ response: Response, path: String, requestID: String) -> Response {
+  private static func finish(_ response: Response, path: String, isHead: Bool, requestID: String) -> Response {
     var response = response
+    if isHead { response.body = [] }
     response.headers[.requestID] = requestID
     // Responses contain sessions, relay credentials, and challenges. Keep them out of intermediary
     // and browser caches.
@@ -82,6 +84,7 @@ package enum App {
 extension HTTPField.Name {
   static let requestID = Self("X-Request-Id")!
   static let connectingIP = Self("CF-Connecting-IP")!
+  static let worker = Self("CF-Worker")!
 }
 
 extension HTTPRequest {

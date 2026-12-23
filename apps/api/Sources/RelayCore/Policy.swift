@@ -5,18 +5,21 @@ struct AppAttestPolicy {
   struct Invalid: Error {}
 
   let isInviteOnly: Bool
-  let isProduction: Bool
+  let appID, environment: String
+
+  var isProduction: Bool { environment == "production" }
 
   init(_ env: Env) throws {
     guard let json = try? JSON.parse(try env.string("APP_ATTEST_POLICY")), let object = json.object,
       object.keys.count == 3, let mode = object["mode"]?.string, let environment = object["environment"]?.string,
       ["invite_only", "required"].contains(mode), ["development", "production"].contains(environment),
-      let appID = object["appId"]?.string.map({ Array($0.utf8) }), appID.count > 11,
-      appID[..<10].allSatisfy({ isDigit($0) || (0x41...0x5A).contains($0) }), appID[10] == UInt8(ascii: "."),
-      appID[11...].allSatisfy({ isLetterOrDigit($0) || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "-") })
+      let appID = object["appId"]?.string, case let bytes = Array(appID.utf8), bytes.count > 11,
+      bytes[..<10].allSatisfy({ isDigit($0) || (0x41...0x5A).contains($0) }), bytes[10] == UInt8(ascii: "."),
+      bytes[11...].allSatisfy({ isLetterOrDigit($0) || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "-") })
     else { throw Invalid() }
     isInviteOnly = mode == "invite_only"
-    isProduction = environment == "production"
+    self.appID = appID
+    self.environment = environment
   }
 }
 

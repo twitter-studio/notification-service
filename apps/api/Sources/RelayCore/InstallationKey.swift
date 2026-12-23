@@ -11,6 +11,10 @@ enum InstallationKey {
     "twitter-studio/session/v1\n\(challenge)\n\(installationID)"
   }
 
+  static func deleteAccountMessage(_ challenge: String, installationID: String) -> String {
+    "twitter-studio/delete-account/v1\n\(challenge)\n\(installationID)"
+  }
+
   /// The X9.63 uncompressed point, or nil for another format.
   static func parse(_ encoded: String) -> [UInt8]? {
     guard let point = Base64URL.decode(encoded), point.count == 65, point[0] == 4 else { return nil }
