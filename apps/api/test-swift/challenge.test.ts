@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app";
 import { challengeKeyFromEnv, verifyChallenge } from "../src/security/challenge";
 import { toBase64Url } from "../src/security/encoding";
-import swift from "../src/swift/index";
+import swift from "./support/entry";
 
 const typescript = createApp();
 

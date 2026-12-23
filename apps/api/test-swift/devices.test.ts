@@ -5,9 +5,9 @@ import type { DeviceVerificationPush } from "../src/devices/verification";
 import { keyCheckValue, loadDeviceTokenKeys, openDeviceToken } from "../src/security/device-token";
 import { deviceMessage } from "../src/security/installation-key";
 import { rateLimitKeyOf } from "../src/security/rate-limit";
-import swiftEntry from "../src/swift/index";
 import { enrollNewDevice } from "../test/helpers/api";
 import { signingConfiguration } from "../test/helpers/apns";
+import swiftEntry from "./support/entry";
 import {
   bearer,
   challengeFor,

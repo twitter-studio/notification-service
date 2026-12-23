@@ -13,6 +13,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - Keep App Attest verification (ADR-0014) in TypeScript and call it from Swift. `src/swift/relay.ts` offers it like a service binding, which only the Swift program can reach. It covers `registrationProof`, so the encryption of the receipt stays there too. The owner decided this on 2026-12-22. Moving it needs certificate and CMS verification in Swift and a security review of its own.
 - Test pushes through a second program, `TestRelay`, that contains the same code and lets a test decide what happens to a push. It is never deployed.
 - Keep the D1 schema, the format of queued jobs, stored ciphertext, and every signed message unchanged, so either version can run on the same data and a rollback stays possible.
+- Check the Swift version against `openapi.json`, which the zod schemas still generate. Every response in its tests must match the document, and bodies made from each limit in the schemas must be accepted or rejected as documented. Once the zod schemas are gone, `openapi.json` is edited by hand and these tests keep it true.
 - Keep drizzle-kit for the schema and its migrations.
 - Build with Embedded Swift. Do not commit the compiled program. The Swift workflow builds it from source, separately from CI, because deployments wait for CI, and the deployment workflows must do the same before the switch.
 - Start the program while the script loads, with a hash seed derived from the Worker's variables and secrets, because Workers forbids random values at that point.
@@ -31,7 +32,6 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 
 ## Open before the switch
 
-- `openapi.json` is generated from the zod schemas. It needs another source or a test against the Swift version.
 - CPU time on Cloudflare, including the first request of an isolate. The user's Worker needed a warm-up while the script loads.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
 - D1 behavior on Cloudflare. Tests use the local D1.
