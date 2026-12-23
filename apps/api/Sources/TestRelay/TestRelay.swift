@@ -28,7 +28,7 @@ private var verifier: AppAttestVerifier {
       let receipt = roots["receipt"]?.string.flatMap(Base64URL.decode)
     else { throw WorkersError.unexpectedValue("APP_ATTEST_ROOTS") }
     return AppAttest(
-      appID: policy.appID, environment: policy.appAttestEnvironment, cryptography: HostCryptography(),
+      appID: policy.appID, environment: policy.appAttestEnvironment, cryptography: WebCryptography(),
       trustAnchors: TrustAnchors(attestation: attestation, receipt: receipt))
   }
 }

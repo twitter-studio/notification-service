@@ -23,11 +23,11 @@ let package = Package(
     .package(
       url: "https://github.com/zunda-pixel/swift-cloudflare-workers.git",
       revision: "17d510fb503d368a0a06413d19dc1600b344f153"),
-    // SwiftPM accepts it only by revision, because it pins a fork of swift-asn1. Without its default trait,
-    // it does not need swift-crypto.
+    // SwiftPM accepts it only by revision, because it pins a fork of swift-asn1. The trait selects
+    // Web Crypto instead of swift-crypto, which is the default.
     .package(
       url: "https://github.com/zunda-pixel/appattest-swift.git",
-      revision: "59ebed11f93d508feef7332f717384deb32e597b", traits: []),
+      revision: "a706f566abbde94286b1bfb5538927a6f0332dae", traits: ["WebCrypto"]),
   ],
   targets: [
     .target(
