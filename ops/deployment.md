@@ -107,10 +107,17 @@ In a [production restart incident](https://github.com/twitter-studio/notificatio
 ### Start normal operation
 
 1. Agree with the owner on the target build, scope of enrollment and delivery, and person responsible for stopping the service. Verify that the dedicated queue is empty and earlier relay events will not retry. Revoke old relay credentials as needed and check user-side subscriptions and queues. See the [start and stop procedure](https://github.com/twitter-studio/notification-docs/blob/main/docs/operations/public-notification-lifecycle.md).
-2. Launch `Public production deployment` with `operation=deploy`, `public_mode=open` and `confirmation=deploy-open:<full SHA>`. The owner personally approves the `production` Environment.
+2. Launch `Public production deployment` with `operation=deploy`, `public_mode=open` and `confirmation=deploy-open:<full SHA>`. The program defaults to `typescript`. If production runs the [Swift version](#switch-production-to-the-swift-version), select `swift` and enter `deploy-swift-open:<full SHA>`, or this run returns it to TypeScript. The owner personally approves the `production` Environment.
 3. Confirm `public_production_open_deployed`. After deployment, the workflow checks that enrollment and delivery are both true and health returns 200. It sends an invalid challenge to the enrollment endpoint and checks for an application 401. Separately check actual enrollment, verification and delivery on the target device. Restore `PUBLIC_PRODUCTION_DEPLOY_ENABLED=false` afterward.
 
 For rollback, use a protected deployment that can verify the current configuration.
+
+If a run to start normal operation fails, check the active version and both switches. If normal operation took effect and must stop, use the emergency shutdown below.
+
+### Emergency shutdown of enrollment and delivery
+
+1. Launch the same workflow with `operation=deploy`, `public_mode=stop` and `confirmation=deploy-stop:<full SHA>`. This deploys the TypeScript version, which needs no run of the Swift workflow. With owner approval of the `production` Environment, the stopped configuration can deploy even with jobs pending. Both the Worker settings and the sole active version must use the [Tweetbox App ID and APNs topic](../docs/adr/0016-tweetbox.md).
+2. Confirm `public_production_stop_deployed`, enrollment 403 and both enrollment and delivery set to false. The stopped Worker discards retry jobs it receives. Work started before the switch and notifications already accepted by APNs may still reach devices. Check queue counts and the user-side state. Reset the deployment enablement variable to false.
 
 ### Switch production to the Swift version
 
@@ -132,11 +139,4 @@ Both versions use the same database, secrets, signed messages and format of queu
 - If the queue is not empty, the workflow rejects `closed` and `open`. Deploy the emergency shutdown with `program=typescript` and `deploy-stop:<full SHA>`, which may deploy with jobs pending. The stopped Worker discards the retries it receives. Never purge the queue. Start normal operation again once it is empty.
 - If Swift itself fails so that requests get 5xx, treat it the same way: the emergency shutdown in TypeScript first, then normal operation.
 
-A failed run may already have deployed. Read the active version and its settings before another run. The result and the summary say which program a successful run deployed. Nothing else in the Worker settings shows it.
-
-If a run to start normal operation fails, check the active version and both switches. If normal operation took effect and must stop, use the emergency shutdown below.
-
-### Emergency shutdown of enrollment and delivery
-
-1. Launch the same workflow with `operation=deploy`, `public_mode=stop` and `confirmation=deploy-stop:<full SHA>`. With owner approval of the `production` Environment, the stopped configuration can deploy even with jobs pending. Both the Worker settings and the sole active version must use the [Tweetbox App ID and APNs topic](../docs/adr/0016-tweetbox.md).
-2. Confirm `public_production_stop_deployed`, enrollment 403 and both enrollment and delivery set to false. The stopped Worker discards retry jobs it receives. Work started before the switch and notifications already accepted by APNs may still reach devices. Check queue counts and the user-side state. Reset the deployment enablement variable to false.
+A failed run may already have deployed. Read the active version and its settings before another run. The summary of each run names the program it was asked to deploy, and the result of a successful run repeats it. Nothing in the Worker settings shows it.

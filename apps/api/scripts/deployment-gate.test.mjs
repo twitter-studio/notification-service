@@ -137,6 +137,12 @@ for (const [name, change] of [
       r[2].workflow_runs[0].event = "pull_request";
     },
   ],
+  [
+    "CI from another branch",
+    (r) => {
+      r[2].workflow_runs[0].head_branch = "other";
+    },
+  ],
 ])
   test(`blocks deployment with ${name}`, async () => {
     await assert.rejects(checkDeploymentGate(environment(), remote(change)), DeploymentFailure);
@@ -274,6 +280,20 @@ for (const [name, change, publicProduction] of [
     );
     assert.equal(r.count(), 0);
   });
+test("rejects a program that it does not know, whatever the confirmation says", () => {
+  for (const program of ["other", "", "Swift", "typescript "])
+    for (const confirmation of ["deploy", "deploy-swift", `deploy-${program}`])
+      assert.throws(
+        () =>
+          deploymentRequest(
+            environment({
+              DEPLOY_PROGRAM: program,
+              DEPLOY_CONFIRMATION: `${confirmation}:${sha}`,
+            }),
+          ),
+        DeploymentFailure,
+      );
+});
 test("treats a failed GitHub API call as missing protection", async () => {
   await assert.rejects(
     checkDeploymentGate(environment(), {

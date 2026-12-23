@@ -118,12 +118,18 @@ jobs:
         run: |
           mkdir -p apps/api/src/swift/generated
           cd "$RUNNER_TEMP/wasm/src/swift/generated"
+          # A link would copy another file of the runner into the program.
+          for file in NotificationRelay.wasm instantiate.js runtime.js; do
+            if [ ! -f "$file" ] || [ -L "$file" ]; then exit 1; fi
+          done
           cp NotificationRelay.wasm instantiate.js runtime.js "$GITHUB_WORKSPACE/apps/api/src/swift/generated/"
           cd "$GITHUB_WORKSPACE/apps/api/src/swift/generated"
           sha256sum NotificationRelay.wasm instantiate.js runtime.js | tee -a "$GITHUB_STEP_SUMMARY"
       - if: inputs.program == 'swift'
         name: Run a dry run of the Swift version
         run: pnpm --filter @notification-service/api build:swift
+      - name: Record the requested program
+        run: echo "Program $DEPLOY_PROGRAM, mode $PUBLIC_DEPLOY_MODE, operation $DEPLOY_OPERATION" >> "$GITHUB_STEP_SUMMARY"
       - name: Run the approved production operation and verify the result
         env:
           GH_TOKEN: ${{ github.token }}
