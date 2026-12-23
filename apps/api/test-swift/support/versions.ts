@@ -1,22 +1,21 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { vi } from "vitest";
-import { createApp } from "../../src/app";
 import type { DeviceVerificationPush } from "../../src/devices/verification";
 import type { PushGateway } from "../../src/notifications/push";
+import type { enrollNewDevice } from "../../test/helpers/api";
 import {
   type ChallengePurpose,
   challengeKeyFromEnv,
   issueChallenge,
-} from "../../src/security/challenge";
-import type { enrollNewDevice } from "../../test/helpers/api";
+} from "../../test/helpers/challenge";
 import { createSwiftRelay } from "./relay";
 
 const sendDeviceVerification = (push: DeviceVerificationPush) => observed.sendCode(push);
 const push: PushGateway = (...push) => observed.push(...push);
-const typescript = createApp({ push, sendDeviceVerification });
 const swift = createSwiftRelay({ gateway: () => ({ push, sendDeviceVerification }) });
-export const versions = ["typescript", "swift"] as const;
+/** The relay was also written in TypeScript once (ADR-0017). The tests still name the version they send to. */
+export const versions = ["swift"] as const;
 export type Version = (typeof versions)[number];
 export type Owner = Awaited<ReturnType<typeof enrollNewDevice>>;
 
@@ -40,9 +39,9 @@ export function resetObserved() {
   vi.spyOn(console, "error").mockImplementation(() => {});
 }
 
-/** Sends a request to one version. The rate limits allow everything unless `bindings` says otherwise. */
+/** Sends a request to the relay. The rate limits allow everything unless `bindings` says otherwise. */
 export async function send(
-  version: Version,
+  _: Version,
   method: string,
   path: string,
   options: { headers?: Record<string, string>; body?: unknown; bindings?: object } = {},
@@ -68,10 +67,7 @@ export async function send(
     ...options.bindings,
   } as Env;
   const context = createExecutionContext();
-  const response =
-    version === "swift"
-      ? await swift.fetch(request as never, bindings, context)
-      : await typescript.fetch(request, bindings, context);
+  const response = await swift.fetch(request as never, bindings, context);
   const text = await response.text();
   const id = response.headers.get("X-Request-Id") ?? "missing";
   return {

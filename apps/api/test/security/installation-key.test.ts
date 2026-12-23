@@ -3,7 +3,7 @@ import {
   enrollmentMessage,
   parseInstallationPublicKey,
   verifyInstallationSignature,
-} from "../../src/security/installation-key";
+} from "../helpers/installation-key";
 
 // CryptoKit P256.Signing fixtures generated with Swift on macOS in November 2026 for iOS
 // compatibility. The private key was discarded immediately. Encode the public x963Representation

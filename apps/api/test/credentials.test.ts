@@ -1,6 +1,5 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { relayCredentialMessage, sessionMessage } from "../src/security/installation-key";
 import { testHash } from "./db/helpers";
 import {
   call,
@@ -11,6 +10,7 @@ import {
   issueTestChallenge,
 } from "./helpers/api";
 import { newDeviceKey } from "./helpers/device-key";
+import { relayCredentialMessage, sessionMessage } from "./helpers/installation-key";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
 import { credentialOf, revokeInstallation } from "./helpers/rows";
 

@@ -5,12 +5,12 @@ import {
 } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import typescript from "../src/index";
 import swift from "./support/entry";
-import { expectSame } from "./support/recorded";
+import { expectRecorded } from "./support/recorded";
 
-// Runs both complete Workers on the same rows and compares the queries, the logs, and what is left.
-const workers = { typescript, swift };
+// Runs the complete Worker and compares the queries, the logs, and what is left with what the TypeScript
+// version did on the same rows.
+const workers = { swift };
 type Version = keyof typeof workers;
 type Row = Record<string, string | number | null>;
 
@@ -51,7 +51,7 @@ async function observe(version: Version, cron: string, scheduledTime: number, ch
   } catch (thrown) {
     error = String(thrown);
   }
-  // The runtime of the Swift version adds a line with the name of the error and repeats it.
+  // The Swift runtime adds a line with the name of the error and repeats it.
   const prefix = "Uncaught error in scheduled: ";
   return {
     logs: logs.filter((line) => line !== `error ${prefix}${error.replace(`Error: ${prefix}`, "")}`),
@@ -66,7 +66,7 @@ function recorded(answer?: (sql: string, values: unknown[]) => { rows: Row[]; ch
   const queries: unknown[] = [];
   type Statement = { sql: string; values: unknown[] };
   const describe = ({ sql, values }: Statement) => [
-    // Swift reads the devices as one row.
+    // The relay reads the devices as one row. The TypeScript version read a row for each.
     isDevicePage(sql) ? "a page of devices" : sql.replace(/\s+/g, ""),
     values,
   ];
@@ -114,7 +114,7 @@ type Seed = [table: string, row: Row][];
 
 async function compare(minute: number, seed: Seed) {
   const seen = [];
-  for (const version of ["typescript", "swift"] as const) {
+  for (const version of ["swift"] as const) {
     await env.DB.batch([
       ...tables.map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
       ...seed.map(([table, row]) => insert(table, row)),
@@ -132,11 +132,11 @@ async function compare(minute: number, seed: Seed) {
       ),
     });
   }
-  const [ts, sw] = seen;
-  if (!ts || !sw) throw new Error("not run");
-  expectSame(sw, ts);
-  expect(ts.error).toBe("");
-  return ts;
+  const [sw] = seen;
+  if (!sw) throw new Error("not run");
+  expectRecorded(sw);
+  expect(sw.error).toBe("");
+  return sw;
 }
 
 /** An account with one row of each kind, last used at `usedAt`. */
@@ -345,17 +345,16 @@ it.each([
   [37, 44, 22_000],
   [47, 42, 40],
 ])("stops at the limit of queries at minute %i", async (minute, count, deleted) => {
-  const [ts, sw] = [recorded(endless), recorded(endless)];
-  const expected = await observe("typescript", CLEANUP, at(minute), { DB: ts.DB });
+  const sw = recorded(endless);
   const seen = await observe("swift", CLEANUP, at(minute), { DB: sw.DB });
-  expectSame(seen, expected);
+  expectRecorded(seen);
   expect(seen.logs.join()).toContain(`"deleted":${deleted},"capped":true`);
-  expectSame(sw.queries, ts.queries);
+  expectRecorded(sw.queries);
   expect(sw.queries).toHaveLength(count);
 });
 
 it("continues after an account that cannot be deleted", async () => {
-  for (const version of ["typescript", "swift"] as const) {
+  for (const version of ["swift"] as const) {
     let calls = 0;
     const { DB } = recorded((sql, values) => {
       if (/^\s*UPDATE/.test(sql) && ++calls === 1) throw new Error("D1_ERROR: secret");
@@ -370,7 +369,7 @@ it("continues after an account that cannot be deleted", async () => {
 });
 
 it("continues after a page with a device that registered again", async () => {
-  for (const version of ["typescript", "swift"] as const) {
+  for (const version of ["swift"] as const) {
     const { DB, queries } = recorded((sql, values) => ({ ...endless(sql, values), changes: 999 }));
     const { logs } = await observe(version, CLEANUP, at(37), { DB });
     expect(logs.join()).toContain('"deleted":21978,"capped":true');
@@ -389,8 +388,8 @@ it.each(
     [minute, "later", { prepare: () => rejecting, batch: reject }] as const,
   ]),
 )("fails at minute %i without the message of D1 if it fails %s", async (minute, _, DB) => {
-  const expected = await observe("typescript", CLEANUP, at(minute), { DB });
-  expectSame(await observe("swift", CLEANUP, at(minute), { DB }), expected);
+  const expected = await observe("swift", CLEANUP, at(minute), { DB });
+  expectRecorded(expected);
   expect(expected.error).toBe("Error: cleanup_failed");
   expect(expected.logs).toHaveLength(1);
 });
@@ -402,8 +401,8 @@ it.each([
   ["", at(17)],
 ])("rejects the cron %j at %i", async (cron, time) => {
   const { DB, queries } = recorded();
-  const expected = await observe("typescript", cron, time, { DB });
-  expectSame(await observe("swift", cron, time, { DB }), expected);
+  const expected = await observe("swift", cron, time, { DB });
+  expectRecorded(expected);
   expect(expected).toEqual({
     error: "Error: unknown_cron",
     logs: ['error {"event":"unknown_cron"}'],
@@ -452,9 +451,8 @@ it.each<[string, () => unknown, string]>([
   ["an error", () => Promise.reject(new Error("secret")), "unavailable"],
 ])("records %s", async (_, metrics, expected) => {
   const change = { APNS_RETRIES: { sendBatch() {}, metrics: async () => metrics() } };
-  const ts = await observe("typescript", "*/5 * * * *", at(5), change);
   const sw = await observe("swift", "*/5 * * * *", at(5), change);
-  expectSame(sw.logs.map(sorted), ts.logs.map(sorted));
+  expectRecorded(sw.logs.map(sorted));
   expect(sw.error).toBe("");
   expect(sw.logs.join()).toContain(expected);
   expect(sw.logs.join()).not.toContain("secret");

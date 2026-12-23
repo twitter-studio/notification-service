@@ -7,7 +7,7 @@ import {
   issueChallenge,
   loadChallengeKey,
   verifyChallenge,
-} from "../../src/security/challenge";
+} from "../helpers/challenge";
 
 const now = new Date("2026-11-04T00:00:00.000Z");
 

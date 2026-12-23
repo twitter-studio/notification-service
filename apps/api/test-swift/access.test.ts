@@ -1,18 +1,15 @@
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-// The TypeScript version, which goes away: only `workers.typescript` and `attested.typescript` use it.
-import { createApp } from "../src/app";
-import typescript from "../src/index";
-import {
-  deleteAccountMessage,
-  enrollmentMessage,
-  sessionMessage,
-} from "../src/security/installation-key";
 import { enrollNewDevice } from "../test/helpers/api";
 import { signingConfiguration } from "../test/helpers/apns";
 import { newDeviceKey } from "../test/helpers/device-key";
 import { clientAddress } from "../test/helpers/http";
+import {
+  deleteAccountMessage,
+  enrollmentMessage,
+  sessionMessage,
+} from "../test/helpers/installation-key";
 import { expectLimitReached, outcomeOf } from "../test/helpers/rate-limit";
 import { policy } from "../test/security/app-attest/fixtures";
 import { authorities, newAppAttestKey } from "./support/app-attest";
@@ -22,8 +19,8 @@ import { createSwiftRelay } from "./support/relay";
 import { challengeFor, type Owner, run, versions } from "./support/versions";
 
 type Fetch = (request: Request, bindings: Env, context: ExecutionContext) => Promise<Response>;
-// The complete Workers. A test replaces only the bindings that it names.
-const workers = { typescript, swift };
+// The complete Worker. A test replaces only the bindings that it names.
+const workers = { swift };
 type Version = keyof typeof workers;
 const deployed = (version: Version): Fetch => {
   const worker = workers[version];
@@ -31,27 +28,20 @@ const deployed = (version: Version): Fetch => {
     worker.fetch(request as never, bindings as never, context);
 };
 
-// The same programs with App Attest roots of the tests, and pushes that the tests count.
+// The same program with App Attest roots of the tests, and pushes that the tests count.
 const push = vi.fn(async () => ({ kind: "sent" as const }));
 const sendDeviceVerification = vi.fn(async () => true);
-const attestedApp = createApp({
-  appAttestVerifier: authorities.verifier,
-  push,
-  sendDeviceVerification,
-});
 const attestedRelay = createSwiftRelay({
   appAttestRoots: authorities.verifier.roots,
   gateway: () => ({ push, sendDeviceVerification }),
 });
 const attested: Record<Version, Fetch> = {
-  typescript: async (request, bindings, context) => attestedApp.fetch(request, bindings, context),
   swift: async (request, bindings, context) =>
     attestedRelay.fetch(request as never, bindings, context),
 };
 
 let logs: string[] = [];
 let outgoing: Request[] = [];
-// The TypeScript client keeps the first fetch that it sees, so replace it once.
 beforeAll(() => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     outgoing.push(new Request(input, init));
@@ -195,7 +185,7 @@ describe.each(versions)("The limit before authentication in %s", (version) => {
     expect(last?.headers.get("Retry-After")).toBe("60");
   }
 
-  // Miniflare shares the limits between the versions and the tests, so each case has its own address.
+  // Miniflare shares the limits between the tests, so each case has its own address.
   it.each(kinds)(
     "answers 429 without reading D1 after 120 unknown %s tokens from one address",
     async (kind) => {

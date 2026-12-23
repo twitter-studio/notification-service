@@ -1,9 +1,9 @@
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import type { ChallengePurpose } from "../../src/security/challenge";
-import { deleteAccountMessage, enrollmentMessage } from "../../src/security/installation-key";
+import type { ChallengePurpose } from "./challenge";
 import { newDeviceKey } from "./device-key";
 import { jsonHeaders } from "./http";
+import { deleteAccountMessage, enrollmentMessage } from "./installation-key";
 
 /** Test invite code matching vitest.config.ts. */
 export const INVITE = "test-invite-code-0123456789";

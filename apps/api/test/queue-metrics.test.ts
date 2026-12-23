@@ -5,8 +5,8 @@ import {
 } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import worker from "../src/index";
 import { recordQueueMetrics } from "../src/queue-metrics";
+import worker from "../test-swift/support/entry";
 
 afterEach(() => vi.restoreAllMocks());
 

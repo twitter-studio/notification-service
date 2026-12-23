@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app";
-import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
 import { toBase64Url } from "../src/security/encoding";
-import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
+import { createApp } from "../test-swift/support/app";
+import { challengeKeyFromEnv, issueChallenge } from "./helpers/challenge";
 import { newDeviceKey } from "./helpers/device-key";
 import { jsonHeaders } from "./helpers/http";
+import { enrollmentMessage, sessionMessage } from "./helpers/installation-key";
 import { deleteAccountRows, sessionOf } from "./helpers/rows";
 import { fixture, policy } from "./security/app-attest/fixtures";
 

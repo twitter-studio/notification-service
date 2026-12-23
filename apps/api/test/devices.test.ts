@@ -1,8 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../src/app";
 import type { DeviceVerificationPush } from "../src/devices/verification";
-import { deviceMessage, sessionMessage } from "../src/security/installation-key";
+import { createApp } from "../test-swift/support/app";
 import {
   call,
   type DeviceKey,
@@ -13,6 +12,7 @@ import {
 } from "./helpers/api";
 import { newDeviceKey } from "./helpers/device-key";
 import { jsonHeaders } from "./helpers/http";
+import { deviceMessage, sessionMessage } from "./helpers/installation-key";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
 import { verifiedActiveDeviceIds } from "./helpers/rows";
 

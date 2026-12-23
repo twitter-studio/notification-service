@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app";
 import type { DeviceVerificationPush } from "../src/devices/verification";
 import type { PushGateway } from "../src/notifications/push";
-import { deleteAccountMessage, deviceMessage } from "../src/security/installation-key";
+import { createApp } from "../test-swift/support/app";
 import { call, enrollNewDevice, issueTestChallenge } from "./helpers/api";
 import { jsonHeaders } from "./helpers/http";
+import { deleteAccountMessage, deviceMessage } from "./helpers/installation-key";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
 
 type Owner = Awaited<ReturnType<typeof enrollNewDevice>>;

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app";
 import { recordTelemetry } from "../src/telemetry";
 
 const CANARY = "private-canary-do-not-log";
@@ -27,41 +26,6 @@ describe("Monitoring without secrets", () => {
     ]);
     expect(JSON.stringify(logs.mock.calls)).not.toContain(CANARY);
   });
-  it.each([200, 401, 403, 429, 503])(
-    "counts HTTP %s once using the server's request ID",
-    async (status) => {
-      const logs = vi.spyOn(console, "info").mockImplementation(() => {});
-      const app = createApp();
-      app.all("/test/:id", () => new Response("ok", { status }));
-      const response = await app.request(
-        `https://notification.test/test/${CANARY}?secret=${CANARY}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${CANARY}`,
-            "X-Request-Id": CANARY,
-            "X-Private": CANARY,
-          },
-          body: CANARY,
-        },
-      );
-      expect(response.status).toBe(status);
-      expect(logs.mock.calls).toEqual([
-        [
-          {
-            event: "http_request",
-            request_id: response.headers.get("X-Request-Id"),
-            status,
-            server_error_count: Number(status >= 500),
-            auth_error_count: Number(status === 401 || status === 403),
-            throttled_count: Number(status === 429),
-          },
-        ],
-      ]);
-      expect(JSON.stringify(logs.mock.calls)).not.toContain(CANARY);
-    },
-  );
-
   it.each([200, 401, 403, 429, 499, 500, 599])(
     "derives APNs %s counters solely from status",
     (status) => {
@@ -136,30 +100,5 @@ describe("Monitoring without secrets", () => {
       ],
     ]);
     expect(JSON.stringify(logs.mock.calls)).not.toContain(CANARY);
-  });
-
-  it("excludes exception names, messages, and causes from 500 responses and logs", async () => {
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const logs = vi.spyOn(console, "info").mockImplementation(() => {});
-    const app = createApp();
-    app.get("/failure", () => {
-      const error = new Error(CANARY, { cause: { secret: CANARY } });
-      error.name = CANARY;
-      throw error;
-    });
-    const response = await app.request("https://notification.test/failure");
-    expect(response.status).toBe(500);
-    expect(await response.text()).not.toContain(CANARY);
-    expect(JSON.stringify([...errors.mock.calls, ...logs.mock.calls])).not.toContain(CANARY);
-    expect(logs.mock.calls).toContainEqual([
-      {
-        event: "http_request",
-        request_id: response.headers.get("X-Request-Id"),
-        status: 500,
-        server_error_count: 1,
-        auth_error_count: 0,
-        throttled_count: 0,
-      },
-    ]);
   });
 });

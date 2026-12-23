@@ -3,12 +3,12 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceVerificationPush } from "../src/devices/verification";
 import { keyCheckValue, loadDeviceTokenKeys, openDeviceToken } from "../src/security/device-token";
-import { deviceMessage } from "../src/security/installation-key";
-import { rateLimitKeyOf } from "../src/security/rate-limit";
 import { enrollNewDevice } from "../test/helpers/api";
 import { signingConfiguration } from "../test/helpers/apns";
+import { deviceMessage } from "../test/helpers/installation-key";
+import { rateLimitKeyOf } from "../test/helpers/rate-limit";
 import swiftEntry from "./support/entry";
-import { expectSame } from "./support/recorded";
+import { expectRecorded } from "./support/recorded";
 import {
   bearer,
   challengeFor,
@@ -462,17 +462,17 @@ describe("Device requests in Swift", () => {
     ],
   ])("treats %s like the TypeScript version", async (_, input, change, bindings, status) => {
     const owner = await enrollNewDevice();
-    const [ts, swift] = [
-      await register("typescript", owner, input, change, bindings),
-      await register("swift", owner, input, change, bindings),
-    ].map(({ status, text, headers }) => ({
-      status,
-      body: { ...JSON.parse(text), request_id: "" },
-      retry: headers["retry-after" as keyof typeof headers],
-    }));
+    const [swift] = [await register("swift", owner, input, change, bindings)].map(
+      ({ status, text, headers }) => ({
+        status,
+        body: { ...JSON.parse(text), request_id: "" },
+        retry: headers["retry-after" as keyof typeof headers],
+      }),
+    );
 
-    expect(ts?.status).toBe(status);
-    expectSame(swift, ts, { device: ts?.body.device_id });
+    expect(swift?.status).toBe(status);
+    if (status === 200) expect(swift?.body.device_id).toBe((await row(owner))?.id);
+    expectRecorded(swift, { device: swift?.body.device_id });
   });
 
   function ring(change: object) {
@@ -552,27 +552,20 @@ describe("Device requests in Swift", () => {
     ["DELETE", "/v1/devices/"],
   ])("answers %s %s like the TypeScript version", async (method, path, body) => {
     const owner = await enrollNewDevice();
-    const [ts, swift] = [
-      await send("typescript", method, path, { headers: bearer(owner), body }),
-      await send("swift", method, path, { headers: bearer(owner), body }),
-    ];
-    expectSame(swift, ts);
+    const swift = await send("swift", method, path, { headers: bearer(owner), body });
+    expectRecorded(swift);
   });
 
   it.each([{}, { code: 1 }, { code: "" }, { code: "c".repeat(64) }, { code: "c".repeat(65) }])(
     "treats the code %j like the TypeScript version",
     async (body) => {
       const owner = await enrollNewDevice();
-      await register("typescript", owner);
+      await register("swift", owner);
       const path = `/v1/devices/${owner.enrolled.installation_id}/verification`;
       observed.steps = [];
-      const [ts, swift] = [
-        await send("typescript", "POST", path, { headers: bearer(owner), body }),
-        await send("swift", "POST", path, { headers: bearer(owner), body }),
-      ];
-      expectSame(swift, ts);
-      const half = observed.steps.length / 2;
-      expectSame(observed.steps.slice(half), observed.steps.slice(0, half), {
+      const swift = await send("swift", "POST", path, { headers: bearer(owner), body });
+      expectRecorded(swift);
+      expectRecorded(observed.steps, {
         session: (
           await env.DB.prepare("SELECT id FROM sessions WHERE installation_id = ?1")
             .bind(owner.enrolled.installation_id)

@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fromBase64Url, toBase64Url } from "../src/security/encoding";
+import { enrollNewDevice, INVITE } from "../test/helpers/api";
 import {
   CHALLENGE_TTL_MS,
   type ChallengePurpose,
@@ -7,15 +9,13 @@ import {
   challengeKeyFromEnv,
   issueChallenge,
   loadChallengeKey,
-} from "../src/security/challenge";
-import { fromBase64Url, toBase64Url } from "../src/security/encoding";
+} from "../test/helpers/challenge";
+import { newDeviceKey } from "../test/helpers/device-key";
 import {
   enrollmentMessage,
   relayCredentialMessage,
   sessionMessage,
-} from "../src/security/installation-key";
-import { enrollNewDevice, INVITE } from "../test/helpers/api";
-import { newDeviceKey } from "../test/helpers/device-key";
+} from "../test/helpers/installation-key";
 import {
   bearer,
   type Owner,

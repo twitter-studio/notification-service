@@ -6,18 +6,16 @@ import {
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceVerificationPush } from "../src/devices/verification";
-// The TypeScript version. Remove this import and its entry in `workers` with it.
-import typescript from "../src/index";
 import type { PushGateway } from "../src/notifications/push";
-import { deviceMessage } from "../src/security/installation-key";
 import { enrollNewDevice } from "../test/helpers/api";
+import { deviceMessage } from "../test/helpers/installation-key";
 import { topic, withDevice } from "./support/device";
 import swift from "./support/entry";
 import { bearer, challengeFor, observed, resetObserved, run, send } from "./support/versions";
 
 // The daily cleanups, run as scheduled events on rows in D1.
 
-const workers = { typescript, swift };
+const workers = { swift };
 type Version = keyof typeof workers;
 const versions = Object.keys(workers) as Version[];
 type Row = Record<string, string | number | null>;

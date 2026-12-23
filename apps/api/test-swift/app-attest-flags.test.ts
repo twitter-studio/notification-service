@@ -1,16 +1,13 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-// The TypeScript version, which goes away: only `relays.typescript` uses it.
-import { createApp } from "../src/app";
-import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
-import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
+import { challengeKeyFromEnv, issueChallenge } from "../test/helpers/challenge";
 import { newDeviceKey } from "../test/helpers/device-key";
+import { enrollmentMessage, sessionMessage } from "../test/helpers/installation-key";
 import { type fixture, policy } from "../test/security/app-attest/fixtures";
 import { authorities, newAppAttestKey, type Prove } from "./support/app-attest";
 import { createSwiftRelay } from "./support/relay";
 
-const typescript = createApp({ appAttestVerifier: authorities.verifier });
 const swift = createSwiftRelay({
   appAttestRoots: authorities.verifier.roots,
   gateway: () => ({
@@ -22,10 +19,9 @@ const swift = createSwiftRelay({
 });
 type Send = (request: Request, env: Env) => Promise<Response> | Response;
 const relays = {
-  typescript: (request, bindings) => typescript.fetch(request, bindings, createExecutionContext()),
   swift: (request, bindings) => swift.fetch(request as never, bindings, createExecutionContext()),
 } satisfies Record<string, Send>;
-const versions = ["typescript", "swift"] as const;
+const versions = ["swift"] as const;
 type Version = (typeof versions)[number];
 type Options = NonNullable<Parameters<typeof fixture>[0]>;
 

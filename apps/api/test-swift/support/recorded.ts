@@ -13,14 +13,11 @@ export function named<Value>(value: Value, random: Record<string, string | undef
 }
 
 /**
- * Records what the TypeScript version did, in `__snapshots__`, and requires the same of the Swift version.
+ * Requires what the TypeScript version of the relay did before it was removed (ADR-0017). The snapshots in
+ * `__snapshots__` were written from its answers while both versions ran the same requests. Update one only
+ * for a change that is meant, and say so in the change: `vitest -u` would record whatever the relay does now.
  * `random` names the values that differ between runs.
  */
-export function expectSame(
-  swift: unknown,
-  typescript: unknown,
-  random: Record<string, string | undefined> = {},
-) {
-  expect(named(typescript, random)).toMatchSnapshot();
-  expect(swift).toEqual(typescript);
+export function expectRecorded(relay: unknown, random: Record<string, string | undefined> = {}) {
+  expect(named(relay, random)).toMatchSnapshot();
 }

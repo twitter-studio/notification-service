@@ -6,8 +6,8 @@ import {
   loadDeviceTokenKeys,
   sealDeviceToken,
 } from "../src/security/device-token";
-import { deviceMessage } from "../src/security/installation-key";
 import { enrollNewDevice } from "../test/helpers/api";
+import { deviceMessage } from "../test/helpers/installation-key";
 import { topic, withDevice } from "./support/device";
 import {
   bearer,
@@ -365,12 +365,10 @@ describe.each(versions)("Stored APNs tokens in %s", (version) => {
     expect((await register(version, owner, token)).status).toBe(200);
   });
 
-  // ADR-0017: "A key ID of `__proto__` in the key settings is an ordinary ID. The TypeScript version
-  // ignores it." So the Swift version registers the token under that key, where TypeScript finds no
-  // current key.
-  (version === "swift" ? it.fails : it)(
-    "refuses a current key named __proto__ that the ring lists",
-    async () => {
+  // ADR-0017: a key ID of `__proto__` is an ordinary ID. The TypeScript version found no current key and
+  // answered 500.
+  it("uses a current key named __proto__ that the ring lists", async () => {
+    {
       const owner = await enrollNewDevice();
       const checks = JSON.parse(env.DEVICE_TOKEN_KEY_CHECKS) as { fingerprint: string };
       // `JSON.stringify` would leave out a key of this name.
@@ -383,10 +381,8 @@ describe.each(versions)("Stored APNs tokens in %s", (version) => {
 
       const response = await register(version, owner, TOKEN.replaceAll("a", "d"), settings);
 
-      expect([response.status, (await rowOf(owner))?.apns_token_ciphertext]).toEqual([
-        500,
-        undefined,
-      ]);
-    },
-  );
+      expect(response.status).toBe(200);
+      expect((await rowOf(owner))?.apns_token_ciphertext).toMatch(/^v1\.__proto__\./);
+    }
+  });
 });

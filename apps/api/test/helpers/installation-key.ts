@@ -1,5 +1,7 @@
-import { fromBase64Url } from "./encoding";
+import { fromBase64Url } from "../../src/security/encoding";
 
+// Tests compose the messages that the app signs with this, and read keys and signatures as the relay does in
+// Swift (Sources/RelayCore/InstallationKey.swift).
 // Device installation key (ECDSA P-256), generated in the iOS Secure Enclave via CryptoKit's
 // SecureEnclave.P256.Signing (ADR-0006). Accept the Base64URL-encoded X9.63 uncompressed point (65
 // bytes starting with 0x04) and Base64URL-encoded 64-byte r‖s signature (CryptoKit

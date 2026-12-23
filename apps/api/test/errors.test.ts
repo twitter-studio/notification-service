@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
-import { describe, expect, it, vi } from "vitest";
-import { createApp, MAX_BODY_BYTES } from "../src/app";
+import { describe, expect, it } from "vitest";
+import { MAX_BODY_BYTES } from "../test-swift/support/app";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -48,23 +48,5 @@ describe("Error responses", () => {
     expect(notFound.headers.get("Cache-Control")).toBe("no-store");
     expect(tooLarge.status).toBe(413);
     expect(tooLarge.headers.get("Cache-Control")).toBe("no-store");
-  });
-
-  it("returns 500 problem+json for unexpected errors and omits exception messages from responses and logs", async () => {
-    const app = createApp();
-    app.get("/boom", () => {
-      throw new Error("token=secret-value");
-    });
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const response = await app.request("https://notification.test/boom");
-    const text = await response.text();
-
-    expect(response.status).toBe(500);
-    expect(response.headers.get("Content-Type")).toBe("application/problem+json");
-    expect(JSON.parse(text)).toMatchObject({ title: "Internal Server Error", status: 500 });
-    expect(text).not.toContain("secret-value");
-    expect(JSON.stringify(log.mock.calls)).not.toContain("secret-value");
-    log.mockRestore();
   });
 });

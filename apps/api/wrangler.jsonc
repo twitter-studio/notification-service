@@ -1,7 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "notification-service",
-  "main": "src/index.ts",
+  // The relay is written in Swift (Sources). `pnpm wasm` compiles what this imports (ADR-0017).
+  "main": "src/swift/index.ts",
   "compatibility_date": "2026-10-29",
   // Disable Wrangler usage reporting to Cloudflare.
   "send_metrics": false,
@@ -14,7 +15,7 @@
       "migrations_dir": "../../packages/db/migrations"
     }
   ],
-  // Enrollment and session limits (src/security/rate-limit.ts, ADR-0006). Counts are approximate
+  // Enrollment and session limits (Sources/RelayCore/RateLimit.swift, ADR-0006). Counts are approximate
   // per Cloudflare location. Each namespace_id identifies a limit within the Cloudflare account.
   // Workers reusing a number share counters. Record allocated IDs in ADR-0006.
   "ratelimits": [
@@ -56,7 +57,7 @@
       "simple": { "limit": 30, "period": 60 }
     }
   ],
-  // Daily cleanup (src/maintenance.ts and CLEANUP_CRON and CLEANUPS in src/index.ts) runs at
+  // Daily cleanup (Sources/RelayCore/Schedule.swift and Maintenance.swift) runs at
   // 03:17–03:47 JST using a single UTC expression. Split tasks across minutes to keep each
   // invocation within D1's query budget (50 on the Free plan). A separate five-minute cron
   // monitors only queue delays and observation failures.

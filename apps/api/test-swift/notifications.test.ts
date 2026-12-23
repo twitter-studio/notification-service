@@ -1,11 +1,10 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PushGateway, PushOutcome } from "../src/notifications/push";
-import { MAX_EVENT_AGE_MS } from "../src/routes/notifications";
 import { loadDeviceTokenKeys, openDeviceToken } from "../src/security/device-token";
-import { toBase64Url } from "../src/security/encoding";
+import { eventKeyOf, MAX_EVENT_AGE_MS } from "../test/helpers/events";
 import { topic, withDevice } from "./support/device";
-import { expectSame } from "./support/recorded";
+import { expectRecorded } from "./support/recorded";
 import {
   bearer,
   type Owner,
@@ -97,13 +96,7 @@ async function expectRegisteredTarget(owner: Owner, { pushes, dedup, text }: See
   const { account_id: accountId, installation_id: installationId } = owner.enrolled;
   const keys = await loadDeviceTokenKeys(env);
   const { event_id: eventId } = JSON.parse(text || "{}") as { event_id?: string };
-  const message = ["twitter-studio/event-key/v1", accountId, eventId].join("\n");
-  const signed = await crypto.subtle.sign(
-    "HMAC",
-    keys.fingerprintKey,
-    new TextEncoder().encode(message),
-  );
-  const eventKey = toBase64Url(new Uint8Array(signed));
+  const eventKey = await eventKeyOf(accountId, eventId ?? "");
   if (eventId !== undefined) for (const row of dedup) expect(row.event_key).toBe(eventKey);
   const device = await env.DB.prepare("SELECT * FROM devices WHERE installation_id = ?1")
     .bind(installationId)
@@ -127,15 +120,12 @@ async function expectRegisteredTarget(owner: Owner, { pushes, dedup, text }: See
   }
 }
 async function compare(owner: Owner, request: (version: Version) => ReturnType<typeof send>) {
-  const { version: _, ...ts } = await observe("typescript", owner, () => request("typescript"));
-  const { version: __, ...swift } = await observe("swift", owner, () => request("swift"));
+  const { version: _, ...swift } = await observe("swift", owner, () => request("swift"));
   await expectRegisteredTarget(owner, swift);
-  expectSame(swift, ts, randomIn(owner, ts));
+  expectRecorded(swift, randomIn(owner, swift));
   // APNs receives the payload as text, so the order of its fields should match too.
-  const payloads = ({ pushes }: typeof ts) =>
-    JSON.stringify(pushes.map(({ notification }) => notification.payload));
-  expectSame(payloads(swift), payloads(ts));
-  return ts;
+  expectRecorded(JSON.stringify(swift.pushes.map(({ notification }) => notification.payload)));
+  return swift;
 }
 
 const preview = { author: "a_B9", excerpt: "text" };
@@ -410,16 +400,13 @@ describe("POST /v1/notifications in Swift", () => {
     expect((await compare(owner, (v) => relay(v, owner, event()))).pushes).toEqual([]);
   });
 
-  it("answers retries across versions by the same record", async () => {
-    for (const [first, second] of [versions, [...versions].reverse()] as Version[][]) {
-      const { owner } = await withDevice();
-      const statuses = [];
-      for (const version of [first, second, first] as Version[])
-        statuses.push(JSON.parse((await relay(version, owner, event())).text).status);
-      expect(statuses).toEqual(["accepted", "duplicate", "duplicate"]);
-      expect(pushes).toHaveLength(1);
-      pushes = [];
-    }
+  it("answers retries by the same record", async () => {
+    const { owner } = await withDevice();
+    const statuses = [];
+    for (let count = 0; count < 3; count++)
+      statuses.push(JSON.parse((await relay("swift", owner, event())).text).status);
+    expect(statuses).toEqual(["accepted", "duplicate", "duplicate"]);
+    expect(pushes).toHaveLength(1);
   });
 
   it.each(versions)("handles each state of the record in %s", async (version) => {
@@ -659,12 +646,9 @@ describe("Relay credentials in Swift", () => {
     `bearer tsr_${"A".repeat(43)}`,
   ])("refuses %s before reading the body", async (authorization) => {
     const headers = authorization === undefined ? {} : { Authorization: authorization };
-    const [ts, swift] = [
-      await send("typescript", "POST", "/v1/notifications", { headers }),
-      await send("swift", "POST", "/v1/notifications", { headers }),
-    ];
-    expect(ts.status).toBe(401);
-    expectSame(swift, ts);
+    const swift = await send("swift", "POST", "/v1/notifications", { headers });
+    expect(swift.status).toBe(401);
+    expectRecorded(swift);
   });
 
   it.each(versions)("records the last use once an hour in %s", async (version) => {
@@ -710,20 +694,19 @@ describe("POST /v1/notifications/test in Swift", () => {
     const device = await withDevice();
     const { owner } = device;
     outcome = result;
-    const [ts, swift] = [
-      await observe("typescript", owner, () => test("typescript", owner)),
-      await observe("swift", owner, () => test("swift", owner)),
-    ].map(({ version: _, pushes, ...rest }) => ({
-      ...rest,
-      random: randomIn(owner, { pushes, dedup: [] }),
-      // The key belongs to a random event.
-      pushes: pushes.map(({ target, notification }) => ({
-        target,
-        payload: notification.payload,
-        key: notification.eventKey.length,
-      })),
-    }));
-    expect(ts?.status).toBe(status);
+    const [swift] = [await observe("swift", owner, () => test("swift", owner))].map(
+      ({ version: _, pushes, ...rest }) => ({
+        ...rest,
+        random: randomIn(owner, { pushes, dedup: [] }),
+        // The key belongs to a random event.
+        pushes: pushes.map(({ target, notification }) => ({
+          target,
+          payload: notification.payload,
+          key: notification.eventKey.length,
+        })),
+      }),
+    );
+    expect(swift?.status).toBe(status);
     if (swift) await expectRegisteredTarget(owner, { ...swift, pushes: [] });
     for (const { target } of swift?.pushes ?? [])
       expect(target).toMatchObject({
@@ -732,8 +715,8 @@ describe("POST /v1/notifications/test in Swift", () => {
         apnsToken: device.token,
         tokenFingerprint: device.fingerprint,
       });
-    const { random, ...recorded } = ts ?? {};
-    expectSame({ ...swift, random: undefined }, { ...recorded, random: undefined }, random);
+    const { random, ...recorded } = swift ?? {};
+    expectRecorded({ ...recorded, random: undefined }, random);
     expect(swift?.pushes).toHaveLength(1);
   });
 

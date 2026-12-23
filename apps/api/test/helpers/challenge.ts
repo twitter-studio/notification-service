@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { deviceTokenKeyCheckValues, keyCheckValue } from "./device-token";
-import { decodeKey32, fromBase64Url, toBase64Url } from "./encoding";
+import { deviceTokenKeyCheckValues, keyCheckValue } from "../../src/security/device-token";
+import { decodeKey32, fromBase64Url, toBase64Url } from "../../src/security/encoding";
 
+// Tests issue and read challenges with this, as the relay does in Swift (Sources/RelayCore/Challenge.swift).
 // The device key signs these challenges during enrollment and session renewal (ADR-0006). Sign
 // each challenge with a server secret without writing to D1 so anonymous callers cannot consume
 // writes. Record the challenge on first use and reject reuse.

@@ -2,9 +2,9 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceVerificationPush } from "../src/devices/verification";
 import type { PushGateway } from "../src/notifications/push";
-import { deviceMessage, enrollmentMessage } from "../src/security/installation-key";
 import { enrollNewDevice, INVITE } from "../test/helpers/api";
 import { newDeviceKey } from "../test/helpers/device-key";
+import { deviceMessage, enrollmentMessage } from "../test/helpers/installation-key";
 import { topic, withDevice } from "./support/device";
 import {
   bearer,

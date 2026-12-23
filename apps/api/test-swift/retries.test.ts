@@ -1,18 +1,16 @@
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-// The TypeScript arm: remove this import, its entry in `workers`, and "typescript" from `versions`.
-import typescript from "../src/index";
 import { loadDeviceTokenKeys, sealDeviceToken } from "../src/security/device-token";
-import { deleteAccountMessage, deviceMessage } from "../src/security/installation-key";
 import { enrollNewDevice } from "../test/helpers/api";
 import { signingConfiguration } from "../test/helpers/apns";
+import { deleteAccountMessage, deviceMessage } from "../test/helpers/installation-key";
 import { topic, withDevice } from "./support/device";
 import swift from "./support/entry";
 import { bearer, challengeFor, type Owner, run, versions } from "./support/versions";
 
-// Runs both complete Workers. Only APNs, the queue, and the rate limits are replaced.
-const workers = { typescript, swift };
+// Runs the complete Worker. Only APNs, the queue, and the rate limits are replaced.
+const workers = { swift };
 type Version = keyof typeof workers;
 type Respond = (request: Request) => Promise<Response> | Response;
 type Device = Awaited<ReturnType<typeof withDevice>>;
@@ -112,7 +110,7 @@ async function consume(version: Version, bodies: unknown[], attempts = 1, change
 const fixed = { aps: { alert: { "loc-key": "You have a new notification." }, sound: "default" } };
 const event = { ...fixed, event_type: "mention", post_id: "1", route_id: routeId };
 const test = { ...fixed, event_type: "test" };
-/** A queued message as both versions write it. */
+/** A queued message as the relay writes it. */
 const job = (device: Device, change: object = {}) => ({
   accountId: device.owner.enrolled.account_id,
   authority: { kind: "relay", credentialId: device.owner.enrolled.relay_credential_id },
@@ -159,7 +157,6 @@ const gone = (timestamp: number) =>
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 describe("With APNs replaced", () => {
-  // The TypeScript client keeps the `fetch` that it sees when it reads a new key setting.
   beforeAll(() => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const request = new Request(input, init);
@@ -635,7 +632,7 @@ describe("With APNs replaced", () => {
 
       expect((await relay(version, device.owner)).status).toBe(202);
 
-      // Neither version reads it to the end.
+      // The relay does not read it to the end.
       expect(seen).toEqual({ cancelled: true, drained: false });
       expect(logs.join()).toContain('"outcomes":{"sent":1}');
       expect(queued).toEqual([]);
@@ -669,7 +666,6 @@ describe.each(versions)("The real fetch in %s", (version) => {
       fingerprint,
     );
     try {
-      // A new key setting, so that the TypeScript client does not keep the replaced `fetch`.
       const { json } = await signingConfiguration();
       const sent = await call(version, "POST", "/v1/notifications/test", {
         headers: bearer(device.owner),

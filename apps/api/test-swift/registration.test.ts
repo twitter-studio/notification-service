@@ -1,16 +1,14 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app";
 import { notConfiguredVerificationSender } from "../src/devices/verification";
 import { notConfiguredPushGateway } from "../src/notifications/push";
-import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
-import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
+import { challengeKeyFromEnv, issueChallenge } from "../test/helpers/challenge";
 import { newDeviceKey } from "../test/helpers/device-key";
-import { expectSame } from "./support/recorded";
+import { enrollmentMessage, sessionMessage } from "../test/helpers/installation-key";
+import { expectRecorded } from "./support/recorded";
 import { createSwiftRelay } from "./support/relay";
 
-const app = createApp();
 const relay = createSwiftRelay({
   gateway: () => ({
     push: notConfiguredPushGateway,
@@ -18,8 +16,7 @@ const relay = createSwiftRelay({
   }),
 });
 type Send = (request: Request, env: Env) => Promise<Response> | Response;
-const versions: Record<"typescript" | "swift", Send> = {
-  typescript: (request, bindings) => app.fetch(request, bindings, createExecutionContext()),
+const versions: Record<"swift", Send> = {
   swift: (request, bindings) => relay.fetch(request as never, bindings, createExecutionContext()),
 };
 const INVITE = "test-invite-code-0123456789";
@@ -100,6 +97,7 @@ async function rows(accountId: string) {
 
 describe("Enrollment and session renewal in Swift", () => {
   it("writes the same rows and returns the same fields as the TypeScript version", async () => {
+    // The recorded rows are also what the TypeScript version wrote, so the relay reads its installations.
     const outcomes = [];
     for (const send of Object.values(versions)) {
       const device = await newDeviceKey();
@@ -126,24 +124,7 @@ describe("Enrollment and session renewal in Swift", () => {
       });
     }
 
-    expectSame(outcomes[1], outcomes[0]);
-  });
-
-  it("lets either version renew a session for an installation of the other", async () => {
-    const { typescript, swift } = versions;
-    for (const [first, second] of [
-      [typescript, swift],
-      [swift, typescript],
-    ] as const) {
-      const device = await newDeviceKey();
-      const created = await post(first, "/v1/enrollments", await enrollmentBody(device));
-      const id = created.body.installation_id as string;
-      const challenge = await newChallenge("session");
-      const signature = await device.sign(sessionMessage(challenge, id));
-
-      const body = { installation_id: id, challenge, signature };
-      expect((await post(second, "/v1/sessions", body)).status).toBe(201);
-    }
+    expectRecorded(outcomes[0]);
   });
 
   const uuid = "3b241101-e2bb-4255-8caf-4136c566a962";
@@ -198,20 +179,19 @@ describe("Enrollment and session renewal in Swift", () => {
     ["an invalid policy", "/v1/enrollments", enroll, 500, { APP_ATTEST_POLICY: "{}" }],
   ])("treats %s like the TypeScript version", async (_, path, body, status, bindings) => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const [typescript, swift] = [
-      await post(versions.typescript, path, body, bindings),
-      await post(versions.swift, path, body, bindings),
-    ].map(({ status, body, keys, headers }) => ({
-      status,
-      body: { ...body, request_id: "" },
-      keys,
-      type: headers.get("Content-Type"),
-      cache: headers.get("Cache-Control"),
-    }));
+    const [swift] = [await post(versions.swift, path, body, bindings)].map(
+      ({ status, body, keys, headers }) => ({
+        status,
+        body: { ...body, request_id: "" },
+        keys,
+        type: headers.get("Content-Type"),
+        cache: headers.get("Cache-Control"),
+      }),
+    );
     log.mockRestore();
 
-    expect(typescript?.status).toBe(status);
-    expectSame(swift, typescript);
+    expect(swift?.status).toBe(status);
+    expectRecorded(swift);
   });
 
   it.each([
