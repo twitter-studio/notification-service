@@ -33,7 +33,7 @@ jobs:
             apps/api/src/swift/generated
             apps/api/test-swift/generated
           # Deployments use the program that this workflow tested on main.
-          retention-days: ${{ github.event_name == 'push' && 30 || 1 }}
+          retention-days: ${{ github.event_name == 'push' && 90 || 1 }}
 
   test:
     needs: build

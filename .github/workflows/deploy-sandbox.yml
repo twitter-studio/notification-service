@@ -102,11 +102,17 @@ jobs:
           name: wasm
           run-id: ${{ needs.gate.outputs.swift_run }}
           github-token: ${{ github.token }}
-          # The artifact starts at the closest common folder.
-          path: apps/api
+          # Outside the checkout, because the artifact could replace scripts that later get credentials.
+          path: ${{ runner.temp }}/wasm
       - if: inputs.program == 'swift'
-        name: Record the program
-        run: sha256sum apps/api/src/swift/generated/* | tee -a "$GITHUB_STEP_SUMMARY"
+        name: Take over only the program and record it
+        shell: bash
+        run: |
+          mkdir -p apps/api/src/swift/generated
+          cd "$RUNNER_TEMP/wasm/src/swift/generated"
+          cp NotificationRelay.wasm instantiate.js runtime.js "$GITHUB_WORKSPACE/apps/api/src/swift/generated/"
+          cd "$GITHUB_WORKSPACE/apps/api/src/swift/generated"
+          sha256sum NotificationRelay.wasm instantiate.js runtime.js | tee -a "$GITHUB_STEP_SUMMARY"
       - if: inputs.program == 'swift'
         name: Run a dry run of the Swift version
         run: pnpm --filter @notification-service/api build:swift
