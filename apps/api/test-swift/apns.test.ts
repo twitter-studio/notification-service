@@ -271,11 +271,40 @@ describe("APNs in Swift", () => {
     expect(seen.queued).toHaveLength(count);
   });
 
+  it("sends to the production host", async () => {
+    const { configuration } = await signingConfiguration();
+    const json = JSON.stringify([
+      configuration,
+      { ...configuration, environment: "production", key_id: "PRODKEY001" },
+    ]);
+    const device = await withDevice("production");
+    const seen = await compare({ APNS_PROVIDER_KEYS: json }, device);
+    expect(seen.requests).toMatchObject([
+      {
+        url: `https://api.push.apple.com/3/device/${device.token}`,
+        header: '{"alg":"ES256","kid":"PRODKEY001"}',
+      },
+    ]);
+  });
+
   it("queues a retry without an error log after a timeout", async () => {
-    // The TypeScript version looks at the signal, which this error does not set.
-    respond = () => Promise.reject(named("TimeoutError"));
+    const original = AbortSignal.timeout.bind(AbortSignal);
+    let expire = () => {};
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((milliseconds) => {
+      if (milliseconds !== 10_000) return original(milliseconds);
+      const controller = new AbortController();
+      expire = () => controller.abort(new DOMException("secret", "TimeoutError"));
+      return controller.signal;
+    });
+    // Only the signal of the request ends it.
+    respond = ({ signal }) =>
+      new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
+        expire();
+      });
     const { json } = await signingConfiguration();
-    const seen = await relay("swift", await withDevice(), { APNS_PROVIDER_KEYS: json });
+    const seen = await compare({ APNS_PROVIDER_KEYS: json });
+    timeout.mockRestore();
     expect(seen.queued).toMatchObject([{ options: 63 }]);
     expect(seen.logs.join()).not.toContain("apns_transport_or_signing_failed");
   });
@@ -339,7 +368,7 @@ describe("APNs in Swift", () => {
   }
 
   it("uses one JWT for concurrent pushes", async () => {
-    const devices = await Promise.all([1, 2, 3].map(withDevice));
+    const devices = await Promise.all([1, 2, 3].map(() => withDevice()));
     for (const version of versions) {
       const { json } = await signingConfiguration();
       requests = [];
@@ -354,6 +383,48 @@ describe("APNs in Swift", () => {
       for (const { owner } of devices)
         await run("DELETE FROM delivery_dedup WHERE account_id = ?1", owner.enrolled.account_id);
     }
+  });
+
+  it("uses one JWT even if the request that started later signs first", async () => {
+    const [early, late] = [await withDevice(), await withDevice()];
+    const { json } = await signingConfiguration();
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now");
+    const original = crypto.subtle.sign.bind(crypto.subtle);
+    const change = { APNS_PROVIDER_KEYS: json };
+    const seen = new Set<string | null>();
+    // Without a JWT, and when it is due for renewal.
+    for (const minutes of [0, 51]) {
+      const [reached, release] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+      let signatures = 0;
+      const sign = vi
+        .spyOn(crypto.subtle, "sign")
+        .mockImplementation(async (algorithm, key, data) => {
+          const isJWT = typeof algorithm === "object" && algorithm.name === "ECDSA";
+          if (isJWT && ++signatures === 1) {
+            reached.resolve();
+            await release.promise;
+          }
+          return original(algorithm, key, data);
+        });
+      requests = [];
+      clock.mockReturnValue(start + minutes * 60_000);
+      const first = relayRaw("swift", early, change);
+      await reached.promise;
+      clock.mockReturnValue(start + minutes * 60_000 + 5);
+      await relayRaw("swift", late, change);
+      release.resolve();
+      await first;
+      sign.mockRestore();
+
+      expect(signatures).toBe(2);
+      const tokens = requests.map((request) => request.headers.get("authorization"));
+      expect(tokens).toHaveLength(2);
+      expect(new Set(tokens).size).toBe(1);
+      seen.add(tokens[0] ?? null);
+    }
+    clock.mockRestore();
+    expect(seen.size).toBe(2);
   });
 
   it("uses the new key after the setting changes", async () => {
@@ -588,6 +659,18 @@ describe("The retry queue in Swift", () => {
     [
       "a test",
       () => job({ payload: test, authority: { kind: "installation", installationId: id() } }),
+      true,
+    ],
+    [
+      "a test with its fields in another order",
+      () =>
+        job({
+          payload: {
+            event_type: "test",
+            aps: { sound: "default", alert: test.aps.alert },
+          },
+          authority: { kind: "installation", installationId: id() },
+        }),
       true,
     ],
     [

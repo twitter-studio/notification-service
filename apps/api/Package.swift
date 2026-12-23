@@ -22,7 +22,7 @@ let package = Package(
     // No tagged version has D1. A version cannot be tagged until JavaScriptKit releases what its main branch has.
     .package(
       url: "https://github.com/zunda-pixel/swift-cloudflare-workers.git",
-      revision: "caa749909b64a9cd145ecede0c1e1259a8534e16"),
+      revision: "17d510fb503d368a0a06413d19dc1600b344f153"),
   ],
   targets: [
     .target(

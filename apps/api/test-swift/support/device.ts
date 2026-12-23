@@ -8,13 +8,13 @@ import { run } from "./versions";
 export const topic = env.APNS_TOPICS;
 
 /** Enrolls a verified device, whose token the TypeScript version encrypted. */
-export async function withDevice() {
+export async function withDevice(apnsEnvironment: "sandbox" | "production" = "sandbox") {
   const owner = await enrollNewDevice();
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
   const { account_id: accountId, installation_id: installationId } = owner.enrolled;
-  const binding = { installationId, apnsEnvironment: "sandbox" as const, topic };
+  const binding = { installationId, apnsEnvironment, topic };
   const sealed = await sealDeviceToken(await loadDeviceTokenKeys(env), token, binding);
   const registered = await registerDeviceToken(createDb(env.DB), {
     accountId,

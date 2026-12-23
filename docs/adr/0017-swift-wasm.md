@@ -24,6 +24,7 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 - Control characters in a header count as spaces, because swift-http-types replaces them. In `Content-Type`, only spaces and tabs may precede a parameter, not other Unicode spaces.
 - A display name or excerpt with the noncharacter U+FDD0 gets 422. The Swift version uses it to mark a lone surrogate, which a Swift string cannot hold.
 - After APNs answered, the Swift version believes the status even if the body breaks off. The TypeScript version takes that for a transport error, so a 200 would send the notification again.
+- Concurrent requests may each sign a JWT for APNs, but all send the first one that is ready. The TypeScript version shares the promise of one signature (ADR-0011).
 - A key ID of `__proto__` in the key settings is an ordinary ID. The TypeScript version ignores it.
 
 ## Open before the switch

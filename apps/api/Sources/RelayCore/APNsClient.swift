@@ -144,15 +144,14 @@ final class APNsClient {
   /// Returns the same JWT for 50 minutes. Fails if the clock went back, instead of signing too often.
   private func jwt(ofKey index: Int) async throws -> String {
     let now = JavaScript.now()
-    if let token = keys?[index].token {
+    let previous = keys?[index].token
+    if let token = previous {
       guard now >= token.issuedAt else { throw SigningError() }
       if now - token.issuedAt < Self.refreshMilliseconds { return token.value }
     }
     let value = try await sign(withKey: index, now: now)
-    // A concurrent request may have signed meanwhile. Use the first one for both.
-    if let token = keys?[index].token, now >= token.issuedAt, now - token.issuedAt < Self.refreshMilliseconds {
-      return token.value
-    }
+    // A concurrent request may have signed meanwhile, even with a later time. Use the first one for both.
+    if let token = keys?[index].token, token.issuedAt != previous?.issuedAt { return token.value }
     keys?[index].token = (now, value)
     return value
   }

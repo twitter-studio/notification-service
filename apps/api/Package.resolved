@@ -1,5 +1,5 @@
 {
-  "originHash" : "544524f3d6b062aa6548a18b9eec0b730101848a8944e7a2228eaae81f05bee1",
+  "originHash" : "81a64fdbada3da116a01784b532711abce35841696607669efd2b5c6be4cc3b1",
   "pins" : [
     {
       "identity" : "javascriptkit",
@@ -15,7 +15,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/zunda-pixel/swift-cloudflare-workers.git",
       "state" : {
-        "revision" : "caa749909b64a9cd145ecede0c1e1259a8534e16"
+        "revision" : "17d510fb503d368a0a06413d19dc1600b344f153"
       }
     },
     {
