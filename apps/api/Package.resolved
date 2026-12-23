@@ -1,12 +1,12 @@
 {
-  "originHash" : "4d96eb5736a632095454912eb0e6f62268f2a9100e01f91f4fe595977cf7a6af",
+  "originHash" : "2c30d7280fe2676ab65f3ab18a83c4b55757642f279b14958faeb31615f994b2",
   "pins" : [
     {
       "identity" : "appattest-swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/zunda-pixel/appattest-swift.git",
       "state" : {
-        "revision" : "a706f566abbde94286b1bfb5538927a6f0332dae"
+        "revision" : "9b66e0cd560ca48a28fbc0bee6b39d14105d3e3d"
       }
     },
     {
