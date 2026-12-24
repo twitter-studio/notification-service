@@ -31,7 +31,7 @@ let package = Package(
     // Without its default trait it has no dependencies, such as jwt-kit and swift-crypto.
     .package(
       url: "https://github.com/zunda-pixel/devicecheckkit.git",
-      revision: "872e73df9948ae6f1cbd9b9ba5712cf6cb9382ca", traits: []),
+      revision: "56c934374ec4cebab51e763bbbb953fe7e744515", traits: []),
   ],
   targets: [
     .target(
