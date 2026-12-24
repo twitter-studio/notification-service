@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { relayCredentialMessage } from "../src/security/installation-key";
 import { enrollNewDevice } from "../test/helpers/api";
+import { relayCredentialMessage } from "../test/helpers/installation-key";
 import {
   bearer,
   challengeFor,

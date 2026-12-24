@@ -1,6 +1,20 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { newAccount, testDb, testHash, unique } from "./helpers";
+import { testHash, unique } from "./helpers";
+
+/** An account with one installation, as rows. */
+async function newAccount() {
+  const [accountId, installationId] = [unique("account"), unique("installation")];
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO notification_accounts (id) VALUES (?)").bind(accountId),
+    env.DB.prepare("INSERT INTO installations (id, account_id, public_key) VALUES (?, ?, ?)").bind(
+      installationId,
+      accountId,
+      unique("key"),
+    ),
+  ]);
+  return { accountId, installationId };
+}
 
 describe("D1 schema", () => {
   it("includes the notification and authentication tables after migration", async () => {
@@ -45,7 +59,7 @@ describe("D1 schema", () => {
   });
 
   it("restricts account status, APNs environment, device status, and verification status to allowed values", async () => {
-    const account = await newAccount(testDb());
+    const account = await newAccount();
     const insertDevice = (
       environment: string,
       state: string,
@@ -77,6 +91,57 @@ describe("D1 schema", () => {
     await expect(insertDevice("sandbox", "active", "v1.c", "plain-fingerprint")).rejects.toThrow(
       /CHECK/,
     );
+  });
+
+  it("rejects a second relay credential with the same hash", async () => {
+    const { accountId } = await newAccount();
+    const hash = testHash();
+    const insert = () =>
+      env.DB.prepare("INSERT INTO relay_credentials (id, account_id, secret_hash) VALUES (?, ?, ?)")
+        .bind(unique("credential"), accountId, hash)
+        .run();
+    await insert();
+
+    await expect(insert()).rejects.toThrow(
+      /UNIQUE constraint failed: relay_credentials.secret_hash/,
+    );
+  });
+
+  it("rejects plaintext tokens and hashes outside the 43-character SHA-256 Base64URL format", async () => {
+    const { accountId } = await newAccount();
+
+    for (const value of [`tsr_${"A".repeat(43)}`, `${"A".repeat(42)}=`, `${"A".repeat(42)}+`]) {
+      await expect(
+        env.DB.prepare(
+          "INSERT INTO relay_credentials (id, account_id, secret_hash) VALUES (?, ?, ?)",
+        )
+          .bind(unique("credential"), accountId, value)
+          .run(),
+        value,
+      ).rejects.toThrow(/CHECK/);
+    }
+  });
+
+  it("allows only processing and done states of an accepted event", async () => {
+    const { accountId } = await newAccount();
+
+    await expect(
+      env.DB.prepare(
+        "INSERT INTO delivery_dedup (account_id, event_key, state) VALUES (?, 'e', 'other')",
+      )
+        .bind(accountId)
+        .run(),
+    ).rejects.toThrow(/CHECK/);
+  });
+
+  it("allows only one active installation per account", async () => {
+    const { accountId } = await newAccount();
+
+    const second = env.DB.prepare(
+      "INSERT INTO installations (id, account_id, public_key) VALUES (?, ?, ?)",
+    ).bind(unique("installation"), accountId, unique("key"));
+
+    await expect(second.run()).rejects.toThrow(/UNIQUE/);
   });
 
   it("defaults timestamps to integer Unix milliseconds", async () => {

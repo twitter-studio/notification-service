@@ -1,14 +1,12 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app";
-import { challengeKeyFromEnv, verifyChallenge } from "../src/security/challenge";
-import { toBase64Url } from "../src/security/encoding";
+import { challengeKeyFromEnv, verifyChallenge } from "../test/helpers/challenge";
+import { toBase64Url } from "../test/helpers/encoding";
 import swift from "./support/entry";
+import { expectRecorded } from "./support/recorded";
 
-const typescript = createApp();
-
-/** Sends the same request to both versions with a limiter that records its keys. */
+/** Sends a request with a limiter that records its keys. */
 async function both(init: RequestInit, bindings: Record<string, unknown> = {}, allowed = true) {
   const observe = async (send: (request: Request, env: Env) => Promise<Response> | Response) => {
     const keys: string[] = [];
@@ -36,7 +34,6 @@ async function both(init: RequestInit, bindings: Record<string, unknown> = {}, a
   };
   const context = createExecutionContext();
   return {
-    ts: await observe((request, bindings) => typescript.fetch(request, bindings, context)),
     swift: await observe((request, bindings) => swift.fetch(request as never, bindings, context)),
   };
 }
@@ -49,7 +46,7 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     "issues a challenge for %s that the TypeScript version accepts",
     async (purpose) => {
       const before = Date.now();
-      const { ts, swift } = await both({ headers: json, body: JSON.stringify({ purpose }) });
+      const { swift } = await both({ headers: json, body: JSON.stringify({ purpose }) });
       const issued = JSON.parse(swift.text) as { challenge: string; expires_at: string };
 
       const verified = await verifyChallenge(
@@ -60,11 +57,11 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
       expect(verified.expiresAt.toISOString()).toBe(issued.expires_at);
       expect(verified.expiresAt.getTime() - before).toBeGreaterThanOrEqual(300_000);
       expect(verified.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(300_000);
-      expect(Object.keys(issued)).toEqual(Object.keys(JSON.parse(ts.text)));
+      expectRecorded(Object.keys(issued));
       const decode = (text: string) =>
         Object.keys(JSON.parse(atob((JSON.parse(text).challenge as string).split(".")[1] ?? "")));
-      expect(decode(swift.text)).toEqual(decode(ts.text));
-      expect({ ...swift.shape, text: "" }).toEqual({ ...ts.shape, text: "" });
+      expectRecorded(decode(swift.text));
+      expectRecorded({ ...swift.shape, text: "" });
     },
   );
 
@@ -91,7 +88,7 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     const spies = (["log", "info", "error"] as const).map((level) =>
       vi.spyOn(console, level).mockImplementation((value) => void logs.push(value)),
     );
-    for (const send of [typescript.fetch, swift.fetch]) {
+    for (const send of [swift.fetch]) {
       const request = new Request("https://notification.test/v1/enrollments/challenge", {
         method: "POST",
         headers: json,
@@ -108,7 +105,7 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     for (const spy of spies) spy.mockRestore();
 
     expect(answers[0]?.status).toBe(500);
-    expect(answers[1]).toEqual(answers[0]);
+    expectRecorded(answers[0]);
     expect(JSON.stringify(logs)).not.toContain("secret");
   });
 
@@ -151,16 +148,24 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     ["an array", json, "[]", 422],
     ["null", json, "null", 422],
   ])("treats %s like the TypeScript version", async (_, headers, body, status) => {
-    const { ts, swift } = await both({ headers, body });
+    const { swift } = await both({ headers, body });
 
-    expect(ts.response.status).toBe(status);
-    if (status === 200) expect({ ...swift.shape, text: "" }).toEqual({ ...ts.shape, text: "" });
-    else expect(swift.shape).toEqual(ts.shape);
+    expect(swift.response.status).toBe(status);
+    if (status === 200) expectRecorded({ ...swift.shape, text: "" });
+    else expectRecorded(swift.shape);
   });
 
   it.each([
     "192.0.2.1",
     "2001:db8:1:2::1",
+    "2001:db8:1:2::1e",
+    "2001:0db8:0001:0002:0:0:0:1",
+    "2001:db8:1:3::1",
+    "0:0:0:0:0:ffff:192.0.2.1",
+    "::ffff:192.0.2.2",
+    "0:0:0:0:0:0:0:1",
+    "::2",
+    "::192.0.2.2",
     "2001:DB8:0001:2:ffff:ffff:ffff:ffff",
     "2001:db8:1:2:0:0:192.0.2.1",
     "::ffff:192.0.2.1",
@@ -185,17 +190,17 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     undefined,
   ])("counts %s under the same key", async (address) => {
     const headers = { ...json, ...(address === undefined ? {} : { "CF-Connecting-IP": address }) };
-    const { ts, swift } = await both({ headers, body: enroll });
+    const { swift } = await both({ headers, body: enroll });
 
-    expect(ts.shape.keys).toHaveLength(1);
-    expect(swift.shape.keys).toEqual(ts.shape.keys);
+    expect(swift.shape.keys).toHaveLength(1);
+    expectRecorded(swift.shape.keys);
   });
 
   it("returns 429 over the limit", async () => {
-    const { ts, swift } = await both({ headers: json, body: enroll }, {}, false);
+    const { swift } = await both({ headers: json, body: enroll }, {}, false);
 
-    expect(ts.response.status).toBe(429);
-    expect(swift.shape).toEqual(ts.shape);
+    expect(swift.response.status).toBe(429);
+    expectRecorded(swift.shape);
   });
 
   const deviceKey = Object.values(
@@ -221,10 +226,10 @@ describe("POST /v1/enrollments/challenge in Swift", () => {
     ],
     ["a missing limiter", { CLIENT_RATE_LIMITER: undefined }, 500],
   ])("treats %s like the TypeScript version", async (_, bindings, status) => {
-    const { ts, swift } = await both({ headers: json, body: enroll }, bindings);
+    const { swift } = await both({ headers: json, body: enroll }, bindings);
 
-    expect(ts.response.status).toBe(status);
-    if (status === 200) expect({ ...swift.shape, text: "" }).toEqual({ ...ts.shape, text: "" });
-    else expect(swift.shape).toEqual(ts.shape);
+    expect(swift.response.status).toBe(status);
+    if (status === 200) expectRecorded({ ...swift.shape, text: "" });
+    else expectRecorded(swift.shape);
   });
 });

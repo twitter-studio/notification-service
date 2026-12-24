@@ -17,7 +17,7 @@ const now = sql`(CAST(strftime('%s', 'now') AS INTEGER) * 1000)`;
 const timestamp = (name: string) => integer(name, { mode: "timestamp_ms" });
 
 // Avoid ON DELETE CASCADE. Rebuilding a parent table in D1 with DROP TABLE would remove all
-// children (ADR-0004). Account deletion explicitly removes children first (account.ts).
+// children (ADR-0004). Account deletion explicitly removes children first (apps/api/Sources/RelayCore/Account.swift).
 
 export const notificationAccounts = sqliteTable(
   "notification_accounts",

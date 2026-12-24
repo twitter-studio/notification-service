@@ -1,15 +1,16 @@
-import type {
-  DeviceVerificationPush,
-  DeviceVerificationSender,
-} from "../../src/devices/verification";
-import type { OutgoingNotification } from "../../src/notifications/payload";
-import type { PushGateway, PushTarget } from "../../src/notifications/push";
-import { toBase64Url } from "../../src/security/encoding";
 import { startSwift } from "../../src/swift/host";
 import { relayHandler } from "../../src/swift/relay";
+import { toBase64Url } from "../../test/helpers/encoding";
 import { instantiate } from "../generated/instantiate.js";
 import module from "../generated/TestRelay.wasm";
 import { checkResponse } from "./contract";
+import type {
+  DeviceVerificationPush,
+  DeviceVerificationSender,
+  OutgoingNotification,
+  PushGateway,
+  PushTarget,
+} from "./pushes";
 
 const swift = await startSwift(module, instantiate);
 

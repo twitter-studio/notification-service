@@ -1,8 +1,9 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChallengePurpose } from "../src/security/challenge";
-import { deleteAccountMessage } from "../src/security/installation-key";
 import { enrollNewDevice } from "../test/helpers/api";
+import type { ChallengePurpose } from "../test/helpers/challenge";
+import { deleteAccountMessage } from "../test/helpers/installation-key";
+import { expectRecorded } from "./support/recorded";
 import {
   bearer,
   challengeFor,
@@ -149,13 +150,12 @@ describe("Sessions in Swift", () => {
   ])("treats %s like the TypeScript version", async (_, prepare, status, bindings = {}) => {
     const owner = await enrollNewDevice();
     await prepare(owner);
-    const [ts, sw] = [
-      await send("typescript", "GET", "/v1/settings", { headers: bearer(owner), bindings }),
-      await send("swift", "GET", "/v1/settings", { headers: bearer(owner), bindings }),
-    ];
+    const sw = await send("swift", "GET", "/v1/settings", { headers: bearer(owner), bindings });
 
-    expect(ts.status).toBe(status);
-    expect(sw).toEqual(ts);
+    expect(sw.status).toBe(status);
+    if (status === 200)
+      expect(JSON.parse(sw.text).relay_credential.id).toBe(owner.enrolled.relay_credential_id);
+    expectRecorded(sw, { credential: owner.enrolled.relay_credential_id });
   });
 
   it("refuses a session whose account does not own the installation", async () => {
@@ -190,12 +190,9 @@ describe("Sessions in Swift", () => {
       ["HEAD", "/v1/settings"],
       ["DELETE", "/v1/account"],
     ] as const) {
-      const [ts, sw] = [
-        await send("typescript", method, path, { headers }),
-        await send("swift", method, path, { headers }),
-      ];
-      expect(ts.status).toBe(401);
-      expect(sw).toEqual(ts);
+      const sw = await send("swift", method, path, { headers });
+      expect(sw.status).toBe(401);
+      expectRecorded(sw);
     }
   });
 
@@ -221,8 +218,8 @@ describe("Sessions in Swift", () => {
     };
     for (const version of versions) await send(version, "GET", "/v1/settings", { headers });
 
-    expect(observed.steps).toHaveLength(2);
-    expect(observed.steps[1]).toBe(observed.steps[0]);
+    expect(observed.steps).toHaveLength(1);
+    expectRecorded(observed.steps[0]);
   });
 
   it("stops at the limit without reading D1", async () => {
@@ -232,13 +229,10 @@ describe("Sessions in Swift", () => {
       DB: { prepare, batch: prepare },
     };
     const headers = { Authorization: `Bearer ${token}` };
-    const [ts, sw] = [
-      await send("typescript", "GET", "/v1/settings", { headers, bindings }),
-      await send("swift", "GET", "/v1/settings", { headers, bindings }),
-    ];
+    const sw = await send("swift", "GET", "/v1/settings", { headers, bindings });
 
-    expect(ts.status).toBe(429);
-    expect(sw).toEqual(ts);
+    expect(sw.status).toBe(429);
+    expectRecorded(sw);
     expect(prepare).not.toHaveBeenCalled();
   });
 });
@@ -261,16 +255,13 @@ describe("GET /v1/settings in Swift", () => {
     const device = await fill(owner);
     await fill(other);
     for (const sql of changes) await run(sql, owner.enrolled.installation_id);
-    const [ts, sw] = [
-      await send("typescript", "GET", "/v1/settings", { headers: bearer(owner) }),
-      await send("swift", "GET", "/v1/settings", { headers: bearer(owner) }),
-    ];
+    const sw = await send("swift", "GET", "/v1/settings", { headers: bearer(owner) });
 
-    expect(JSON.parse(ts.text)).toEqual({
+    expect(JSON.parse(sw.text)).toEqual({
       device: { device_id: device, ...expected },
       relay_credential: { id: owner.enrolled.relay_credential_id, expires_at: null },
     });
-    expect(sw).toEqual(ts);
+    expectRecorded(sw, { device, credential: owner.enrolled.relay_credential_id });
   });
 
   const future = Date.now() + 3_600_000;
@@ -294,13 +285,13 @@ describe("GET /v1/settings in Swift", () => {
   ])("describes an account with %s", async (_, sql, expected) => {
     const owner = await enrollNewDevice();
     await run(sql, owner.enrolled.account_id);
-    const [ts, sw] = [
-      await send("typescript", "GET", "/v1/settings", { headers: bearer(owner) }),
-      await send("swift", "GET", "/v1/settings", { headers: bearer(owner) }),
-    ];
+    const sw = await send("swift", "GET", "/v1/settings", { headers: bearer(owner) });
 
-    expect(JSON.parse(ts.text)).toEqual({ device: null, relay_credential: expected });
-    expect(sw).toEqual(ts);
+    expect(JSON.parse(sw.text)).toEqual({ device: null, relay_credential: expected });
+    expectRecorded(sw, {
+      credential: owner.enrolled.relay_credential_id,
+      time: new Date(future).toISOString(),
+    });
   });
 
   it("survives a stored time that JavaScript cannot represent", async () => {

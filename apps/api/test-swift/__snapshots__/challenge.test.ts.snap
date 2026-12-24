@@ -1,0 +1,1334 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`POST /v1/enrollments/challenge in Swift > counts : under the same key 1`] = `
+[
+  "ip::",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts :: under the same key 1`] = `
+[
+  "ip6:0:0:0:0:0:0:0:0",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::: under the same key 1`] = `
+[
+  "ip::::",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::1 under the same key 1`] = `
+[
+  "ip6:0:0:0:0:0:0:0:1",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::2 under the same key 1`] = `
+[
+  "ip6:0:0:0:0:0:0:0:2",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::192.0.2.1 under the same key 1`] = `
+[
+  "ip6:0:0:0:0:0:0:c000:201",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::192.0.2.2 under the same key 1`] = `
+[
+  "ip6:0:0:0:0:0:0:c000:202",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::12345 under the same key 1`] = `
+[
+  "ip:::12345",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::FFFF:c000:201 under the same key 1`] = `
+[
+  "ip:192.0.2.1",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::ffff:1.2.3 under the same key 1`] = `
+[
+  "ip:::ffff:1.2.3",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::ffff:192.0.2.1 under the same key 1`] = `
+[
+  "ip:192.0.2.1",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::ffff:192.0.2.2 under the same key 1`] = `
+[
+  "ip:192.0.2.2",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::ffff:192.0.2.256 under the same key 1`] = `
+[
+  "ip:::ffff:192.0.2.256",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts ::g under the same key 1`] = `
+[
+  "ip:::g",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 0:0:0:0:0:0:0:1 under the same key 1`] = `
+[
+  "ip6:0:0:0:0:0:0:0:1",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 0:0:0:0:0:ffff:192.0.2.1 under the same key 1`] = `
+[
+  "ip:192.0.2.1",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 1.2.3.4:: under the same key 1`] = `
+[
+  "ip:1.2.3.4::",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 1:: under the same key 1`] = `
+[
+  "ip6:1:0:0:0::/64",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 1:2:3 under the same key 1`] = `
+[
+  "ip:1:2:3",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 1:2:3:4:5:6:7:: under the same key 1`] = `
+[
+  "ip6:1:2:3:4::/64",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 1:2:3:4:5:6:7:8:: under the same key 1`] = `
+[
+  "ip:1:2:3:4:5:6:7:8::",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 1:2:3:4:5:6:7:8:9 under the same key 1`] = `
+[
+  "ip:1:2:3:4:5:6:7:8:9",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 64:ff9b::192.0.2.1 under the same key 1`] = `
+[
+  "ip:192.0.2.1",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 192.0.2.1 under the same key 1`] = `
+[
+  "ip:192.0.2.1",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 2001:0db8:0001:0002:0:0:0:1 under the same key 1`] = `
+[
+  "ip6:2001:db8:1:2::/64",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 2001:DB8:0001:2:ffff:ffff:ffff:ffff under the same key 1`] = `
+[
+  "ip6:2001:db8:1:2::/64",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 2001:db8::1::2 under the same key 1`] = `
+[
+  "ip:2001:db8::1::2",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 2001:db8:1:2::1 under the same key 1`] = `
+[
+  "ip6:2001:db8:1:2::/64",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 2001:db8:1:2::1e under the same key 1`] = `
+[
+  "ip6:2001:db8:1:2::/64",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 2001:db8:1:2:0:0:192.0.2.1 under the same key 1`] = `
+[
+  "ip6:2001:db8:1:2::/64",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts 2001:db8:1:3::1 under the same key 1`] = `
+[
+  "ip6:2001:db8:1:3::/64",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > counts undefined under the same key 1`] = `
+[
+  "ip:unknown",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > hides why a body could not be read 1`] = `
+{
+  "body": {
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "status": 500,
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for delete_account that the TypeScript version accepts 1`] = `
+[
+  "challenge",
+  "expires_at",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for delete_account that the TypeScript version accepts 2`] = `
+[
+  "v",
+  "n",
+  "p",
+  "e",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for delete_account that the TypeScript version accepts 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for device that the TypeScript version accepts 1`] = `
+[
+  "challenge",
+  "expires_at",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for device that the TypeScript version accepts 2`] = `
+[
+  "v",
+  "n",
+  "p",
+  "e",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for device that the TypeScript version accepts 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for enroll that the TypeScript version accepts 1`] = `
+[
+  "challenge",
+  "expires_at",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for enroll that the TypeScript version accepts 2`] = `
+[
+  "v",
+  "n",
+  "p",
+  "e",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for enroll that the TypeScript version accepts 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for relay_credential that the TypeScript version accepts 1`] = `
+[
+  "challenge",
+  "expires_at",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for relay_credential that the TypeScript version accepts 2`] = `
+[
+  "v",
+  "n",
+  "p",
+  "e",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for relay_credential that the TypeScript version accepts 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for session that the TypeScript version accepts 1`] = `
+[
+  "challenge",
+  "expires_at",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for session that the TypeScript version accepts 2`] = `
+[
+  "v",
+  "n",
+  "p",
+  "e",
+]
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > issues a challenge for session that the TypeScript version accepts 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > returns 429 over the limit 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "retry-after": "60",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 429,
+      "throttled_count": 1,
+    },
+  ],
+  "status": 429,
+  "text": "{"type":"about:blank","title":"Too Many Requests","status":429,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a body without a type like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 415,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 415,
+  "text": "{"type":"about:blank","title":"Unsupported Media Type","status":415,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a byte order mark like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a charset like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a comma like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 400,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 400,
+  "text": "{"type":"about:blank","title":"Bad Request","status":400,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a device token key like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a digit in the suffix like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 415,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 415,
+  "text": "{"type":"about:blank","title":"Unsupported Media Type","status":415,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a key that is not Base64 like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a key with too much padding like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a key without padding like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a missing key like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a missing limiter like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a missing purpose like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 422,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a parameter without a value like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 415,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 415,
+  "text": "{"type":"about:blank","title":"Unsupported Media Type","status":415,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a purpose of another type like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 422,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a quoted comma like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a repeated field like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a short key like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a space before the semicolon like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 415,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 415,
+  "text": "{"type":"about:blank","title":"Unsupported Media Type","status":415,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a suffix like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats a type that only starts like JSON like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 415,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 415,
+  "text": "{"type":"about:blank","title":"Unsupported Media Type","status":415,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats an array like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 422,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats an empty body like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 400,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 400,
+  "text": "{"type":"about:blank","title":"Bad Request","status":400,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats an empty key like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats an empty parameter like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 415,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 415,
+  "text": "{"type":"about:blank","title":"Unsupported Media Type","status":415,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats an unclosed quote before a comma like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 400,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 400,
+  "text": "{"type":"about:blank","title":"Bad Request","status":400,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats an unknown purpose like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 422,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats another field like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 200,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 200,
+  "text": "",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats checks with an invalid key ID like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats checks without a fingerprint like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats checks without keys like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats malformed JSON like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 400,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 400,
+  "text": "{"type":"about:blank","title":"Bad Request","status":400,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats malformed checks like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats no body and no type like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 422,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats no body like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 400,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 400,
+  "text": "{"type":"about:blank","title":"Bad Request","status":400,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats null like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 422,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 422,
+  "text": "{"type":"about:blank","title":"Unprocessable Content","status":422,"detail":"The request body is invalid.","request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats text like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [],
+  "logs": [
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 0,
+      "status": 415,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 415,
+  "text": "{"type":"about:blank","title":"Unsupported Media Type","status":415,"request_id":"<request id>"}",
+}
+`;
+
+exports[`POST /v1/enrollments/challenge in Swift > treats the fingerprint key like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "<request id>",
+  },
+  "keys": [
+    "ip:unknown",
+  ],
+  "logs": [
+    "{"event":"unhandled_error","request_id":"<request id>"}",
+    {
+      "auth_error_count": 0,
+      "event": "http_request",
+      "request_id": "<request id>",
+      "server_error_count": 1,
+      "status": 500,
+      "throttled_count": 0,
+    },
+  ],
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;

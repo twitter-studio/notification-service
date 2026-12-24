@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04
 
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)). Function and file names below are those of the TypeScript version, which is removed. The decisions stand. The code is in `apps/api/Sources/RelayCore`. `test/security/installation-key.test.ts` now tests the helper with which tests act as the app.
+
 ## Context
 
 Sections 3 (steps 1–3) and 4 of design v1.1 require challenge-based enrollment, proof of key possession, short-lived sessions and a relay credential shown only once. Section 3 also calls for binding App Attest to enrollment when available. If we cannot implement that safely during prototyping, we must restrict enrollment to test accounts and document unverified enrollment as a release blocker.

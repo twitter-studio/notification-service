@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { checkSnapshot, deploymentConfig, executeDeployment } from "./deploy-sandbox.mjs";
 import { DeploymentFailure } from "./deployment-gate.mjs";
 
@@ -22,6 +23,8 @@ const env = {
   MAINTENANCE_CONFIRMED: "true",
   SCHEMA_CONFIRMED: "true",
   GH_TOKEN: "synthetic-github-secret",
+  // The ID of the swift.yml run that the gate job found and that the program was downloaded from.
+  SWIFT_RUN: "42",
   CLOUDFLARE_API_TOKEN: "synthetic-cloudflare-secret",
   CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
   CF_WORKER_SUBDOMAIN: "synthetic",
@@ -251,69 +254,87 @@ test("updates the paused sandbox and verifies the live version, settings, queue,
   assert.equal(f.count(), 1);
   assert.equal(result.status, "sandbox_deployed");
   assert.equal(result.version, version);
-  assert.equal(result.program, "typescript");
+  assert.deepEqual(Object.keys(result).sort(), ["sha", "status", "version"]);
   assert.equal(JSON.stringify(result).includes("secret"), false);
 });
-test("deploys the Swift entry point to the sandbox with otherwise equal settings", async () => {
-  const swift = {
-    ...env,
-    DEPLOY_PROGRAM: "swift",
-    DEPLOY_CONFIRMATION: `deploy-swift:${sha}`,
-    SWIFT_RUN: "42",
-  };
-  for (const SWIFT_RUN of ["41", "", undefined]) {
-    const other = fixture();
-    await assert.rejects(executeDeployment({ ...swift, SWIFT_RUN }, other), DeploymentFailure);
-    assert.equal(other.count(), 0);
-  }
-  const written = [];
-  const f = fixture({ inspectWritten: (config) => written.push(config) });
-  assert.equal((await executeDeployment(swift, f)).program, "swift");
-  assert.equal(written.length, 1);
-  const { config } = deploymentConfig(env);
-  assert.match(config.main, /\/src\/index\.ts$/);
-  assert.deepEqual(written[0], {
-    ...config,
-    main: config.main.replace("/src/index.ts", "/src/swift/index.ts"),
+// Every operation that the two deployment workflows can run.
+const operations = [
+  ["a sandbox deployment", {}, "sandbox_deployed"],
+  ["a sandbox migration", { migrate: true }, "migration_applied"],
+  ...["closed", "open", "stop", "maintenance"].map((mode) => [
+    `a production deployment in ${mode} mode`,
+    { publicProduction: true, mode },
+    `public_production_${mode}_deployed`,
+  ]),
+  ["a production migration", { publicProduction: true, migrate: true }, "migration_applied"],
+];
+for (const [name, options, status] of operations) {
+  test(`runs ${name} only with the Swift run that the gate found again after approval`, async () => {
+    for (const SWIFT_RUN of ["41", "", undefined, "042", "42 ", "4"]) {
+      const other = fixture(options);
+      await assert.rejects(
+        executeDeployment({ ...other.env, SWIFT_RUN }, other),
+        DeploymentFailure,
+      );
+      assert.equal(other.count(), 0);
+      // It stops after the gate, before reading or changing anything at Cloudflare.
+      assert.ok(other.calls.length > 0);
+      assert.ok(other.calls.every((url) => url.startsWith("https://api.github.com/")));
+    }
+    const f = fixture(options);
+    assert.equal(f.env.SWIFT_RUN, "42");
+    const result = await executeDeployment(f.env, f);
+    assert.equal(result.status, status);
+    assert.equal(Object.hasOwn(result, "program"), false);
+    assert.equal(f.count(), 1);
+    assert.deepEqual(
+      f.calls.filter((url) => url.includes("/actions/workflows/")).map((url) => url.split("?")[0]),
+      ["ci.yml", "swift.yml"].map(
+        (workflow) =>
+          `https://api.github.com/repos/synthetic/repo/actions/workflows/${workflow}/runs`,
+      ),
+    );
   });
-  assert.throws(
-    () => deploymentConfig({ ...publicEnv, DEPLOY_PROGRAM: "swift" }, { publicProduction: true }),
-    DeploymentFailure,
-  );
-});
-test("deploys the Swift entry point to production with otherwise equal settings while its switch is on", async () => {
-  const written = [];
-  const f = fixture({
-    publicProduction: true,
-    mode: "open",
-    inspectWritten: (config) => written.push(config),
+  test(`rejects the confirmation of the removed program choice for ${name} before making any requests`, async () => {
+    const f = fixture(options);
+    const [operation, sha] = f.env.DEPLOY_CONFIRMATION.split(":");
+    const [first, ...rest] = operation.split("-");
+    for (const leftover of [
+      {},
+      { DEPLOY_PROGRAM: "swift", PUBLIC_PRODUCTION_SWIFT_ENABLED: "true" },
+    ])
+      for (const confirmation of [
+        [first, "swift", ...rest],
+        [first, ...rest, "swift"],
+      ]) {
+        const DEPLOY_CONFIRMATION = `${confirmation.join("-")}:${sha}`;
+        await assert.rejects(
+          executeDeployment({ ...f.env, ...leftover, DEPLOY_CONFIRMATION }, f),
+          DeploymentFailure,
+        );
+      }
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.count(), 0);
   });
-  const swift = {
-    ...f.env,
-    DEPLOY_PROGRAM: "swift",
-    PUBLIC_PRODUCTION_SWIFT_ENABLED: "true",
-    DEPLOY_CONFIRMATION: `deploy-swift-open:${sha}`,
-    SWIFT_RUN: "42",
-  };
-  for (const change of [
-    { SWIFT_RUN: "41" },
-    { PUBLIC_PRODUCTION_SWIFT_ENABLED: "false" },
-    { DEPLOY_CONFIRMATION: `deploy-open:${sha}` },
-  ]) {
-    const other = fixture({ publicProduction: true, mode: "open" });
-    await assert.rejects(executeDeployment({ ...swift, ...change }, other), DeploymentFailure);
-    assert.equal(other.count(), 0);
+}
+test("deploys the Swift entry point everywhere except for maintenance, whatever a leftover program choice says", async () => {
+  for (const [, options] of operations) {
+    const expected = options.mode === "maintenance" ? "d1-maintenance.ts" : "swift/index.ts";
+    const { config } = deploymentConfig(fixture(options).env, options);
+    assert.equal(config.main, fileURLToPath(new URL(`../src/${expected}`, import.meta.url)));
+    for (const leftover of [
+      { DEPLOY_PROGRAM: "typescript" },
+      { DEPLOY_PROGRAM: "swift", PUBLIC_PRODUCTION_SWIFT_ENABLED: "true" },
+      { DEPLOY_PROGRAM: "other", PUBLIC_PRODUCTION_SWIFT_ENABLED: "false" },
+    ]) {
+      const written = [];
+      const f = fixture({ ...options, inspectWritten: (value) => written.push(value) });
+      const env = { ...f.env, ...leftover };
+      assert.deepEqual(deploymentConfig(env, options).config, config);
+      await executeDeployment(env, f);
+      assert.deepEqual(written, [config]);
+    }
   }
-  const result = await executeDeployment(swift, f);
-  assert.deepEqual([result.status, result.program], ["public_production_open_deployed", "swift"]);
-  const { config } = deploymentConfig(f.env, { publicProduction: true });
-  assert.match(config.main, /\/src\/index\.ts$/);
-  assert.deepEqual(written, [
-    { ...config, main: config.main.replace("/src/index.ts", "/src/swift/index.ts") },
-  ]);
-  // The maintenance entry point exists only in TypeScript.
-  const maintenance = { ...swift, PUBLIC_DEPLOY_MODE: "maintenance" };
-  assert.throws(() => deploymentConfig(maintenance, { publicProduction: true }), DeploymentFailure);
 });
 for (const [name, options] of [
   [
@@ -746,7 +767,7 @@ test("reopens with the normal entry point and removes the maintenance marker", a
           b.text = "false";
     },
     inspectWritten(config) {
-      assert.ok(config.main.endsWith("/src/index.ts"));
+      assert.ok(config.main.endsWith("/src/swift/index.ts"));
       assert.ok(!Object.hasOwn(config.vars, "PUBLIC_D1_MAINTENANCE_SHA"));
     },
   });
@@ -1043,17 +1064,69 @@ test("fails when live delivery settings differ even if the production settings m
 
 // The job that deploys holds Cloudflare credentials. The program comes from another run, so it must
 // not reach the checkout, where it could replace a script or a dependency.
-for (const name of ["deploy-sandbox.yml", "deploy-public-production.yml"])
-  test(`${name} takes only the three files of the Swift program from outside the checkout`, () => {
+for (const [name, script, inputs] of [
+  ["deploy-sandbox.yml", "deploy-sandbox.mjs", []],
+  ["deploy-public-production.yml", "deploy-sandbox.mjs public-production", ["public_mode"]],
+])
+  test(`${name} builds and deploys only the three files of the tested program, taken from outside the checkout`, () => {
     const workflow = readFileSync(
       new URL(`../../../.github/workflows/${name}`, import.meta.url),
       "utf8",
     );
+    // Nothing chooses a program any more.
+    assert.doesNotMatch(
+      workflow,
+      /inputs\.program|DEPLOY_PROGRAM|PUBLIC_PRODUCTION_SWIFT_ENABLED|build:swift|deploy-swift|typescript/i,
+    );
+    assert.deepEqual(
+      workflow.match(/^ {6}[a-z_]+:$/gm).map((line) => line.trim().slice(0, -1)),
+      [
+        "target_sha",
+        "confirmation",
+        "maintenance_confirmed",
+        "operation",
+        ...inputs,
+        "schema_confirmed",
+        "backup_confirmed",
+      ],
+    );
+    assert.match(workflow, /\npermissions:\n {2}contents: read\n {2}actions: read\n\n/);
+    const [gate, operate] = workflow.split("\n  operate:\n    needs: gate\n");
+    assert.match(
+      gate,
+      /\n {4}outputs:\n {6}swift_run: \$\{\{ steps\.gate\.outputs\.swift_run \}\}\n/,
+    );
+    assert.match(gate, /\n {6}- id: gate\n/);
+    // Every step of the job with credentials runs for every operation.
+    assert.deepEqual(workflow.match(/\bif:.*/g), ["if: github.ref == 'refs/heads/main'"]);
+    assert.doesNotMatch(workflow, /continue-on-error/);
+    // Inputs reach the steps through env only.
+    assert.deepEqual(operate.match(/\$\{\{ *(inputs|github\.event)\b[^}]*\}\}/g), [
+      `\${{ inputs.operation == 'migrate' && '${inputs.length ? "production" : "sandbox"}-migrations' || '${inputs.length ? "production" : "sandbox"}' }}`,
+    ]);
+    // The dry run bundles the program, and the operation deploys what the dry run bundled.
+    const steps = [
+      "      - run: pnpm install --frozen-lockfile\n",
+      "      - uses: actions/download-artifact@",
+      "      - name: Take over only the program and record it\n",
+      "        run: pnpm build\n",
+      `        run: node apps/api/scripts/${script}\n`,
+    ];
+    const positions = steps.map((step) => {
+      assert.equal(operate.split(step).length, 2, step);
+      return operate.indexOf(step);
+    });
+    assert.deepEqual(
+      positions,
+      positions.toSorted((a, b) => a - b),
+    );
+    assert.equal(workflow.match(/pnpm build/g).length, 1);
     const [, download] = workflow.split("actions/download-artifact@");
     assert.match(download, /^[a-f0-9]{40} # v[0-9.]+\n {8}with:\n {10}name: wasm\n/);
     assert.match(download, /\n {10}run-id: \$\{\{ needs\.gate\.outputs\.swift_run \}\}\n/);
     assert.match(download, /\n {10}path: \$\{\{ runner\.temp \}\}\/wasm\n/);
     assert.equal(workflow.match(/\bpath:/g).length, 1);
+    assert.match(operate, /\n {10}cd "\$RUNNER_TEMP\/wasm\/src\/swift\/generated"\n/);
     const copies = workflow.match(/^ +cp .*$/gm);
     assert.deepEqual(
       copies.map((line) => line.trim()),
@@ -1061,7 +1134,9 @@ for (const name of ["deploy-sandbox.yml", "deploy-public-production.yml"])
         'cp NotificationRelay.wasm instantiate.js runtime.js "$GITHUB_WORKSPACE/apps/api/src/swift/generated/"',
       ],
     );
-    assert.match(workflow, /if \[ ! -f "\$file" \] \|\| \[ -L "\$file" \]; then exit 1; fi\n/);
-    assert.equal(workflow.match(/if: inputs\.program == 'swift'/g).length, 3);
+    assert.match(
+      workflow,
+      /for file in NotificationRelay\.wasm instantiate\.js runtime\.js; do\n +if \[ ! -f "\$file" \] \|\| \[ -L "\$file" \]; then exit 1; fi\n/,
+    );
     assert.match(workflow, /\n {10}SWIFT_RUN: \$\{\{ needs\.gate\.outputs\.swift_run \}\}\n/);
   });

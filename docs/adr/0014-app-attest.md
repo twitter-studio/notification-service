@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04 (verified on a physical device in the sandbox)
 
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)) and verifies App Attest with appattest-swift. cborg, PKI.js, and ASN1.js now only build the made-up proofs of the tests. ADR-0017 lists where the verification differs.
+
 ## Context
 
 AUTH-003 binds Apple verification to enrollment, which previously required only an invitation code. Keep the Secure Enclave installation key and prove the same request with the App Attest key. Never downgrade a verified enrollment to invitation-only authentication.

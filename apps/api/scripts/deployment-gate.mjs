@@ -17,36 +17,15 @@ export function publicDeploymentMode(env) {
   return mode;
 }
 
-/**
- * Production deploys the Swift version only while the owner keeps `PUBLIC_PRODUCTION_SWIFT_ENABLED` on
- * (ADR-0017). Migrations and the maintenance entry point have no Swift version.
- */
-export function deploymentProgram(env, publicProduction = false) {
-  const program = env.DEPLOY_PROGRAM ?? "typescript";
-  if (program === "typescript") return program;
-  if (program !== "swift" || env.DEPLOY_OPERATION !== "deploy") throw new DeploymentFailure();
-  if (
-    publicProduction &&
-    (env.PUBLIC_PRODUCTION_SWIFT_ENABLED !== "true" || env.PUBLIC_DEPLOY_MODE === "maintenance")
-  )
-    throw new DeploymentFailure();
-  return program;
-}
-
 export function deploymentRequest(env, allowMigration = false, publicProduction = false) {
   const publicMode = publicProduction ? publicDeploymentMode(env) : "closed";
-  const program = deploymentProgram(env, publicProduction);
   const operation = env.DEPLOY_OPERATION;
   const enabled = publicProduction
     ? env.PUBLIC_PRODUCTION_DEPLOY_ENABLED
     : env.SANDBOX_DEPLOY_ENABLED;
   const target = publicProduction ? "production" : "sandbox";
-  // The reviewer types the program and the mode, for example deploy-swift-open.
-  const confirmation = [
-    operation,
-    ...(program === "swift" ? [program] : []),
-    ...(publicMode === "closed" ? [] : [publicMode]),
-  ].join("-");
+  // The reviewer types the operation and the mode, for example deploy-open.
+  const confirmation = [operation, ...(publicMode === "closed" ? [] : [publicMode])].join("-");
   const requiresBackup = operation === "migrate" || publicMode === "maintenance";
   if (
     env.GITHUB_ACTIONS !== "true" ||
@@ -67,7 +46,6 @@ export function deploymentRequest(env, allowMigration = false, publicProduction 
     throw new DeploymentFailure();
   return {
     operation,
-    program,
     environment: operation === "migrate" ? `${target}-migrations` : target,
     sha: env.GITHUB_SHA,
     repository: env.GITHUB_REPOSITORY,
@@ -125,8 +103,9 @@ export async function checkDeploymentGate(
     policies.branch_policies[0].type !== "branch"
   )
     throw new DeploymentFailure();
-  // The Swift version has its own workflow, which must not block a deployment of the other one.
-  for (const workflow of request.program === "swift" ? ["ci.yml", "swift.yml"] : ["ci.yml"]) {
+  // ci.yml runs the static checks. swift.yml builds the program and runs every test suite with it,
+  // including the tests of the migrations and of the maintenance entry. So every operation needs both.
+  for (const workflow of ["ci.yml", "swift.yml"]) {
     const { workflow_runs: runs } = await get(
       `actions/workflows/${workflow}/runs?event=push&head_sha=${request.sha}&per_page=5`,
     );
@@ -167,7 +146,8 @@ if (import.meta.main) {
       allowMigration: publicProduction || process.argv[2] === "service",
       publicProduction,
     });
-    if (swiftRun) appendFileSync(process.env.GITHUB_OUTPUT, `swift_run=${swiftRun}\n`);
+    // The next job downloads the program from this run and repeats this check after approval.
+    appendFileSync(process.env.GITHUB_OUTPUT, `swift_run=${swiftRun}\n`);
     console.log("deployment_gate_ok");
   } catch {
     console.error("deployment_gate_rejected");

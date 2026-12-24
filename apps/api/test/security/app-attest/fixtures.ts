@@ -5,6 +5,7 @@ import {
   BasicConstraints,
   Certificate,
   ContentInfo,
+  CryptoEngine,
   EncapsulatedContentInfo,
   Extension,
   IssuerAndSerialNumber,
@@ -12,9 +13,27 @@ import {
   SignedData,
   SignerInfo,
 } from "pkijs";
-import { engine } from "../../../src/security/app-attest/certificates";
-import { concatenate, sha256 } from "../../../src/security/app-attest/data";
-import { createAppAttestVerifier } from "../../../src/security/app-attest/verifier";
+
+// Made-up App Attest authorities, attestations, and assertions. The test program trusts their roots
+// (Sources/TestRelay), which the deployed one cannot.
+
+class WorkersCryptoEngine extends CryptoEngine {
+  timingSafeEqual(...args: Parameters<SubtleCrypto["timingSafeEqual"]>) {
+    return crypto.subtle.timingSafeEqual(...args);
+  }
+}
+const engine = () => new WorkersCryptoEngine({ name: "Workers WebCrypto", crypto });
+function concatenate(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.length;
+  }
+  return result;
+}
+const sha256 = async (value: Uint8Array): Promise<Uint8Array<ArrayBuffer>> =>
+  new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(value).buffer));
 
 export const policy = {
   appId: "TESTTEAM01.com.example.attest",
@@ -92,11 +111,8 @@ export async function newAuthorities({
     new Extension({ extnID: "1.2.840.113635.100.12.15", extnValue: new asn1.Null().toBER() }),
   ]);
   const der = ({ cert }: { cert: Certificate }) => new Uint8Array(cert.toSchema(true).toBER());
-  const verifier = {
-    ...createAppAttestVerifier({ attestation: attRoot.cert, receipt: receiptRoot.cert }),
-    /** Lets the Swift version trust the same roots (test-swift/support/relay.ts). */
-    roots: { attestation: der(attRoot), receipt: der(receiptRoot) },
-  };
+  /** The roots, which the test program trusts in place of Apple's (test-swift/support/relay.ts). */
+  const verifier = { roots: { attestation: der(attRoot), receipt: der(receiptRoot) } };
   return { attRoot, intermediate, receiptRoot, receiptIssuer, receiptSigner, verifier };
 }
 export async function fixture(

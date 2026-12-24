@@ -1,17 +1,14 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app";
-import { notConfiguredVerificationSender } from "../src/devices/verification";
-import { notConfiguredPushGateway } from "../src/notifications/push";
-import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
-import { toBase64Url } from "../src/security/encoding";
-import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
+import { challengeKeyFromEnv, issueChallenge } from "../test/helpers/challenge";
 import { newDeviceKey } from "../test/helpers/device-key";
+import { toBase64Url } from "../test/helpers/encoding";
+import { enrollmentMessage, sessionMessage } from "../test/helpers/installation-key";
 import { authorities, newAppAttestKey, type Prove } from "./support/app-attest";
+import { notConfiguredPushGateway, notConfiguredVerificationSender } from "./support/pushes";
 import { createSwiftRelay } from "./support/relay";
 
-const typescript = createApp({ appAttestVerifier: authorities.verifier });
 const swift = createSwiftRelay({
   appAttestRoots: authorities.verifier.roots,
   gateway: () => ({
@@ -51,7 +48,7 @@ const attest = (id: string, keyId = newKeyId()) =>
 const newChallenge = async (purpose: "enroll" | "session") =>
   (await issueChallenge(await challengeKeyFromEnv(env), purpose)).challenge;
 
-describe.each(["typescript", "swift"] as const)("Session writes in %s", (version) => {
+describe.each(["swift"] as const)("Session writes in %s", () => {
   beforeEach(() => {
     beforeWrite = async () => {};
     vi.spyOn(console, "info").mockImplementation(() => {});
@@ -64,9 +61,7 @@ describe.each(["typescript", "swift"] as const)("Session writes in %s", (version
       body: JSON.stringify(body),
     });
     const context = createExecutionContext();
-    return version === "swift"
-      ? swift.fetch(request as never, bindings, context)
-      : typescript.fetch(request, bindings, context);
+    return swift.fetch(request as never, bindings, context);
   }
 
   async function enroll() {

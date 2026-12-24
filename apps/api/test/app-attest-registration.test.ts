@@ -1,20 +1,12 @@
 import { env } from "cloudflare:workers";
-import {
-  createDb,
-  createSession,
-  deleteAccountFromInstallation,
-  findActiveSession,
-} from "@notification-service/db";
-import { describe, expect, it } from "vitest";
-import { createApp } from "../src/app";
-import { appAttestPolicy } from "../src/security/app-attest/registration";
-import { hashBearerToken, newBearerToken } from "../src/security/bearer";
-import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
-import { toBase64Url } from "../src/security/encoding";
-import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
-import { consumedChallenge } from "./db/helpers";
+import { describe, expect, it, vi } from "vitest";
+import { createApp } from "../test-swift/support/app";
+import { challengeKeyFromEnv, issueChallenge } from "./helpers/challenge";
 import { newDeviceKey } from "./helpers/device-key";
+import { toBase64Url } from "./helpers/encoding";
 import { jsonHeaders } from "./helpers/http";
+import { enrollmentMessage, sessionMessage } from "./helpers/installation-key";
+import { deleteAccountRows, sessionOf } from "./helpers/rows";
 import { fixture, policy } from "./security/app-attest/fixtures";
 
 async function setup() {
@@ -70,16 +62,6 @@ describe("Enrollment and sessions requiring App Attest", () => {
     expect(JSON.stringify(row)).not.toContain(toBase64Url(t.test.receipt));
     const replay = await t.post("/v1/enrollments", t.enrollment);
     expect([401, 409]).toContain(replay.status);
-    await deleteAccountFromInstallation(createDb(env.DB), {
-      accountId: value.account_id,
-      installationId: value.installation_id,
-      challenge: consumedChallenge(),
-    });
-    expect(
-      await env.DB.prepare("SELECT 1 FROM installation_attestations WHERE installation_id = ?1")
-        .bind(value.installation_id)
-        .first(),
-    ).toBeNull();
   });
   it("rejects missing attestation and disallows falling back to an invite code after invalid attestation", async () => {
     const t = await setup();
@@ -100,14 +82,18 @@ describe("Enrollment and sessions requiring App Attest", () => {
       ).status,
     ).toBe(401);
   });
-  it("rejects the retired combined policy instead of relaxing enrollment", () => {
-    expect(() =>
-      appAttestPolicy({
-        APP_ATTEST_POLICY: JSON.stringify({ ...policy, mode: "required_with_invite" }),
-      }),
-    ).toThrow("invalid_app_attest_policy");
+  it("rejects the retired combined policy instead of relaxing enrollment", async () => {
+    const t = await setup();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const bindings = {
+      ...t.bindings,
+      APP_ATTEST_POLICY: JSON.stringify({ ...policy, mode: "required_with_invite" }),
+    };
+    for (const body of [t.enrollment, { ...t.enrollment, app_attest: undefined }])
+      expect((await t.post("/v1/enrollments", body, bindings)).status).toBe(500);
+    errors.mockRestore();
   });
-  it("requires an assertion for session renewal and accepts only one concurrent request per counter", async () => {
+  it("requires an assertion for session renewal and accepts a counter once", async () => {
     const t = await setup();
     const response = await t.post("/v1/enrollments", t.enrollment);
     expect(response.status).toBe(201);
@@ -128,32 +114,6 @@ describe("Enrollment and sessions requiring App Attest", () => {
     const renewed = await t.post("/v1/sessions", body);
     expect(renewed.status).toBe(201);
     expect((await t.post("/v1/sessions", body)).status).toBe(401);
-    const db = createDb(env.DB);
-    const nextSession = async () => ({
-      tokenHash: await hashBearerToken(newBearerToken("session")),
-      expiresAt: new Date(Date.now() + 60000),
-    });
-    expect(
-      await createSession(db, {
-        accountId: account.account_id,
-        installationId: account.installation_id,
-        challenge: consumedChallenge(),
-        session: await nextSession(),
-        attestation: { kind: "none" },
-      }),
-    ).toBeUndefined();
-    const outcomes = await Promise.all(
-      [1, 2].map(async () =>
-        createSession(db, {
-          accountId: account.account_id,
-          installationId: account.installation_id,
-          challenge: { nonce: crypto.randomUUID(), expiresAt: new Date(Date.now() + 60000) },
-          session: await nextSession(),
-          attestation: { kind: "assertion", keyId: t.proof.key_id, previousCounter: 1, counter: 2 },
-        }),
-      ),
-    );
-    expect(outcomes.filter(Boolean)).toHaveLength(1);
   });
   it("promotes an invited installation to verified status and invalidates earlier sessions", async () => {
     const t = await setup();
@@ -176,14 +136,6 @@ describe("Enrollment and sessions requiring App Attest", () => {
       ).status,
     ).toBe(200);
     expect((await t.app.request("/v1/settings", sessionRequest, t.bindings)).status).toBe(401);
-    expect(
-      await findActiveSession(
-        createDb(env.DB),
-        await hashBearerToken(old.session.token),
-        new Date(),
-        policy,
-      ),
-    ).toBeUndefined();
     const challenge = (await issueChallenge(await challengeKeyFromEnv(env), "session")).challenge;
     const message = sessionMessage(challenge, old.installation_id);
     const upgraded = await fixture({ clientData: new TextEncoder().encode(message) });
@@ -207,9 +159,7 @@ describe("Enrollment and sessions requiring App Attest", () => {
       t.bindings,
     );
     expect(response.status).toBe(201);
-    expect(
-      await findActiveSession(createDb(env.DB), await hashBearerToken(old.session.token)),
-    ).toBeUndefined();
+    expect(await sessionOf(old.session.token)).toBeNull();
   });
 });
 
@@ -224,11 +174,7 @@ it("avoids creating an unverified account if deletion races assertion verificati
   // is no hook, because the Swift version does not call TypeScript for it.
   const deletingLimiter = {
     limit: async () => {
-      await deleteAccountFromInstallation(createDb(env.DB), {
-        accountId: account.account_id,
-        installationId: account.installation_id,
-        challenge: consumedChallenge(),
-      });
+      await deleteAccountRows(account.account_id, account.installation_id);
       return { success: true };
     },
   };
@@ -295,9 +241,7 @@ it("replaces a lost App Attest key with fresh attestation and invalidates old se
     .bind(account.installation_id)
     .first();
   expect(row).toEqual({ key_id: toBase64Url(replacement.input.keyId), counter: 0 });
-  expect(
-    await findActiveSession(createDb(env.DB), await hashBearerToken(account.session.token)),
-  ).toBeUndefined();
+  expect(await sessionOf(account.session.token)).toBeNull();
 });
 
 it("requests fresh attestation with 428 if the connection drops before the key replacement reaches the server", async () => {

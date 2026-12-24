@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04
 
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)). Function and file names below are those of the TypeScript version, which is removed. The decisions stand. The code is in `apps/api/Sources/RelayCore`. No request revokes an installation, and the function for it (`revokeInstallation`) is removed. The relay refuses credentials of an account whose installation has `revoked_at` set.
+
 ## Context
 
 Sections 3 and 4 of design v1.1 require showing the relay credential (relay secret) for the user's Worker only once and letting the user rotate or revoke it. Rotation requires fresh proof in addition to the account session. Enrollment creates the first credential (ADR-0006).

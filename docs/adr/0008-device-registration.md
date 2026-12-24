@@ -2,6 +2,8 @@
 
 Status: Accepted / 2026-11-04
 
+Note (2026-12-24): The relay moved to Swift ([ADR-0017](0017-swift-wasm.md)). Function and file names below are those of the TypeScript version, which is removed. The decisions stand. The code is in `apps/api/Sources/RelayCore`.
+
 ## Context
 
 Section 4 of design v1.1 requires `PUT /v1/devices/{id}` to register or replace the APNs token and environment using an account session and installation signature, and `DELETE /v1/devices/{id}` to disable delivery using an account session. ADR-0004 requires proof of token possession before delivery and leaves the verification method to API-002. Tokens are not secrets (ADR-0001). Knowing a token must never be enough to register and take notifications away from the real device.

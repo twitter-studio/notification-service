@@ -29,19 +29,3 @@ export function problem(
     "Content-Type": "application/problem+json",
   });
 }
-
-/**
- * Typed zod-openapi routes return only their declared success responses. Throw this error so
- * onError in app.ts can produce a problem+json response.
- */
-export class ProblemError extends Error {
-  override name = "ProblemError";
-  constructor(
-    readonly status: ContentfulStatusCode,
-    readonly title: string,
-    readonly detail?: string,
-    readonly headers: Record<string, string> = {},
-  ) {
-    super(title);
-  }
-}

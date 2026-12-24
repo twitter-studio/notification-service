@@ -2,31 +2,28 @@ import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { decode, encode } from "cborg";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app";
-import { notConfiguredVerificationSender } from "../src/devices/verification";
-import { notConfiguredPushGateway } from "../src/notifications/push";
-import { challengeKeyFromEnv, issueChallenge } from "../src/security/challenge";
-import { loadDeviceTokenKeys } from "../src/security/device-token";
-import { fromBase64Url, toBase64Url } from "../src/security/encoding";
-import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
+import { challengeKeyFromEnv, issueChallenge } from "../test/helpers/challenge";
 import { newDeviceKey } from "../test/helpers/device-key";
+import { loadDeviceTokenKeys } from "../test/helpers/device-token";
+import { fromBase64Url, toBase64Url } from "../test/helpers/encoding";
+import { enrollmentMessage, sessionMessage } from "../test/helpers/installation-key";
 import { fixture, newAuthorities, policy } from "../test/security/app-attest/fixtures";
 import { authorities, newAppAttestKey, type Proof, type Prove } from "./support/app-attest";
 import deployed from "./support/entry";
+import { notConfiguredPushGateway, notConfiguredVerificationSender } from "./support/pushes";
+import { expectRecorded } from "./support/recorded";
 import { createSwiftRelay } from "./support/relay";
 
 const gateway = () => ({
   push: notConfiguredPushGateway,
   sendDeviceVerification: notConfiguredVerificationSender,
 });
-const typescript = createApp({ appAttestVerifier: authorities.verifier });
 const swift = createSwiftRelay({ appAttestRoots: authorities.verifier.roots, gateway });
 type Send = (request: Request, env: Env) => Promise<Response> | Response;
 const relays = {
-  typescript: (request, bindings) => typescript.fetch(request, bindings, createExecutionContext()),
   swift: (request, bindings) => swift.fetch(request as never, bindings, createExecutionContext()),
 } satisfies Record<string, Send>;
-const versions = ["typescript", "swift"] as const;
+const versions = ["swift"] as const;
 type Version = (typeof versions)[number];
 
 const settings = (changes: object = {}) => ({
@@ -146,8 +143,8 @@ async function rows(id: string) {
 }
 
 /**
- * Sends a request that both versions must refuse in the same way without a trace in D1. Only the Swift
- * version logs why it refused an attestation, which this returns.
+ * Sends a request that the relay must refuse as the TypeScript version did, without a trace in D1. It also
+ * logs why it refused an attestation, which the TypeScript version did not and which this returns.
  */
 async function expectRefusal(
   path: string,
@@ -157,16 +154,13 @@ async function expectRefusal(
   stage?: string,
 ) {
   const before = await everything();
-  const [expected, actual] = [
-    await post(relays.typescript, path, body, bindings),
-    await post(relays.swift, path, body, bindings),
-  ];
-  expect(expected.status).toBe(status);
-  expect(expected.rejections).toEqual(
+  const actual = await post(relays.swift, path, body, bindings);
+  expect(actual.status).toBe(status);
+  expect(actual.rejections).toEqual(
     stage === undefined ? [] : [{ event: "app_attest_assertion_rejected", stage }],
   );
   const { attestationRejections, ...rest } = actual;
-  expect({ ...rest, attestationRejections: [] }).toEqual(expected);
+  expectRecorded({ ...rest, attestationRejections: [] });
   expect(await everything()).toEqual(before);
   return attestationRejections;
 }
@@ -222,13 +216,10 @@ describe("App Attest in Swift", () => {
       expect((await stored(id))?.public_key).toBe(toBase64Url(point as never));
       outcomes.push({ answers, states });
     }
-    expect(outcomes[1]).toEqual(outcomes[0]);
+    expectRecorded(outcomes[0]);
   });
 
-  it.each([
-    ["typescript", "swift"],
-    ["swift", "typescript"],
-  ] as const)("continues in %s what the other version attested", async (first, second) => {
+  it.each([["swift", "swift"]] as const)("continues what it attested", async (first, second) => {
     const [key, replacement] = [await newAppAttestKey(), await newAppAttestKey()];
     const { device, id } = await enroll(first, key.attest);
     for (const prove of [key.assert(1), replacement.attest, replacement.assert(1)]) {
@@ -253,9 +244,8 @@ describe("App Attest in Swift", () => {
     }
   });
 
-  it("encrypts the receipt to the same bytes as the TypeScript version", async () => {
-    // With one nonce, equal bytes mean that each version could open what the other sealed. Neither version
-    // reads receipts yet.
+  it("encrypts the receipt so that the documented format opens it", async () => {
+    // The relay does not read receipts yet. The TypeScript version wrote the same bytes for the same nonce.
     const nonce = new Uint8Array(12).fill(9);
     const random = crypto.getRandomValues.bind(crypto);
     vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
@@ -278,9 +268,8 @@ describe("App Attest in Swift", () => {
       for (const name of [...tables].reverse()) await env.DB.prepare(`DELETE FROM ${name}`).run();
     }
     vi.mocked(crypto.getRandomValues).mockRestore();
-    expect(sealed[1]).toBe(sealed[0]);
 
-    const [format, encryptionKeyId = "", data = ""] = (sealed[1] ?? "").split(".");
+    const [format, encryptionKeyId = "", data = ""] = (sealed[0] ?? "").split(".");
     expect([format, encryptionKeyId]).toEqual(["ar1", "test-1"]);
     const bytes = fromBase64Url(data) ?? new Uint8Array();
     expect(bytes.slice(0, 12)).toEqual(nonce);
@@ -308,6 +297,7 @@ describe("App Attest in Swift", () => {
   });
 });
 
+// The titles name both versions because the recorded answers are filed under them.
 describe("An attestation that both versions refuse", () => {
   type Key = Awaited<ReturnType<typeof newAppAttestKey>>;
   const minutes = (count: number) => new Date(Date.now() + count * 60_000);
@@ -454,20 +444,17 @@ describe("An attestation that both versions refuse", () => {
   it("whose intermediate is the root", async () => {
     const direct = await newAuthorities({ hasAttestationIntermediate: false });
     const { verifier } = direct;
-    const app = createApp({ appAttestVerifier: verifier });
     const relay = createSwiftRelay({ appAttestRoots: verifier.roots, gateway });
     const { attest } = await newAppAttestKey({ authorities: direct });
     const body = await enrollment(await newDeviceKey(), attest);
     const refusals = [];
     for (const send of [
-      (request, bindings) => app.fetch(request, bindings, createExecutionContext()),
       (request, bindings) => relay.fetch(request as never, bindings, createExecutionContext()),
     ] satisfies Send[]) {
       const { status, attestationRejections } = await post(send, "/v1/enrollments", body);
       refusals.push([status, ...attestationRejections]);
     }
     expect(refusals).toEqual([
-      [401],
       [401, { event: "app_attest_attestation_rejected", stage: "certificate" }],
     ]);
   });
@@ -710,12 +697,12 @@ describe("The policy", () => {
       if (status !== 201) outcomes.push(result.answer);
     }
     expect(outcomes[0]).toMatchObject({ status });
-    expect(outcomes.slice(outcomes.length / 2)).toEqual(outcomes.slice(0, outcomes.length / 2));
+    expectRecorded(outcomes);
   });
 });
 
-/** ADR-0017 lists these. A change here means that the list is no longer true. */
-describe("The versions differ here:", () => {
+/** ADR-0017 lists these as differences from the TypeScript version, which decided the other way. */
+describe("Unlike the TypeScript version,", () => {
   const der = [
     "a signature in BER",
     // 30 <length> becomes 30 81 <length>, which DER forbids for short lengths.
@@ -724,7 +711,7 @@ describe("The versions differ here:", () => {
       map.set("signature", new Uint8Array([0x30, 0x81, ...bytes.slice(1)]));
     },
   ] as const;
-  it(`only TypeScript accepts an assertion with ${der[0]}`, async () => {
+  it(`the relay refuses an assertion with ${der[0]}`, async () => {
     const statuses = [];
     for (const version of versions) {
       const key = await newAppAttestKey();
@@ -734,34 +721,31 @@ describe("The versions differ here:", () => {
       statuses.push([status, ...rejections]);
     }
     expect(statuses).toEqual([
-      [201],
       [401, { event: "app_attest_assertion_rejected", stage: "signature_format" }],
     ]);
   });
 
   it.each<[string, Parameters<typeof newAuthorities>[0], Parameters<typeof fixture>[0], number[]]>([
     [
-      "only TypeScript accepts a receipt without an intermediate",
+      "the relay refuses a receipt without an intermediate",
       { hasReceiptIntermediate: false },
       { isRootMissingInReceipt: true },
-      [201, 401],
+      [401],
     ],
     // The copy of the root is then the only possible issuer of the signer.
     [
-      "only TypeScript accepts a receipt whose intermediate is the root",
+      "the relay refuses a receipt whose intermediate is the root",
       { hasReceiptIntermediate: false },
       {},
-      [201, 401],
+      [401],
     ],
-    ["only Swift accepts a receipt with SHA-384", {}, { receiptHash: "SHA-384" }, [401, 201]],
+    ["the relay accepts a receipt with SHA-384", {}, { receiptHash: "SHA-384" }, [201]],
   ])("%s", async (_, chain, options, expected) => {
     const direct = await newAuthorities(chain);
     const { verifier } = direct;
-    const app = createApp({ appAttestVerifier: verifier });
     const relay = createSwiftRelay({ appAttestRoots: verifier.roots, gateway });
     const statuses = [];
     for (const send of [
-      (request, bindings) => app.fetch(request, bindings, createExecutionContext()),
       (request, bindings) => relay.fetch(request as never, bindings, createExecutionContext()),
     ] satisfies Send[]) {
       const key = await newAppAttestKey({ authorities: direct, ...options });
@@ -771,7 +755,7 @@ describe("The versions differ here:", () => {
     expect(statuses).toEqual(expected);
   });
 
-  it("only Swift accepts a receipt with a changed copy of the root, which it does not use", async () => {
+  it("the relay accepts a receipt with a changed copy of the root, which it does not use", async () => {
     const { receipt: root } = authorities.verifier.roots;
     const statuses = [];
     for (const version of versions) {
@@ -791,7 +775,7 @@ describe("The versions differ here:", () => {
       const body = await enrollment(await newDeviceKey(), prove);
       statuses.push((await post(relays[version], "/v1/enrollments", body)).status);
     }
-    expect(statuses).toEqual([401, 201]);
+    expect(statuses).toEqual([201]);
   });
 });
 

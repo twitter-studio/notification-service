@@ -1,32 +1,20 @@
 import { env } from "cloudflare:workers";
-import {
-  beginEvent,
-  createDb,
-  listActiveDevices,
-  registerDeviceToken,
-  revokeRelayCredential,
-} from "@notification-service/db";
 import { describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/app";
-import {
-  eventKeyOf,
-  NotificationRouteID,
-  notificationPayload,
-  type OutgoingNotification,
-} from "../src/notifications/payload";
-import type { PushOutcome, PushTarget } from "../src/notifications/push";
-import { MAX_EVENT_AGE_MS, MAX_EVENTS_PER_DAY } from "../src/routes/notifications";
-import { loadDeviceTokenKeys, sealDeviceToken } from "../src/security/device-token";
-import { consumedChallenge, TOPIC, verifyDevice } from "./db/helpers";
+import { createApp } from "../test-swift/support/app";
+import type { OutgoingNotification, PushOutcome, PushTarget } from "../test-swift/support/pushes";
+import { TOPIC } from "./db/helpers";
 import { type Enrolled, enrollNewDevice, expectProblem } from "./helpers/api";
+import { loadDeviceTokenKeys, sealDeviceToken } from "./helpers/device-token";
+import { eventKeyOf, MAX_EVENT_AGE_MS } from "./helpers/events";
 import { jsonHeaders } from "./helpers/http";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
+import { beginEvent, insertVerifiedDevice, verifiedActiveDeviceIds } from "./helpers/rows";
+
+const MAX_EVENTS_PER_DAY = 1000;
 
 type Sent = { target: PushTarget; notification: OutgoingNotification; signal: AbortSignal };
 
-async function keyOf(accountId: string, eventId: string): Promise<string> {
-  return eventKeyOf(await loadDeviceTokenKeys(env), accountId, eventId);
-}
+const keyOf = eventKeyOf;
 
 /**
  * Test app that records notifications without sending. Set `outcome` to control the sender's
@@ -59,19 +47,13 @@ async function accountWithDevice(topic = TOPIC) {
     apnsEnvironment: "sandbox",
     topic,
   });
-  const db = createDb(env.DB);
-  const owner = { accountId: enrolled.account_id, installationId: enrolled.installation_id };
-  const registered = await registerDeviceToken(db, {
-    ...owner,
-    apnsTokenCiphertext: sealed.ciphertext,
-    tokenFingerprint: sealed.fingerprint,
+  const deviceId = await insertVerifiedDevice({
+    installationId: enrolled.installation_id,
+    ...sealed,
     apnsEnvironment: "sandbox",
     topic,
-    challenge: consumedChallenge(),
   });
-  if (registered.kind !== "registered") throw new Error("device was not registered");
-  expect(await verifyDevice(db, owner, registered.deviceId)).toBe(true);
-  return { enrolled, apnsToken, deviceId: registered.deviceId };
+  return { enrolled, apnsToken, deviceId };
 }
 
 function newEvent(overrides: Record<string, unknown> = {}) {
@@ -189,18 +171,24 @@ describe("Relay intake", () => {
       expect(logged).not.toContain(value);
   });
 
-  it("fits the largest preview within the 4 KB APNs limit", () => {
-    const payload = notificationPayload({
-      eventId: "large",
-      type: "reply",
-      postId: "1234567890123456789",
-      routeId: NotificationRouteID.parse(crypto.randomUUID()),
-      preview: {
-        author: "a".repeat(15),
-        excerpt: "\u754c".repeat(280),
-        author_name: "\u754c".repeat(100),
-        author_image: `https://pbs.twimg.com/profile_images/${"1".repeat(19)}/${"a".repeat(470)}`,
-      },
+  it("fits the largest preview within the 4 KB APNs limit", async () => {
+    const { app, sent } = appWithPush();
+    const alice = await accountWithDevice();
+    const preview = {
+      author: "a".repeat(15),
+      excerpt: "\u754c".repeat(280),
+      author_name: "\u754c".repeat(100),
+      author_image: `https://pbs.twimg.com/profile_images/${"1".repeat(19)}/${"a".repeat(455)}`,
+    };
+    // The longest values that the relay accepts (openapi.json).
+    expect(preview.author_image).toHaveLength(512);
+    const event = newEvent({ type: "reply", post_id: "9".repeat(19), preview });
+
+    expect((await relay(app, alice.enrolled.relay_secret, event)).status).toBe(202);
+
+    const { payload } = sent[0]?.notification ?? {};
+    expect(payload).toMatchObject({
+      actor: { name: preview.author_name, image: preview.author_image },
     });
     expect(new TextEncoder().encode(JSON.stringify(payload)).length).toBeLessThanOrEqual(4096);
   });
@@ -419,10 +407,10 @@ describe("Relay intake", () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const event = newEvent();
-    await beginEvent(createDb(env.DB), {
-      accountId: alice.enrolled.account_id,
-      eventKey: await keyOf(alice.enrolled.account_id, event.event_id),
-    });
+    await beginEvent(
+      alice.enrolled.account_id,
+      await keyOf(alice.enrolled.account_id, event.event_id),
+    );
 
     const response = await relay(app, alice.enrolled.relay_secret, event);
 
@@ -455,7 +443,11 @@ describe("Relay intake", () => {
 
     expect((await relay(app, alice.enrolled.relay_secret, newEvent())).status).toBe(202);
 
-    expect(await listActiveDevices(createDb(env.DB), alice.enrolled.account_id)).toEqual([]);
+    expect(await verifiedActiveDeviceIds(alice.enrolled.account_id)).toEqual([]);
+    const row = await env.DB.prepare("SELECT state FROM devices WHERE id = ?1")
+      .bind(alice.deviceId)
+      .first();
+    expect(row).toEqual({ state: "invalidated" });
   });
 
   it("accepts without sending when no device is verified, even if no APNs sender is configured", async () => {
@@ -527,10 +519,9 @@ describe("Relay intake", () => {
     const { app, sent } = appWithPush();
     const alice = await accountWithDevice();
     const revoked: Enrolled = (await enrollNewDevice()).enrolled;
-    await revokeRelayCredential(createDb(env.DB), {
-      accountId: revoked.account_id,
-      credentialId: revoked.relay_credential_id ?? "",
-    });
+    await env.DB.prepare("UPDATE relay_credentials SET revoked_at = ?2 WHERE id = ?1")
+      .bind(revoked.relay_credential_id, Date.now())
+      .run();
 
     for (const secret of [undefined, alice.enrolled.session.token, revoked.relay_secret]) {
       const response = await relay(app, secret, newEvent());
@@ -708,12 +699,9 @@ describe("Relay intake", () => {
     const alice = await accountWithDevice();
     const event = newEvent();
     await beginEvent(
-      createDb(env.DB),
-      {
-        accountId: alice.enrolled.account_id,
-        eventKey: await keyOf(alice.enrolled.account_id, event.event_id),
-      },
-      new Date(Date.now() - 3 * 60 * 1000),
+      alice.enrolled.account_id,
+      await keyOf(alice.enrolled.account_id, event.event_id),
+      Date.now() - 3 * 60 * 1000,
     );
 
     const response = await relay(app, alice.enrolled.relay_secret, event);
@@ -802,10 +790,10 @@ describe("Relay intake", () => {
     const done = newEvent();
     await relay(app, alice.enrolled.relay_secret, done);
     const processing = newEvent();
-    await beginEvent(createDb(env.DB), {
-      accountId: alice.enrolled.account_id,
-      eventKey: await keyOf(alice.enrolled.account_id, processing.event_id),
-    });
+    await beginEvent(
+      alice.enrolled.account_id,
+      await keyOf(alice.enrolled.account_id, processing.event_id),
+    );
     await env.DB.prepare("UPDATE relay_usage SET count = ? WHERE account_id = ?")
       .bind(MAX_EVENTS_PER_DAY, alice.enrolled.account_id)
       .run();
@@ -828,12 +816,9 @@ describe("Relay intake", () => {
     // after reaching the limit.
     const stale = newEvent();
     await beginEvent(
-      createDb(env.DB),
-      {
-        accountId: alice.enrolled.account_id,
-        eventKey: await keyOf(alice.enrolled.account_id, stale.event_id),
-      },
-      new Date(Date.now() - 3 * 60 * 1000),
+      alice.enrolled.account_id,
+      await keyOf(alice.enrolled.account_id, stale.event_id),
+      Date.now() - 3 * 60 * 1000,
     );
     expect(await (await relay(app, alice.enrolled.relay_secret, stale)).json()).toEqual({
       event_id: stale.event_id,

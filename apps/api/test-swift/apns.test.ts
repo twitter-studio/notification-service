@@ -1,15 +1,16 @@
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import typescript from "../src/index";
-import { fromBase64Url } from "../src/security/encoding";
 import { signingConfiguration } from "../test/helpers/apns";
+import { fromBase64Url } from "../test/helpers/encoding";
+import { eventKeyOf } from "../test/helpers/events";
 import { topic, withDevice } from "./support/device";
 import swift from "./support/entry";
+import { expectRecorded } from "./support/recorded";
 import { bearer, type Owner, run, versions } from "./support/versions";
 
-// Runs both complete Workers. Only APNs, the queue, and the rate limits are replaced.
-const workers = { typescript, swift };
+// Runs the complete Worker. Only APNs, the queue, and the rate limits are replaced.
+const workers = { swift };
 type Version = keyof typeof workers;
 type Respond = (request: Request) => Promise<Response> | Response;
 
@@ -18,7 +19,6 @@ let requests: Request[] = [];
 let logs: string[] = [];
 let queued: { body: Record<string, unknown>; options: unknown }[] = [];
 let sendToQueue = async () => {};
-// The TypeScript client keeps the first fetch that it sees, so replace it once.
 beforeAll(() => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init);
@@ -106,6 +106,15 @@ async function observe(
 }
 
 type Device = Awaited<ReturnType<typeof withDevice>>;
+/** The values of a device that differ between runs. */
+const randomOf = ({ owner, token, deviceId, fingerprint }: Device) => ({
+  account: owner.enrolled.account_id,
+  credential: owner.enrolled.relay_credential_id,
+  installation: owner.enrolled.installation_id,
+  device: deviceId,
+  token,
+  fingerprint,
+});
 /** Resets what an event leaves in D1, sends one, and returns everything it did. */
 async function relay(version: Version, { owner, deviceId }: Device, change: object = {}) {
   const account = owner.enrolled.account_id;
@@ -141,10 +150,20 @@ async function post(worker: (typeof workers)[Version], owner: Owner, change: obj
 }
 async function compare(change: object, device?: Device) {
   const target = device ?? (await withDevice());
-  const ts = await relay("typescript", target, change);
   const sw = await relay("swift", target, change);
-  expect(sw).toEqual(ts);
-  return ts;
+  // The snapshots hide random values, so check here that a queued job names this device.
+  for (const { body } of sw.queued)
+    expect(body).toMatchObject({
+      accountId: target.owner.enrolled.account_id,
+      authority: { kind: "relay", credentialId: target.owner.enrolled.relay_credential_id },
+      deviceId: target.deviceId,
+      fingerprint: target.fingerprint,
+    });
+  const eventKey = await eventKeyOf(target.owner.enrolled.account_id, "event-1");
+  for (const { headers } of sw.requests) expect(headers["apns-collapse-id"]).toBe(eventKey);
+  for (const { body } of sw.queued) expect(body.eventKey).toBe(eventKey);
+  expectRecorded(sw, { ...randomOf(target), eventKey });
+  return sw;
 }
 
 const broken = (...chunks: Uint8Array[]) => {
@@ -258,7 +277,7 @@ describe("APNs in Swift", () => {
     expect(seen.device).toEqual({ state: expected });
   });
 
-  // The TypeScript version takes this for a transport error and sends the notification again.
+  // Taking this for a transport error would send a delivered notification again.
   it.each([
     [200, "sent", 0],
     [429, "queued", 1],
@@ -527,7 +546,8 @@ describe("APNs in Swift", () => {
 
   it("sends test notifications and verification codes like the TypeScript version", async () => {
     const { json } = await signingConfiguration();
-    const { owner } = await withDevice();
+    const device = await withDevice();
+    const { owner } = device;
     const test = (version: Version) =>
       observe(version, async (worker) => {
         const request = new Request("https://notification.test/v1/notifications/test", {
@@ -537,13 +557,12 @@ describe("APNs in Swift", () => {
         const change = bindings({ APNS_PROVIDER_KEYS: json });
         return (await worker.fetch(request as never, change, createExecutionContext())).status;
       });
-    const [ts, sw] = [await test("typescript"), await test("swift")];
-    for (const { requests } of [ts, sw])
-      expect(requests[0]?.headers["apns-collapse-id"]).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    const hide = (seen: typeof ts) =>
+    const sw = await test("swift");
+    expect(sw.requests[0]?.headers["apns-collapse-id"]).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const hide = (seen: typeof sw) =>
       JSON.stringify(seen).replace(/"apns-collapse-id":"[^"]+"/, '""');
-    expect(ts.result).toBe(200);
-    expect(hide(sw)).toBe(hide(ts));
+    expect(sw.result).toBe(200);
+    expectRecorded(hide(sw), randomOf(device));
   });
 });
 
@@ -610,17 +629,15 @@ describe("The retry queue in Swift", () => {
     const reset = () =>
       run("UPDATE devices SET state = 'active', updated_at = 1 WHERE id = ?1", device.deviceId);
     await reset();
-    const ts = await consume("typescript", bodies, attempts, change);
-    await reset();
     const sw = await consume("swift", bodies, attempts, change);
     await reset();
-    // zod reorders the fields of the payload.
-    const parse = (seen: typeof ts) => ({
+    // The recorded bodies are compared as values, because the TypeScript version ordered the fields differently.
+    const parse = (seen: typeof sw) => ({
       ...seen,
       requests: seen.requests.map(({ body, ...rest }) => ({ ...rest, body: JSON.parse(body) })),
     });
-    expect(parse(sw)).toEqual(parse(ts));
-    return ts;
+    expectRecorded(parse(sw), randomOf(device));
+    return sw;
   }
 
   it.each<[string, () => unknown, boolean]>([
@@ -897,21 +914,16 @@ describe("The retry queue in Swift", () => {
   };
   const failing = { bind: () => failing, all: fail, first: fail, raw: fail, run: fail };
 
-  it("delivers messages that the other version queued", async () => {
+  it("delivers a message that it queued", async () => {
     const other = await withDevice();
-    for (const [first, second] of [
-      ["typescript", "swift"],
-      ["swift", "typescript"],
-    ] as const) {
-      respond = () => new Response(null, { status: 503 });
-      await relay(first, other, { APNS_PROVIDER_KEYS: config });
-      const [body] = queued.map(({ body }) => body);
-      const sent = requests[0]?.headers.get("apns-id");
-      respond = () => new Response();
-      const seen = await consume(second, [body]);
-      expect(seen.result).toEqual([[0, "ack"]]);
-      expect(seen.logs.join()).not.toContain("discarded");
-      expect(requests[0]?.headers.get("apns-id")).toBe(sent);
-    }
+    respond = () => new Response(null, { status: 503 });
+    await relay("swift", other, { APNS_PROVIDER_KEYS: config });
+    const [body] = queued.map(({ body }) => body);
+    const sent = requests[0]?.headers.get("apns-id");
+    respond = () => new Response();
+    const seen = await consume("swift", [body]);
+    expect(seen.result).toEqual([[0, "ack"]]);
+    expect(seen.logs.join()).not.toContain("discarded");
+    expect(requests[0]?.headers.get("apns-id")).toBe(sent);
   });
 });

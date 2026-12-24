@@ -1,9 +1,7 @@
 import { env } from "cloudflare:workers";
-import { createDb, listActiveDevices } from "@notification-service/db";
 import { describe, expect, it } from "vitest";
-import { createApp } from "../src/app";
-import type { DeviceVerificationPush } from "../src/devices/verification";
-import { deviceMessage, sessionMessage } from "../src/security/installation-key";
+import { createApp } from "../test-swift/support/app";
+import type { DeviceVerificationPush } from "../test-swift/support/pushes";
 import {
   call,
   type DeviceKey,
@@ -14,7 +12,9 @@ import {
 } from "./helpers/api";
 import { newDeviceKey } from "./helpers/device-key";
 import { jsonHeaders } from "./helpers/http";
+import { deviceMessage, sessionMessage } from "./helpers/installation-key";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
+import { verifiedActiveDeviceIds } from "./helpers/rows";
 
 const TOPIC = "com.twitter-studio.Tweetbox";
 
@@ -132,9 +132,7 @@ type DeviceResult = {
 };
 
 async function activeDeviceIds(enrolled: Enrolled) {
-  return (await listActiveDevices(createDb(env.DB), enrolled.account_id)).map(
-    (device) => device.id,
-  );
+  return verifiedActiveDeviceIds(enrolled.account_id);
 }
 
 describe("Device registration", () => {

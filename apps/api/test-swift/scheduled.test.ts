@@ -5,14 +5,17 @@ import {
 } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import typescript from "../src/index";
-import { testHash } from "../test/db/helpers";
 import swift from "./support/entry";
+import { expectRecorded } from "./support/recorded";
 
-// Runs both complete Workers on the same rows and compares the queries, the logs, and what is left.
-const workers = { typescript, swift };
+// Runs the complete Worker and compares the queries, the logs, and what is left with what the TypeScript
+// version did on the same rows.
+const workers = { swift };
 type Version = keyof typeof workers;
 type Row = Record<string, string | number | null>;
+
+/** A value of the length of a hash that is the same in every run, so that the rows can be recorded. */
+const hashOf = (name: string) => name.padEnd(43, "A");
 
 const CLEANUP = "17,27,37,47 18 * * *";
 const at = (minute: number) => Date.UTC(2026, 10, 10, 18, minute);
@@ -48,7 +51,7 @@ async function observe(version: Version, cron: string, scheduledTime: number, ch
   } catch (thrown) {
     error = String(thrown);
   }
-  // The runtime of the Swift version adds a line with the name of the error and repeats it.
+  // The Swift runtime adds a line with the name of the error and repeats it.
   const prefix = "Uncaught error in scheduled: ";
   return {
     logs: logs.filter((line) => line !== `error ${prefix}${error.replace(`Error: ${prefix}`, "")}`),
@@ -63,7 +66,7 @@ function recorded(answer?: (sql: string, values: unknown[]) => { rows: Row[]; ch
   const queries: unknown[] = [];
   type Statement = { sql: string; values: unknown[] };
   const describe = ({ sql, values }: Statement) => [
-    // Swift reads the devices as one row.
+    // The relay reads the devices as one row. The TypeScript version read a row for each.
     isDevicePage(sql) ? "a page of devices" : sql.replace(/\s+/g, ""),
     values,
   ];
@@ -111,7 +114,7 @@ type Seed = [table: string, row: Row][];
 
 async function compare(minute: number, seed: Seed) {
   const seen = [];
-  for (const version of ["typescript", "swift"] as const) {
+  for (const version of ["swift"] as const) {
     await env.DB.batch([
       ...tables.map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
       ...seed.map(([table, row]) => insert(table, row)),
@@ -129,11 +132,11 @@ async function compare(minute: number, seed: Seed) {
       ),
     });
   }
-  const [ts, sw] = seen;
-  if (!ts || !sw) throw new Error("not run");
-  expect(sw).toEqual(ts);
-  expect(ts.error).toBe("");
-  return ts;
+  const [sw] = seen;
+  if (!sw) throw new Error("not run");
+  expectRecorded(sw);
+  expect(sw.error).toBe("");
+  return sw;
 }
 
 /** An account with one row of each kind, last used at `usedAt`. */
@@ -160,7 +163,7 @@ function account(
       {
         id: `c-${name}`,
         account_id: name,
-        secret_hash: testHash(),
+        secret_hash: hashOf(`c-${name}`),
         created_at: 1,
         ...change.credential,
       },
@@ -183,7 +186,7 @@ function account(
       "device_verifications",
       {
         device_id: `d-${name}`,
-        code_hash: testHash(),
+        code_hash: hashOf(`v-${name}`),
         token_fingerprint: `f1.${name}`,
         apns_environment: "sandbox",
         topic: "t",
@@ -198,7 +201,7 @@ function account(
         id: `s-${name}`,
         account_id: name,
         installation_id: `i-${name}`,
-        token_hash: testHash(),
+        token_hash: hashOf(`s-${name}`),
         created_at: 1,
         expires_at: Date.UTC(2027, 0),
       },
@@ -207,7 +210,7 @@ function account(
       "installation_attestations",
       {
         installation_id: `i-${name}`,
-        key_id: testHash(),
+        key_id: hashOf(`k-${name}`),
         public_key: "k",
         counter: 0,
         app_id: "a",
@@ -342,17 +345,16 @@ it.each([
   [37, 44, 22_000],
   [47, 42, 40],
 ])("stops at the limit of queries at minute %i", async (minute, count, deleted) => {
-  const [ts, sw] = [recorded(endless), recorded(endless)];
-  const expected = await observe("typescript", CLEANUP, at(minute), { DB: ts.DB });
+  const sw = recorded(endless);
   const seen = await observe("swift", CLEANUP, at(minute), { DB: sw.DB });
-  expect(seen).toEqual(expected);
+  expectRecorded(seen);
   expect(seen.logs.join()).toContain(`"deleted":${deleted},"capped":true`);
-  expect(sw.queries).toEqual(ts.queries);
+  expectRecorded(sw.queries);
   expect(sw.queries).toHaveLength(count);
 });
 
 it("continues after an account that cannot be deleted", async () => {
-  for (const version of ["typescript", "swift"] as const) {
+  for (const version of ["swift"] as const) {
     let calls = 0;
     const { DB } = recorded((sql, values) => {
       if (/^\s*UPDATE/.test(sql) && ++calls === 1) throw new Error("D1_ERROR: secret");
@@ -367,7 +369,7 @@ it("continues after an account that cannot be deleted", async () => {
 });
 
 it("continues after a page with a device that registered again", async () => {
-  for (const version of ["typescript", "swift"] as const) {
+  for (const version of ["swift"] as const) {
     const { DB, queries } = recorded((sql, values) => ({ ...endless(sql, values), changes: 999 }));
     const { logs } = await observe(version, CLEANUP, at(37), { DB });
     expect(logs.join()).toContain('"deleted":21978,"capped":true');
@@ -386,8 +388,8 @@ it.each(
     [minute, "later", { prepare: () => rejecting, batch: reject }] as const,
   ]),
 )("fails at minute %i without the message of D1 if it fails %s", async (minute, _, DB) => {
-  const expected = await observe("typescript", CLEANUP, at(minute), { DB });
-  expect(await observe("swift", CLEANUP, at(minute), { DB })).toEqual(expected);
+  const expected = await observe("swift", CLEANUP, at(minute), { DB });
+  expectRecorded(expected);
   expect(expected.error).toBe("Error: cleanup_failed");
   expect(expected.logs).toHaveLength(1);
 });
@@ -399,8 +401,8 @@ it.each([
   ["", at(17)],
 ])("rejects the cron %j at %i", async (cron, time) => {
   const { DB, queries } = recorded();
-  const expected = await observe("typescript", cron, time, { DB });
-  expect(await observe("swift", cron, time, { DB })).toEqual(expected);
+  const expected = await observe("swift", cron, time, { DB });
+  expectRecorded(expected);
   expect(expected).toEqual({
     error: "Error: unknown_cron",
     logs: ['error {"event":"unknown_cron"}'],
@@ -449,9 +451,8 @@ it.each<[string, () => unknown, string]>([
   ["an error", () => Promise.reject(new Error("secret")), "unavailable"],
 ])("records %s", async (_, metrics, expected) => {
   const change = { APNS_RETRIES: { sendBatch() {}, metrics: async () => metrics() } };
-  const ts = await observe("typescript", "*/5 * * * *", at(5), change);
   const sw = await observe("swift", "*/5 * * * *", at(5), change);
-  expect(sw.logs.map(sorted)).toEqual(ts.logs.map(sorted));
+  expectRecorded(sw.logs.map(sorted));
   expect(sw.error).toBe("");
   expect(sw.logs.join()).toContain(expected);
   expect(sw.logs.join()).not.toContain("secret");

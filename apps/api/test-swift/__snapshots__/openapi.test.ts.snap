@@ -1,0 +1,4451 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Request bodies > of createSession (0) follow the schema 1`] = `
+[
+  [
+    "an unknown field",
+    201,
+  ],
+  [
+    "no installation_id",
+    422,
+  ],
+  [
+    "installation_id: null (4)",
+    422,
+  ],
+  [
+    "installation_id: 1 (1)",
+    422,
+  ],
+  [
+    "installation_id: true (4)",
+    422,
+  ],
+  [
+    "installation_id: "" (2)",
+    422,
+  ],
+  [
+    "installation_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "installation_id: "é" (3)",
+    422,
+  ],
+  [
+    "installation_id: [] (2)",
+    422,
+  ],
+  [
+    "installation_id: {} (2)",
+    422,
+  ],
+  [
+    "installation_id: "3b241101- (38)",
+    401,
+  ],
+  [
+    "installation_id: "3b241101e (34)",
+    422,
+  ],
+  [
+    "installation_id: "x" (3)",
+    422,
+  ],
+  [
+    "no app_attest",
+    201,
+  ],
+  [
+    "app_attest: null (4)",
+    422,
+  ],
+  [
+    "app_attest: 1 (1)",
+    422,
+  ],
+  [
+    "app_attest: true (4)",
+    422,
+  ],
+  [
+    "app_attest: "" (2)",
+    422,
+  ],
+  [
+    "app_attest: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "app_attest: "é" (3)",
+    422,
+  ],
+  [
+    "app_attest: [] (2)",
+    422,
+  ],
+  [
+    "app_attest: {} (2)",
+    422,
+  ],
+  [
+    "app_attest.an unknown field",
+    422,
+  ],
+  [
+    "app_attest.no kind",
+    422,
+  ],
+  [
+    "app_attest.kind: null (4)",
+    422,
+  ],
+  [
+    "app_attest.kind: 1 (1)",
+    422,
+  ],
+  [
+    "app_attest.kind: true (4)",
+    422,
+  ],
+  [
+    "app_attest.kind: "" (2)",
+    422,
+  ],
+  [
+    "app_attest.kind: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "app_attest.kind: "é" (3)",
+    422,
+  ],
+  [
+    "app_attest.kind: [] (2)",
+    422,
+  ],
+  [
+    "app_attest.kind: {} (2)",
+    422,
+  ],
+  [
+    "app_attest.kind: "attestati (13)",
+    401,
+  ],
+  [
+    "app_attest.kind: "assertion (11)",
+    401,
+  ],
+  [
+    "app_attest.no key_id",
+    422,
+  ],
+  [
+    "app_attest.key_id: null (4)",
+    422,
+  ],
+  [
+    "app_attest.key_id: 1 (1)",
+    422,
+  ],
+  [
+    "app_attest.key_id: true (4)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "" (2)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "é" (3)",
+    422,
+  ],
+  [
+    "app_attest.key_id: [] (2)",
+    422,
+  ],
+  [
+    "app_attest.key_id: {} (2)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (44)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (86)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (45)",
+    401,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (88)",
+    401,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (46)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (90)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (44)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (86)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (45)",
+    401,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (88)",
+    401,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (46)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (90)",
+    422,
+  ],
+  [
+    "app_attest.no data",
+    422,
+  ],
+  [
+    "app_attest.data: null (4)",
+    422,
+  ],
+  [
+    "app_attest.data: 1 (1)",
+    422,
+  ],
+  [
+    "app_attest.data: true (4)",
+    422,
+  ],
+  [
+    "app_attest.data: "" (2)",
+    422,
+  ],
+  [
+    "app_attest.data: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "app_attest.data: "é" (3)",
+    401,
+  ],
+  [
+    "app_attest.data: [] (2)",
+    422,
+  ],
+  [
+    "app_attest.data: {} (2)",
+    422,
+  ],
+  [
+    "app_attest.data: "" (2)",
+    422,
+  ],
+  [
+    "app_attest.data: "" (2)",
+    422,
+  ],
+  [
+    "app_attest.data: "a" (3)",
+    401,
+  ],
+  [
+    "app_attest.data: "😀" (4)",
+    401,
+  ],
+  [
+    "app_attest.data: "aa" (4)",
+    401,
+  ],
+  [
+    "app_attest.data: "😀😀" (6)",
+    401,
+  ],
+  [
+    "app_attest.data: "aaaaaaaaa (87383)",
+    413,
+  ],
+  [
+    "app_attest.data: "😀😀😀😀😀😀😀😀😀 (174764)",
+    413,
+  ],
+  [
+    "app_attest.data: "aaaaaaaaa (87384)",
+    413,
+  ],
+  [
+    "app_attest.data: "😀😀😀😀😀😀😀😀😀 (174766)",
+    413,
+  ],
+  [
+    "app_attest.data: "aaaaaaaaa (87385)",
+    413,
+  ],
+  [
+    "app_attest.data: "😀😀😀😀😀😀😀😀😀 (174768)",
+    413,
+  ],
+  [
+    "no challenge",
+    422,
+  ],
+  [
+    "challenge: null (4)",
+    422,
+  ],
+  [
+    "challenge: 1 (1)",
+    422,
+  ],
+  [
+    "challenge: true (4)",
+    422,
+  ],
+  [
+    "challenge: "" (2)",
+    401,
+  ],
+  [
+    "challenge: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "challenge: "é" (3)",
+    401,
+  ],
+  [
+    "challenge: [] (2)",
+    422,
+  ],
+  [
+    "challenge: {} (2)",
+    422,
+  ],
+  [
+    "challenge: "aaaaaaaaa (513)",
+    401,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1024)",
+    401,
+  ],
+  [
+    "challenge: "aaaaaaaaa (514)",
+    401,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1026)",
+    401,
+  ],
+  [
+    "challenge: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no signature",
+    422,
+  ],
+  [
+    "signature: null (4)",
+    422,
+  ],
+  [
+    "signature: 1 (1)",
+    422,
+  ],
+  [
+    "signature: true (4)",
+    422,
+  ],
+  [
+    "signature: "" (2)",
+    401,
+  ],
+  [
+    "signature: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "signature: "é" (3)",
+    401,
+  ],
+  [
+    "signature: [] (2)",
+    422,
+  ],
+  [
+    "signature: {} (2)",
+    422,
+  ],
+  [
+    "signature: "aaaaaaaaa (129)",
+    401,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (256)",
+    401,
+  ],
+  [
+    "signature: "aaaaaaaaa (130)",
+    401,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (258)",
+    401,
+  ],
+  [
+    "signature: "aaaaaaaaa (131)",
+    422,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (260)",
+    422,
+  ],
+]
+`;
+
+exports[`Request bodies > of deleteNotificationAccount (0) follow the schema 1`] = `
+[
+  [
+    "an unknown field",
+    204,
+  ],
+  [
+    "no challenge",
+    422,
+  ],
+  [
+    "challenge: null (4)",
+    422,
+  ],
+  [
+    "challenge: 1 (1)",
+    422,
+  ],
+  [
+    "challenge: true (4)",
+    422,
+  ],
+  [
+    "challenge: "" (2)",
+    401,
+  ],
+  [
+    "challenge: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "challenge: "é" (3)",
+    401,
+  ],
+  [
+    "challenge: [] (2)",
+    422,
+  ],
+  [
+    "challenge: {} (2)",
+    422,
+  ],
+  [
+    "challenge: "aaaaaaaaa (513)",
+    401,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1024)",
+    401,
+  ],
+  [
+    "challenge: "aaaaaaaaa (514)",
+    401,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1026)",
+    401,
+  ],
+  [
+    "challenge: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no signature",
+    422,
+  ],
+  [
+    "signature: null (4)",
+    422,
+  ],
+  [
+    "signature: 1 (1)",
+    422,
+  ],
+  [
+    "signature: true (4)",
+    422,
+  ],
+  [
+    "signature: "" (2)",
+    401,
+  ],
+  [
+    "signature: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "signature: "é" (3)",
+    401,
+  ],
+  [
+    "signature: [] (2)",
+    422,
+  ],
+  [
+    "signature: {} (2)",
+    422,
+  ],
+  [
+    "signature: "aaaaaaaaa (129)",
+    401,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (256)",
+    401,
+  ],
+  [
+    "signature: "aaaaaaaaa (130)",
+    401,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (258)",
+    401,
+  ],
+  [
+    "signature: "aaaaaaaaa (131)",
+    422,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (260)",
+    422,
+  ],
+]
+`;
+
+exports[`Request bodies > of enroll (0) follow the schema 1`] = `
+[
+  [
+    "an unknown field",
+    201,
+  ],
+  [
+    "no challenge",
+    422,
+  ],
+  [
+    "challenge: null (4)",
+    422,
+  ],
+  [
+    "challenge: 1 (1)",
+    422,
+  ],
+  [
+    "challenge: true (4)",
+    422,
+  ],
+  [
+    "challenge: "" (2)",
+    401,
+  ],
+  [
+    "challenge: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "challenge: "é" (3)",
+    401,
+  ],
+  [
+    "challenge: [] (2)",
+    422,
+  ],
+  [
+    "challenge: {} (2)",
+    422,
+  ],
+  [
+    "challenge: "aaaaaaaaa (513)",
+    401,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1024)",
+    401,
+  ],
+  [
+    "challenge: "aaaaaaaaa (514)",
+    401,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1026)",
+    401,
+  ],
+  [
+    "challenge: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no public_key",
+    422,
+  ],
+  [
+    "public_key: null (4)",
+    422,
+  ],
+  [
+    "public_key: 1 (1)",
+    422,
+  ],
+  [
+    "public_key: true (4)",
+    422,
+  ],
+  [
+    "public_key: "" (2)",
+    422,
+  ],
+  [
+    "public_key: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "public_key: "é" (3)",
+    422,
+  ],
+  [
+    "public_key: [] (2)",
+    422,
+  ],
+  [
+    "public_key: {} (2)",
+    422,
+  ],
+  [
+    "public_key: "aaaaaaaaa (129)",
+    422,
+  ],
+  [
+    "public_key: "😀😀😀😀😀😀😀😀😀 (256)",
+    422,
+  ],
+  [
+    "public_key: "aaaaaaaaa (130)",
+    422,
+  ],
+  [
+    "public_key: "😀😀😀😀😀😀😀😀😀 (258)",
+    422,
+  ],
+  [
+    "public_key: "aaaaaaaaa (131)",
+    422,
+  ],
+  [
+    "public_key: "😀😀😀😀😀😀😀😀😀 (260)",
+    422,
+  ],
+  [
+    "no signature",
+    422,
+  ],
+  [
+    "signature: null (4)",
+    422,
+  ],
+  [
+    "signature: 1 (1)",
+    422,
+  ],
+  [
+    "signature: true (4)",
+    422,
+  ],
+  [
+    "signature: "" (2)",
+    401,
+  ],
+  [
+    "signature: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "signature: "é" (3)",
+    401,
+  ],
+  [
+    "signature: [] (2)",
+    422,
+  ],
+  [
+    "signature: {} (2)",
+    422,
+  ],
+  [
+    "signature: "aaaaaaaaa (129)",
+    401,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (256)",
+    401,
+  ],
+  [
+    "signature: "aaaaaaaaa (130)",
+    401,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (258)",
+    401,
+  ],
+  [
+    "signature: "aaaaaaaaa (131)",
+    422,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (260)",
+    422,
+  ],
+  [
+    "no invite_code",
+    403,
+  ],
+  [
+    "invite_code: null (4)",
+    422,
+  ],
+  [
+    "invite_code: 1 (1)",
+    422,
+  ],
+  [
+    "invite_code: true (4)",
+    422,
+  ],
+  [
+    "invite_code: "" (2)",
+    403,
+  ],
+  [
+    "invite_code: "\\u0000" (8)",
+    403,
+  ],
+  [
+    "invite_code: "é" (3)",
+    403,
+  ],
+  [
+    "invite_code: [] (2)",
+    422,
+  ],
+  [
+    "invite_code: {} (2)",
+    422,
+  ],
+  [
+    "invite_code: "aaaaaaaaa (257)",
+    403,
+  ],
+  [
+    "invite_code: "😀😀😀😀😀😀😀😀😀 (512)",
+    403,
+  ],
+  [
+    "invite_code: "aaaaaaaaa (258)",
+    403,
+  ],
+  [
+    "invite_code: "😀😀😀😀😀😀😀😀😀 (514)",
+    403,
+  ],
+  [
+    "invite_code: "aaaaaaaaa (259)",
+    422,
+  ],
+  [
+    "invite_code: "😀😀😀😀😀😀😀😀😀 (516)",
+    422,
+  ],
+  [
+    "no app_attest",
+    201,
+  ],
+  [
+    "app_attest: null (4)",
+    422,
+  ],
+  [
+    "app_attest: 1 (1)",
+    422,
+  ],
+  [
+    "app_attest: true (4)",
+    422,
+  ],
+  [
+    "app_attest: "" (2)",
+    422,
+  ],
+  [
+    "app_attest: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "app_attest: "é" (3)",
+    422,
+  ],
+  [
+    "app_attest: [] (2)",
+    422,
+  ],
+  [
+    "app_attest: {} (2)",
+    422,
+  ],
+  [
+    "app_attest.an unknown field",
+    422,
+  ],
+  [
+    "app_attest.no kind",
+    422,
+  ],
+  [
+    "app_attest.kind: null (4)",
+    422,
+  ],
+  [
+    "app_attest.kind: 1 (1)",
+    422,
+  ],
+  [
+    "app_attest.kind: true (4)",
+    422,
+  ],
+  [
+    "app_attest.kind: "" (2)",
+    422,
+  ],
+  [
+    "app_attest.kind: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "app_attest.kind: "é" (3)",
+    422,
+  ],
+  [
+    "app_attest.kind: [] (2)",
+    422,
+  ],
+  [
+    "app_attest.kind: {} (2)",
+    422,
+  ],
+  [
+    "app_attest.kind: "attestati (13)",
+    401,
+  ],
+  [
+    "app_attest.kind: "assertion (11)",
+    401,
+  ],
+  [
+    "app_attest.no key_id",
+    422,
+  ],
+  [
+    "app_attest.key_id: null (4)",
+    422,
+  ],
+  [
+    "app_attest.key_id: 1 (1)",
+    422,
+  ],
+  [
+    "app_attest.key_id: true (4)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "" (2)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "é" (3)",
+    422,
+  ],
+  [
+    "app_attest.key_id: [] (2)",
+    422,
+  ],
+  [
+    "app_attest.key_id: {} (2)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (44)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (86)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (45)",
+    401,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (88)",
+    401,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (46)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (90)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (44)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (86)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (45)",
+    401,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (88)",
+    401,
+  ],
+  [
+    "app_attest.key_id: "aaaaaaaaa (46)",
+    422,
+  ],
+  [
+    "app_attest.key_id: "😀😀😀😀😀😀😀😀😀 (90)",
+    422,
+  ],
+  [
+    "app_attest.no data",
+    422,
+  ],
+  [
+    "app_attest.data: null (4)",
+    422,
+  ],
+  [
+    "app_attest.data: 1 (1)",
+    422,
+  ],
+  [
+    "app_attest.data: true (4)",
+    422,
+  ],
+  [
+    "app_attest.data: "" (2)",
+    422,
+  ],
+  [
+    "app_attest.data: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "app_attest.data: "é" (3)",
+    401,
+  ],
+  [
+    "app_attest.data: [] (2)",
+    422,
+  ],
+  [
+    "app_attest.data: {} (2)",
+    422,
+  ],
+  [
+    "app_attest.data: "" (2)",
+    422,
+  ],
+  [
+    "app_attest.data: "" (2)",
+    422,
+  ],
+  [
+    "app_attest.data: "a" (3)",
+    401,
+  ],
+  [
+    "app_attest.data: "😀" (4)",
+    401,
+  ],
+  [
+    "app_attest.data: "aa" (4)",
+    401,
+  ],
+  [
+    "app_attest.data: "😀😀" (6)",
+    401,
+  ],
+  [
+    "app_attest.data: "aaaaaaaaa (87383)",
+    401,
+  ],
+  [
+    "app_attest.data: "😀😀😀😀😀😀😀😀😀 (174764)",
+    413,
+  ],
+  [
+    "app_attest.data: "aaaaaaaaa (87384)",
+    401,
+  ],
+  [
+    "app_attest.data: "😀😀😀😀😀😀😀😀😀 (174766)",
+    413,
+  ],
+  [
+    "app_attest.data: "aaaaaaaaa (87385)",
+    422,
+  ],
+  [
+    "app_attest.data: "😀😀😀😀😀😀😀😀😀 (174768)",
+    413,
+  ],
+]
+`;
+
+exports[`Request bodies > of issueChallenge (0) follow the schema 1`] = `
+[
+  [
+    "an unknown field",
+    200,
+  ],
+  [
+    "no purpose",
+    422,
+  ],
+  [
+    "purpose: null (4)",
+    422,
+  ],
+  [
+    "purpose: 1 (1)",
+    422,
+  ],
+  [
+    "purpose: true (4)",
+    422,
+  ],
+  [
+    "purpose: "" (2)",
+    422,
+  ],
+  [
+    "purpose: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "purpose: "é" (3)",
+    422,
+  ],
+  [
+    "purpose: [] (2)",
+    422,
+  ],
+  [
+    "purpose: {} (2)",
+    422,
+  ],
+  [
+    "purpose: "enroll" (8)",
+    200,
+  ],
+  [
+    "purpose: "session" (9)",
+    200,
+  ],
+  [
+    "purpose: "relay_cre (18)",
+    200,
+  ],
+  [
+    "purpose: "device" (8)",
+    200,
+  ],
+  [
+    "purpose: "delete_ac (16)",
+    200,
+  ],
+]
+`;
+
+exports[`Request bodies > of putDevice (0) follow the schema 1`] = `
+[
+  [
+    "an unknown field",
+    200,
+  ],
+  [
+    "no apns_token",
+    422,
+  ],
+  [
+    "apns_token: null (4)",
+    422,
+  ],
+  [
+    "apns_token: 1 (1)",
+    422,
+  ],
+  [
+    "apns_token: true (4)",
+    422,
+  ],
+  [
+    "apns_token: "" (2)",
+    422,
+  ],
+  [
+    "apns_token: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "apns_token: "é" (3)",
+    422,
+  ],
+  [
+    "apns_token: [] (2)",
+    422,
+  ],
+  [
+    "apns_token: {} (2)",
+    422,
+  ],
+  [
+    "apns_token: "aaaaaaaaa (257)",
+    422,
+  ],
+  [
+    "apns_token: "😀😀😀😀😀😀😀😀😀 (512)",
+    422,
+  ],
+  [
+    "apns_token: "aaaaaaaaa (258)",
+    401,
+  ],
+  [
+    "apns_token: "😀😀😀😀😀😀😀😀😀 (514)",
+    422,
+  ],
+  [
+    "apns_token: "aaaaaaaaa (259)",
+    422,
+  ],
+  [
+    "apns_token: "😀😀😀😀😀😀😀😀😀 (516)",
+    422,
+  ],
+  [
+    "no apns_environment",
+    422,
+  ],
+  [
+    "apns_environment: null (4)",
+    422,
+  ],
+  [
+    "apns_environment: 1 (1)",
+    422,
+  ],
+  [
+    "apns_environment: true (4)",
+    422,
+  ],
+  [
+    "apns_environment: "" (2)",
+    422,
+  ],
+  [
+    "apns_environment: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "apns_environment: "é" (3)",
+    422,
+  ],
+  [
+    "apns_environment: [] (2)",
+    422,
+  ],
+  [
+    "apns_environment: {} (2)",
+    422,
+  ],
+  [
+    "apns_environment: "sandbox" (9)",
+    200,
+  ],
+  [
+    "apns_environment: "productio (12)",
+    401,
+  ],
+  [
+    "no topic",
+    422,
+  ],
+  [
+    "topic: null (4)",
+    422,
+  ],
+  [
+    "topic: 1 (1)",
+    422,
+  ],
+  [
+    "topic: true (4)",
+    422,
+  ],
+  [
+    "topic: "" (2)",
+    422,
+  ],
+  [
+    "topic: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "topic: "é" (3)",
+    422,
+  ],
+  [
+    "topic: [] (2)",
+    422,
+  ],
+  [
+    "topic: {} (2)",
+    422,
+  ],
+  [
+    "topic: "aaaaaaaaa (256)",
+    422,
+  ],
+  [
+    "topic: "😀😀😀😀😀😀😀😀😀 (510)",
+    422,
+  ],
+  [
+    "topic: "aaaaaaaaa (257)",
+    422,
+  ],
+  [
+    "topic: "😀😀😀😀😀😀😀😀😀 (512)",
+    422,
+  ],
+  [
+    "topic: "aaaaaaaaa (258)",
+    422,
+  ],
+  [
+    "topic: "😀😀😀😀😀😀😀😀😀 (514)",
+    422,
+  ],
+  [
+    "no enabled",
+    401,
+  ],
+  [
+    "enabled: null (4)",
+    422,
+  ],
+  [
+    "enabled: 1 (1)",
+    422,
+  ],
+  [
+    "enabled: true (4)",
+    200,
+  ],
+  [
+    "enabled: "" (2)",
+    422,
+  ],
+  [
+    "enabled: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "enabled: "é" (3)",
+    422,
+  ],
+  [
+    "enabled: [] (2)",
+    422,
+  ],
+  [
+    "enabled: {} (2)",
+    422,
+  ],
+  [
+    "no challenge",
+    422,
+  ],
+  [
+    "challenge: null (4)",
+    422,
+  ],
+  [
+    "challenge: 1 (1)",
+    422,
+  ],
+  [
+    "challenge: true (4)",
+    422,
+  ],
+  [
+    "challenge: "" (2)",
+    401,
+  ],
+  [
+    "challenge: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "challenge: "é" (3)",
+    401,
+  ],
+  [
+    "challenge: [] (2)",
+    422,
+  ],
+  [
+    "challenge: {} (2)",
+    422,
+  ],
+  [
+    "challenge: "aaaaaaaaa (513)",
+    401,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1024)",
+    401,
+  ],
+  [
+    "challenge: "aaaaaaaaa (514)",
+    401,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1026)",
+    401,
+  ],
+  [
+    "challenge: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no signature",
+    422,
+  ],
+  [
+    "signature: null (4)",
+    422,
+  ],
+  [
+    "signature: 1 (1)",
+    422,
+  ],
+  [
+    "signature: true (4)",
+    422,
+  ],
+  [
+    "signature: "" (2)",
+    401,
+  ],
+  [
+    "signature: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "signature: "é" (3)",
+    401,
+  ],
+  [
+    "signature: [] (2)",
+    422,
+  ],
+  [
+    "signature: {} (2)",
+    422,
+  ],
+  [
+    "signature: "aaaaaaaaa (129)",
+    401,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (256)",
+    401,
+  ],
+  [
+    "signature: "aaaaaaaaa (130)",
+    401,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (258)",
+    401,
+  ],
+  [
+    "signature: "aaaaaaaaa (131)",
+    422,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (260)",
+    422,
+  ],
+]
+`;
+
+exports[`Request bodies > of relayNotification (0) follow the schema 1`] = `
+[
+  [
+    "an unknown field",
+    422,
+  ],
+  [
+    "no event_id",
+    422,
+  ],
+  [
+    "event_id: null (4)",
+    422,
+  ],
+  [
+    "event_id: 1 (1)",
+    422,
+  ],
+  [
+    "event_id: true (4)",
+    422,
+  ],
+  [
+    "event_id: "" (2)",
+    422,
+  ],
+  [
+    "event_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "event_id: "é" (3)",
+    422,
+  ],
+  [
+    "event_id: [] (2)",
+    422,
+  ],
+  [
+    "event_id: {} (2)",
+    422,
+  ],
+  [
+    "event_id: "a" (3)",
+    202,
+  ],
+  [
+    "event_id: "._:-Z9" (8)",
+    202,
+  ],
+  [
+    "event_id: "aaaaaaaaa (130)",
+    202,
+  ],
+  [
+    "event_id: "aaaaaaaaa (131)",
+    422,
+  ],
+  [
+    "event_id: "a/" (4)",
+    422,
+  ],
+  [
+    "event_id: "a\\n" (5)",
+    422,
+  ],
+  [
+    "no type",
+    422,
+  ],
+  [
+    "type: null (4)",
+    422,
+  ],
+  [
+    "type: 1 (1)",
+    422,
+  ],
+  [
+    "type: true (4)",
+    422,
+  ],
+  [
+    "type: "" (2)",
+    422,
+  ],
+  [
+    "type: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "type: "é" (3)",
+    422,
+  ],
+  [
+    "type: [] (2)",
+    422,
+  ],
+  [
+    "type: {} (2)",
+    422,
+  ],
+  [
+    "type: "mention" (9)",
+    202,
+  ],
+  [
+    "type: "reply" (7)",
+    202,
+  ],
+  [
+    "type: "quote" (7)",
+    202,
+  ],
+  [
+    "type: "retweet" (9)",
+    202,
+  ],
+  [
+    "type: "like" (6)",
+    202,
+  ],
+  [
+    "type: "follow" (8)",
+    422,
+  ],
+  [
+    "type: "dm" (4)",
+    422,
+  ],
+  [
+    "no post_id",
+    422,
+  ],
+  [
+    "post_id: null (4)",
+    422,
+  ],
+  [
+    "post_id: 1 (1)",
+    422,
+  ],
+  [
+    "post_id: true (4)",
+    422,
+  ],
+  [
+    "post_id: "" (2)",
+    422,
+  ],
+  [
+    "post_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "post_id: "é" (3)",
+    422,
+  ],
+  [
+    "post_id: [] (2)",
+    422,
+  ],
+  [
+    "post_id: {} (2)",
+    422,
+  ],
+  [
+    "post_id: "1" (3)",
+    202,
+  ],
+  [
+    "post_id: "999999999 (21)",
+    202,
+  ],
+  [
+    "post_id: "999999999 (22)",
+    422,
+  ],
+  [
+    "post_id: "0" (3)",
+    422,
+  ],
+  [
+    "post_id: "01" (4)",
+    422,
+  ],
+  [
+    "post_id: "1a" (4)",
+    422,
+  ],
+  [
+    "post_id: "1\\n" (5)",
+    422,
+  ],
+  [
+    "no route_id",
+    422,
+  ],
+  [
+    "route_id: null (4)",
+    422,
+  ],
+  [
+    "route_id: 1 (1)",
+    422,
+  ],
+  [
+    "route_id: true (4)",
+    422,
+  ],
+  [
+    "route_id: "" (2)",
+    422,
+  ],
+  [
+    "route_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "route_id: "é" (3)",
+    422,
+  ],
+  [
+    "route_id: [] (2)",
+    422,
+  ],
+  [
+    "route_id: {} (2)",
+    422,
+  ],
+  [
+    "route_id: "3b241101- (38)",
+    202,
+  ],
+  [
+    "route_id: "3b241101e (34)",
+    422,
+  ],
+  [
+    "route_id: "x" (3)",
+    422,
+  ],
+  [
+    "no preview",
+    202,
+  ],
+  [
+    "preview: null (4)",
+    422,
+  ],
+  [
+    "preview: 1 (1)",
+    422,
+  ],
+  [
+    "preview: true (4)",
+    422,
+  ],
+  [
+    "preview: "" (2)",
+    422,
+  ],
+  [
+    "preview: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview: "é" (3)",
+    422,
+  ],
+  [
+    "preview: [] (2)",
+    422,
+  ],
+  [
+    "preview: {} (2)",
+    422,
+  ],
+  [
+    "preview.an unknown field",
+    422,
+  ],
+  [
+    "preview.no author",
+    422,
+  ],
+  [
+    "preview.author: null (4)",
+    422,
+  ],
+  [
+    "preview.author: 1 (1)",
+    422,
+  ],
+  [
+    "preview.author: true (4)",
+    422,
+  ],
+  [
+    "preview.author: "" (2)",
+    422,
+  ],
+  [
+    "preview.author: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.author: "é" (3)",
+    422,
+  ],
+  [
+    "preview.author: [] (2)",
+    422,
+  ],
+  [
+    "preview.author: {} (2)",
+    422,
+  ],
+  [
+    "preview.author: "_" (3)",
+    202,
+  ],
+  [
+    "preview.author: "aaaaaaaaa (17)",
+    202,
+  ],
+  [
+    "preview.author: "aaaaaaaaa (18)",
+    422,
+  ],
+  [
+    "preview.author: "a-" (4)",
+    422,
+  ],
+  [
+    "preview.author: "@a" (4)",
+    422,
+  ],
+  [
+    "preview.author: "a\\n" (5)",
+    422,
+  ],
+  [
+    "preview.no excerpt",
+    422,
+  ],
+  [
+    "preview.excerpt: null (4)",
+    422,
+  ],
+  [
+    "preview.excerpt: 1 (1)",
+    422,
+  ],
+  [
+    "preview.excerpt: true (4)",
+    422,
+  ],
+  [
+    "preview.excerpt: "" (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.excerpt: "é" (3)",
+    202,
+  ],
+  [
+    "preview.excerpt: [] (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: {} (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "" (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "" (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "a" (3)",
+    202,
+  ],
+  [
+    "preview.excerpt: "😀" (4)",
+    202,
+  ],
+  [
+    "preview.excerpt: "aa" (4)",
+    202,
+  ],
+  [
+    "preview.excerpt: "😀😀" (6)",
+    202,
+  ],
+  [
+    "preview.excerpt: "aaaaaaaaa (281)",
+    202,
+  ],
+  [
+    "preview.excerpt: "😀😀😀😀😀😀😀😀😀 (560)",
+    202,
+  ],
+  [
+    "preview.excerpt: "aaaaaaaaa (282)",
+    202,
+  ],
+  [
+    "preview.excerpt: "😀😀😀😀😀😀😀😀😀 (562)",
+    202,
+  ],
+  [
+    "preview.excerpt: "aaaaaaaaa (283)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀😀😀😀😀😀😀😀😀 (564)",
+    422,
+  ],
+  [
+    "preview.no author_name",
+    202,
+  ],
+  [
+    "preview.author_name: null (4)",
+    422,
+  ],
+  [
+    "preview.author_name: 1 (1)",
+    422,
+  ],
+  [
+    "preview.author_name: true (4)",
+    422,
+  ],
+  [
+    "preview.author_name: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.author_name: "é" (3)",
+    202,
+  ],
+  [
+    "preview.author_name: [] (2)",
+    422,
+  ],
+  [
+    "preview.author_name: {} (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "a" (3)",
+    202,
+  ],
+  [
+    "preview.author_name: "😀" (4)",
+    202,
+  ],
+  [
+    "preview.author_name: "aa" (4)",
+    202,
+  ],
+  [
+    "preview.author_name: "😀😀" (6)",
+    202,
+  ],
+  [
+    "preview.author_name: "aaaaaaaaa (101)",
+    202,
+  ],
+  [
+    "preview.author_name: "😀😀😀😀😀😀😀😀😀 (200)",
+    202,
+  ],
+  [
+    "preview.author_name: "aaaaaaaaa (102)",
+    202,
+  ],
+  [
+    "preview.author_name: "😀😀😀😀😀😀😀😀😀 (202)",
+    202,
+  ],
+  [
+    "preview.author_name: "aaaaaaaaa (103)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀😀😀😀😀😀😀😀😀 (204)",
+    422,
+  ],
+  [
+    "preview.no author_image",
+    202,
+  ],
+  [
+    "preview.author_image: null (4)",
+    422,
+  ],
+  [
+    "preview.author_image: 1 (1)",
+    422,
+  ],
+  [
+    "preview.author_image: true (4)",
+    422,
+  ],
+  [
+    "preview.author_image: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_image: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.author_image: "é" (3)",
+    422,
+  ],
+  [
+    "preview.author_image: [] (2)",
+    422,
+  ],
+  [
+    "preview.author_image: {} (2)",
+    422,
+  ],
+  [
+    "preview.author_image: "aaaaaaaaa (513)",
+    422,
+  ],
+  [
+    "preview.author_image: "😀😀😀😀😀😀😀😀😀 (1024)",
+    422,
+  ],
+  [
+    "preview.author_image: "aaaaaaaaa (514)",
+    422,
+  ],
+  [
+    "preview.author_image: "😀😀😀😀😀😀😀😀😀 (1026)",
+    422,
+  ],
+  [
+    "preview.author_image: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "preview.author_image: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no follower_username",
+    202,
+  ],
+  [
+    "follower_username: null (4)",
+    422,
+  ],
+  [
+    "follower_username: 1 (1)",
+    422,
+  ],
+  [
+    "follower_username: true (4)",
+    422,
+  ],
+  [
+    "follower_username: "" (2)",
+    422,
+  ],
+  [
+    "follower_username: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "follower_username: "é" (3)",
+    422,
+  ],
+  [
+    "follower_username: [] (2)",
+    422,
+  ],
+  [
+    "follower_username: {} (2)",
+    422,
+  ],
+  [
+    "follower_username: "_" (3)",
+    422,
+  ],
+  [
+    "follower_username: "aaaaaaaaa (17)",
+    422,
+  ],
+  [
+    "follower_username: "aaaaaaaaa (18)",
+    422,
+  ],
+  [
+    "follower_username: "a-" (4)",
+    422,
+  ],
+  [
+    "follower_username: "@a" (4)",
+    422,
+  ],
+  [
+    "follower_username: "a\\n" (5)",
+    422,
+  ],
+  [
+    "no follower_name",
+    202,
+  ],
+  [
+    "follower_name: null (4)",
+    422,
+  ],
+  [
+    "follower_name: 1 (1)",
+    422,
+  ],
+  [
+    "follower_name: true (4)",
+    422,
+  ],
+  [
+    "follower_name: "" (2)",
+    422,
+  ],
+  [
+    "follower_name: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "follower_name: "é" (3)",
+    422,
+  ],
+  [
+    "follower_name: [] (2)",
+    422,
+  ],
+  [
+    "follower_name: {} (2)",
+    422,
+  ],
+  [
+    "follower_name: "" (2)",
+    422,
+  ],
+  [
+    "follower_name: "" (2)",
+    422,
+  ],
+  [
+    "follower_name: "a" (3)",
+    422,
+  ],
+  [
+    "follower_name: "😀" (4)",
+    422,
+  ],
+  [
+    "follower_name: "aa" (4)",
+    422,
+  ],
+  [
+    "follower_name: "😀😀" (6)",
+    422,
+  ],
+  [
+    "follower_name: "aaaaaaaaa (101)",
+    422,
+  ],
+  [
+    "follower_name: "😀😀😀😀😀😀😀😀😀 (200)",
+    422,
+  ],
+  [
+    "follower_name: "aaaaaaaaa (102)",
+    422,
+  ],
+  [
+    "follower_name: "😀😀😀😀😀😀😀😀😀 (202)",
+    422,
+  ],
+  [
+    "follower_name: "aaaaaaaaa (103)",
+    422,
+  ],
+  [
+    "follower_name: "😀😀😀😀😀😀😀😀😀 (204)",
+    422,
+  ],
+  [
+    "no follower_image",
+    202,
+  ],
+  [
+    "follower_image: null (4)",
+    422,
+  ],
+  [
+    "follower_image: 1 (1)",
+    422,
+  ],
+  [
+    "follower_image: true (4)",
+    422,
+  ],
+  [
+    "follower_image: "" (2)",
+    422,
+  ],
+  [
+    "follower_image: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "follower_image: "é" (3)",
+    422,
+  ],
+  [
+    "follower_image: [] (2)",
+    422,
+  ],
+  [
+    "follower_image: {} (2)",
+    422,
+  ],
+  [
+    "follower_image: "aaaaaaaaa (513)",
+    422,
+  ],
+  [
+    "follower_image: "😀😀😀😀😀😀😀😀😀 (1024)",
+    422,
+  ],
+  [
+    "follower_image: "aaaaaaaaa (514)",
+    422,
+  ],
+  [
+    "follower_image: "😀😀😀😀😀😀😀😀😀 (1026)",
+    422,
+  ],
+  [
+    "follower_image: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "follower_image: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no dm_preview",
+    202,
+  ],
+  [
+    "dm_preview: null (4)",
+    422,
+  ],
+  [
+    "dm_preview: 1 (1)",
+    422,
+  ],
+  [
+    "dm_preview: true (4)",
+    422,
+  ],
+  [
+    "dm_preview: "" (2)",
+    422,
+  ],
+  [
+    "dm_preview: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "dm_preview: "é" (3)",
+    422,
+  ],
+  [
+    "dm_preview: [] (2)",
+    422,
+  ],
+  [
+    "dm_preview: {} (2)",
+    422,
+  ],
+  [
+    "dm_preview: "-_Az09-_A (50)",
+    422,
+  ],
+  [
+    "dm_preview: "AAAAAAAAA (43)",
+    422,
+  ],
+  [
+    "dm_preview: "AAAAAAAAA (43)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (40)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (78)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (41)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (80)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (42)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (82)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (3401)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (6800)",
+    413,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (3402)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (6802)",
+    413,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (3403)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (6804)",
+    413,
+  ],
+  [
+    "no occurred_at",
+    422,
+  ],
+  [
+    "occurred_at: null (4)",
+    422,
+  ],
+  [
+    "occurred_at: 1 (1)",
+    422,
+  ],
+  [
+    "occurred_at: true (4)",
+    422,
+  ],
+  [
+    "occurred_at: "" (2)",
+    422,
+  ],
+  [
+    "occurred_at: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "occurred_at: "é" (3)",
+    422,
+  ],
+  [
+    "occurred_at: [] (2)",
+    422,
+  ],
+  [
+    "occurred_at: {} (2)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (26)",
+    202,
+  ],
+  [
+    "occurred_at: "<date> (22)",
+    202,
+  ],
+  [
+    "occurred_at: "<date> (25)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (19)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (26)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (12)",
+    422,
+  ],
+]
+`;
+
+exports[`Request bodies > of relayNotification (1) follow the schema 1`] = `
+[
+  [
+    "an unknown field",
+    422,
+  ],
+  [
+    "no event_id",
+    422,
+  ],
+  [
+    "event_id: null (4)",
+    422,
+  ],
+  [
+    "event_id: 1 (1)",
+    422,
+  ],
+  [
+    "event_id: true (4)",
+    422,
+  ],
+  [
+    "event_id: "" (2)",
+    422,
+  ],
+  [
+    "event_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "event_id: "é" (3)",
+    422,
+  ],
+  [
+    "event_id: [] (2)",
+    422,
+  ],
+  [
+    "event_id: {} (2)",
+    422,
+  ],
+  [
+    "event_id: "a" (3)",
+    202,
+  ],
+  [
+    "event_id: "._:-Z9" (8)",
+    202,
+  ],
+  [
+    "event_id: "aaaaaaaaa (130)",
+    202,
+  ],
+  [
+    "event_id: "aaaaaaaaa (131)",
+    422,
+  ],
+  [
+    "event_id: "a/" (4)",
+    422,
+  ],
+  [
+    "event_id: "a\\n" (5)",
+    422,
+  ],
+  [
+    "no type",
+    422,
+  ],
+  [
+    "type: null (4)",
+    422,
+  ],
+  [
+    "type: 1 (1)",
+    422,
+  ],
+  [
+    "type: true (4)",
+    422,
+  ],
+  [
+    "type: "" (2)",
+    422,
+  ],
+  [
+    "type: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "type: "é" (3)",
+    422,
+  ],
+  [
+    "type: [] (2)",
+    422,
+  ],
+  [
+    "type: {} (2)",
+    422,
+  ],
+  [
+    "type: "mention" (9)",
+    422,
+  ],
+  [
+    "type: "reply" (7)",
+    422,
+  ],
+  [
+    "type: "quote" (7)",
+    422,
+  ],
+  [
+    "type: "retweet" (9)",
+    422,
+  ],
+  [
+    "type: "like" (6)",
+    422,
+  ],
+  [
+    "type: "follow" (8)",
+    202,
+  ],
+  [
+    "type: "dm" (4)",
+    422,
+  ],
+  [
+    "no post_id",
+    202,
+  ],
+  [
+    "post_id: null (4)",
+    422,
+  ],
+  [
+    "post_id: 1 (1)",
+    422,
+  ],
+  [
+    "post_id: true (4)",
+    422,
+  ],
+  [
+    "post_id: "" (2)",
+    422,
+  ],
+  [
+    "post_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "post_id: "é" (3)",
+    422,
+  ],
+  [
+    "post_id: [] (2)",
+    422,
+  ],
+  [
+    "post_id: {} (2)",
+    422,
+  ],
+  [
+    "post_id: "1" (3)",
+    422,
+  ],
+  [
+    "post_id: "999999999 (21)",
+    422,
+  ],
+  [
+    "post_id: "999999999 (22)",
+    422,
+  ],
+  [
+    "post_id: "0" (3)",
+    422,
+  ],
+  [
+    "post_id: "01" (4)",
+    422,
+  ],
+  [
+    "post_id: "1a" (4)",
+    422,
+  ],
+  [
+    "post_id: "1\\n" (5)",
+    422,
+  ],
+  [
+    "no route_id",
+    422,
+  ],
+  [
+    "route_id: null (4)",
+    422,
+  ],
+  [
+    "route_id: 1 (1)",
+    422,
+  ],
+  [
+    "route_id: true (4)",
+    422,
+  ],
+  [
+    "route_id: "" (2)",
+    422,
+  ],
+  [
+    "route_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "route_id: "é" (3)",
+    422,
+  ],
+  [
+    "route_id: [] (2)",
+    422,
+  ],
+  [
+    "route_id: {} (2)",
+    422,
+  ],
+  [
+    "route_id: "3b241101- (38)",
+    202,
+  ],
+  [
+    "route_id: "3b241101e (34)",
+    422,
+  ],
+  [
+    "route_id: "x" (3)",
+    422,
+  ],
+  [
+    "no preview",
+    202,
+  ],
+  [
+    "preview: null (4)",
+    422,
+  ],
+  [
+    "preview: 1 (1)",
+    422,
+  ],
+  [
+    "preview: true (4)",
+    422,
+  ],
+  [
+    "preview: "" (2)",
+    422,
+  ],
+  [
+    "preview: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview: "é" (3)",
+    422,
+  ],
+  [
+    "preview: [] (2)",
+    422,
+  ],
+  [
+    "preview: {} (2)",
+    422,
+  ],
+  [
+    "preview.an unknown field",
+    422,
+  ],
+  [
+    "preview.no author",
+    422,
+  ],
+  [
+    "preview.author: null (4)",
+    422,
+  ],
+  [
+    "preview.author: 1 (1)",
+    422,
+  ],
+  [
+    "preview.author: true (4)",
+    422,
+  ],
+  [
+    "preview.author: "" (2)",
+    422,
+  ],
+  [
+    "preview.author: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.author: "é" (3)",
+    422,
+  ],
+  [
+    "preview.author: [] (2)",
+    422,
+  ],
+  [
+    "preview.author: {} (2)",
+    422,
+  ],
+  [
+    "preview.author: "_" (3)",
+    422,
+  ],
+  [
+    "preview.author: "aaaaaaaaa (17)",
+    422,
+  ],
+  [
+    "preview.author: "aaaaaaaaa (18)",
+    422,
+  ],
+  [
+    "preview.author: "a-" (4)",
+    422,
+  ],
+  [
+    "preview.author: "@a" (4)",
+    422,
+  ],
+  [
+    "preview.author: "a\\n" (5)",
+    422,
+  ],
+  [
+    "preview.no excerpt",
+    422,
+  ],
+  [
+    "preview.excerpt: null (4)",
+    422,
+  ],
+  [
+    "preview.excerpt: 1 (1)",
+    422,
+  ],
+  [
+    "preview.excerpt: true (4)",
+    422,
+  ],
+  [
+    "preview.excerpt: "" (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.excerpt: "é" (3)",
+    422,
+  ],
+  [
+    "preview.excerpt: [] (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: {} (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "" (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "" (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "a" (3)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀" (4)",
+    422,
+  ],
+  [
+    "preview.excerpt: "aa" (4)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀😀" (6)",
+    422,
+  ],
+  [
+    "preview.excerpt: "aaaaaaaaa (281)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀😀😀😀😀😀😀😀😀 (560)",
+    422,
+  ],
+  [
+    "preview.excerpt: "aaaaaaaaa (282)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀😀😀😀😀😀😀😀😀 (562)",
+    422,
+  ],
+  [
+    "preview.excerpt: "aaaaaaaaa (283)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀😀😀😀😀😀😀😀😀 (564)",
+    422,
+  ],
+  [
+    "preview.no author_name",
+    422,
+  ],
+  [
+    "preview.author_name: null (4)",
+    422,
+  ],
+  [
+    "preview.author_name: 1 (1)",
+    422,
+  ],
+  [
+    "preview.author_name: true (4)",
+    422,
+  ],
+  [
+    "preview.author_name: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.author_name: "é" (3)",
+    422,
+  ],
+  [
+    "preview.author_name: [] (2)",
+    422,
+  ],
+  [
+    "preview.author_name: {} (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "a" (3)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀" (4)",
+    422,
+  ],
+  [
+    "preview.author_name: "aa" (4)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀😀" (6)",
+    422,
+  ],
+  [
+    "preview.author_name: "aaaaaaaaa (101)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀😀😀😀😀😀😀😀😀 (200)",
+    422,
+  ],
+  [
+    "preview.author_name: "aaaaaaaaa (102)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀😀😀😀😀😀😀😀😀 (202)",
+    422,
+  ],
+  [
+    "preview.author_name: "aaaaaaaaa (103)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀😀😀😀😀😀😀😀😀 (204)",
+    422,
+  ],
+  [
+    "preview.no author_image",
+    422,
+  ],
+  [
+    "preview.author_image: null (4)",
+    422,
+  ],
+  [
+    "preview.author_image: 1 (1)",
+    422,
+  ],
+  [
+    "preview.author_image: true (4)",
+    422,
+  ],
+  [
+    "preview.author_image: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_image: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.author_image: "é" (3)",
+    422,
+  ],
+  [
+    "preview.author_image: [] (2)",
+    422,
+  ],
+  [
+    "preview.author_image: {} (2)",
+    422,
+  ],
+  [
+    "preview.author_image: "aaaaaaaaa (513)",
+    422,
+  ],
+  [
+    "preview.author_image: "😀😀😀😀😀😀😀😀😀 (1024)",
+    422,
+  ],
+  [
+    "preview.author_image: "aaaaaaaaa (514)",
+    422,
+  ],
+  [
+    "preview.author_image: "😀😀😀😀😀😀😀😀😀 (1026)",
+    422,
+  ],
+  [
+    "preview.author_image: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "preview.author_image: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no follower_username",
+    422,
+  ],
+  [
+    "follower_username: null (4)",
+    422,
+  ],
+  [
+    "follower_username: 1 (1)",
+    422,
+  ],
+  [
+    "follower_username: true (4)",
+    422,
+  ],
+  [
+    "follower_username: "" (2)",
+    422,
+  ],
+  [
+    "follower_username: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "follower_username: "é" (3)",
+    422,
+  ],
+  [
+    "follower_username: [] (2)",
+    422,
+  ],
+  [
+    "follower_username: {} (2)",
+    422,
+  ],
+  [
+    "follower_username: "_" (3)",
+    202,
+  ],
+  [
+    "follower_username: "aaaaaaaaa (17)",
+    202,
+  ],
+  [
+    "follower_username: "aaaaaaaaa (18)",
+    422,
+  ],
+  [
+    "follower_username: "a-" (4)",
+    422,
+  ],
+  [
+    "follower_username: "@a" (4)",
+    422,
+  ],
+  [
+    "follower_username: "a\\n" (5)",
+    422,
+  ],
+  [
+    "no follower_name",
+    202,
+  ],
+  [
+    "follower_name: null (4)",
+    422,
+  ],
+  [
+    "follower_name: 1 (1)",
+    422,
+  ],
+  [
+    "follower_name: true (4)",
+    422,
+  ],
+  [
+    "follower_name: "" (2)",
+    422,
+  ],
+  [
+    "follower_name: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "follower_name: "é" (3)",
+    202,
+  ],
+  [
+    "follower_name: [] (2)",
+    422,
+  ],
+  [
+    "follower_name: {} (2)",
+    422,
+  ],
+  [
+    "follower_name: "" (2)",
+    422,
+  ],
+  [
+    "follower_name: "" (2)",
+    422,
+  ],
+  [
+    "follower_name: "a" (3)",
+    202,
+  ],
+  [
+    "follower_name: "😀" (4)",
+    202,
+  ],
+  [
+    "follower_name: "aa" (4)",
+    202,
+  ],
+  [
+    "follower_name: "😀😀" (6)",
+    202,
+  ],
+  [
+    "follower_name: "aaaaaaaaa (101)",
+    202,
+  ],
+  [
+    "follower_name: "😀😀😀😀😀😀😀😀😀 (200)",
+    202,
+  ],
+  [
+    "follower_name: "aaaaaaaaa (102)",
+    202,
+  ],
+  [
+    "follower_name: "😀😀😀😀😀😀😀😀😀 (202)",
+    202,
+  ],
+  [
+    "follower_name: "aaaaaaaaa (103)",
+    422,
+  ],
+  [
+    "follower_name: "😀😀😀😀😀😀😀😀😀 (204)",
+    422,
+  ],
+  [
+    "no follower_image",
+    202,
+  ],
+  [
+    "follower_image: null (4)",
+    422,
+  ],
+  [
+    "follower_image: 1 (1)",
+    422,
+  ],
+  [
+    "follower_image: true (4)",
+    422,
+  ],
+  [
+    "follower_image: "" (2)",
+    422,
+  ],
+  [
+    "follower_image: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "follower_image: "é" (3)",
+    422,
+  ],
+  [
+    "follower_image: [] (2)",
+    422,
+  ],
+  [
+    "follower_image: {} (2)",
+    422,
+  ],
+  [
+    "follower_image: "aaaaaaaaa (513)",
+    422,
+  ],
+  [
+    "follower_image: "😀😀😀😀😀😀😀😀😀 (1024)",
+    422,
+  ],
+  [
+    "follower_image: "aaaaaaaaa (514)",
+    422,
+  ],
+  [
+    "follower_image: "😀😀😀😀😀😀😀😀😀 (1026)",
+    422,
+  ],
+  [
+    "follower_image: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "follower_image: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no dm_preview",
+    202,
+  ],
+  [
+    "dm_preview: null (4)",
+    422,
+  ],
+  [
+    "dm_preview: 1 (1)",
+    422,
+  ],
+  [
+    "dm_preview: true (4)",
+    422,
+  ],
+  [
+    "dm_preview: "" (2)",
+    422,
+  ],
+  [
+    "dm_preview: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "dm_preview: "é" (3)",
+    422,
+  ],
+  [
+    "dm_preview: [] (2)",
+    422,
+  ],
+  [
+    "dm_preview: {} (2)",
+    422,
+  ],
+  [
+    "dm_preview: "-_Az09-_A (50)",
+    422,
+  ],
+  [
+    "dm_preview: "AAAAAAAAA (43)",
+    422,
+  ],
+  [
+    "dm_preview: "AAAAAAAAA (43)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (40)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (78)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (41)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (80)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (42)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (82)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (3401)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (6800)",
+    413,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (3402)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (6802)",
+    413,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (3403)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (6804)",
+    413,
+  ],
+  [
+    "no occurred_at",
+    422,
+  ],
+  [
+    "occurred_at: null (4)",
+    422,
+  ],
+  [
+    "occurred_at: 1 (1)",
+    422,
+  ],
+  [
+    "occurred_at: true (4)",
+    422,
+  ],
+  [
+    "occurred_at: "" (2)",
+    422,
+  ],
+  [
+    "occurred_at: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "occurred_at: "é" (3)",
+    422,
+  ],
+  [
+    "occurred_at: [] (2)",
+    422,
+  ],
+  [
+    "occurred_at: {} (2)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (26)",
+    202,
+  ],
+  [
+    "occurred_at: "<date> (22)",
+    202,
+  ],
+  [
+    "occurred_at: "<date> (25)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (19)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (26)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (12)",
+    422,
+  ],
+]
+`;
+
+exports[`Request bodies > of relayNotification (2) follow the schema 1`] = `
+[
+  [
+    "an unknown field",
+    422,
+  ],
+  [
+    "no event_id",
+    422,
+  ],
+  [
+    "event_id: null (4)",
+    422,
+  ],
+  [
+    "event_id: 1 (1)",
+    422,
+  ],
+  [
+    "event_id: true (4)",
+    422,
+  ],
+  [
+    "event_id: "" (2)",
+    422,
+  ],
+  [
+    "event_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "event_id: "é" (3)",
+    422,
+  ],
+  [
+    "event_id: [] (2)",
+    422,
+  ],
+  [
+    "event_id: {} (2)",
+    422,
+  ],
+  [
+    "event_id: "a" (3)",
+    422,
+  ],
+  [
+    "event_id: "._:-Z9" (8)",
+    422,
+  ],
+  [
+    "event_id: "aaaaaaaaa (130)",
+    422,
+  ],
+  [
+    "event_id: "aaaaaaaaa (131)",
+    422,
+  ],
+  [
+    "event_id: "a/" (4)",
+    422,
+  ],
+  [
+    "event_id: "a\\n" (5)",
+    422,
+  ],
+  [
+    "no type",
+    422,
+  ],
+  [
+    "type: null (4)",
+    422,
+  ],
+  [
+    "type: 1 (1)",
+    422,
+  ],
+  [
+    "type: true (4)",
+    422,
+  ],
+  [
+    "type: "" (2)",
+    422,
+  ],
+  [
+    "type: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "type: "é" (3)",
+    422,
+  ],
+  [
+    "type: [] (2)",
+    422,
+  ],
+  [
+    "type: {} (2)",
+    422,
+  ],
+  [
+    "type: "mention" (9)",
+    422,
+  ],
+  [
+    "type: "reply" (7)",
+    422,
+  ],
+  [
+    "type: "quote" (7)",
+    422,
+  ],
+  [
+    "type: "retweet" (9)",
+    422,
+  ],
+  [
+    "type: "like" (6)",
+    422,
+  ],
+  [
+    "type: "follow" (8)",
+    422,
+  ],
+  [
+    "type: "dm" (4)",
+    202,
+  ],
+  [
+    "no post_id",
+    202,
+  ],
+  [
+    "post_id: null (4)",
+    422,
+  ],
+  [
+    "post_id: 1 (1)",
+    422,
+  ],
+  [
+    "post_id: true (4)",
+    422,
+  ],
+  [
+    "post_id: "" (2)",
+    422,
+  ],
+  [
+    "post_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "post_id: "é" (3)",
+    422,
+  ],
+  [
+    "post_id: [] (2)",
+    422,
+  ],
+  [
+    "post_id: {} (2)",
+    422,
+  ],
+  [
+    "post_id: "1" (3)",
+    422,
+  ],
+  [
+    "post_id: "999999999 (21)",
+    422,
+  ],
+  [
+    "post_id: "999999999 (22)",
+    422,
+  ],
+  [
+    "post_id: "0" (3)",
+    422,
+  ],
+  [
+    "post_id: "01" (4)",
+    422,
+  ],
+  [
+    "post_id: "1a" (4)",
+    422,
+  ],
+  [
+    "post_id: "1\\n" (5)",
+    422,
+  ],
+  [
+    "no route_id",
+    422,
+  ],
+  [
+    "route_id: null (4)",
+    422,
+  ],
+  [
+    "route_id: 1 (1)",
+    422,
+  ],
+  [
+    "route_id: true (4)",
+    422,
+  ],
+  [
+    "route_id: "" (2)",
+    422,
+  ],
+  [
+    "route_id: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "route_id: "é" (3)",
+    422,
+  ],
+  [
+    "route_id: [] (2)",
+    422,
+  ],
+  [
+    "route_id: {} (2)",
+    422,
+  ],
+  [
+    "route_id: "3b241101- (38)",
+    202,
+  ],
+  [
+    "route_id: "3b241101e (34)",
+    422,
+  ],
+  [
+    "route_id: "x" (3)",
+    422,
+  ],
+  [
+    "no preview",
+    202,
+  ],
+  [
+    "preview: null (4)",
+    422,
+  ],
+  [
+    "preview: 1 (1)",
+    422,
+  ],
+  [
+    "preview: true (4)",
+    422,
+  ],
+  [
+    "preview: "" (2)",
+    422,
+  ],
+  [
+    "preview: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview: "é" (3)",
+    422,
+  ],
+  [
+    "preview: [] (2)",
+    422,
+  ],
+  [
+    "preview: {} (2)",
+    422,
+  ],
+  [
+    "preview.an unknown field",
+    422,
+  ],
+  [
+    "preview.no author",
+    422,
+  ],
+  [
+    "preview.author: null (4)",
+    422,
+  ],
+  [
+    "preview.author: 1 (1)",
+    422,
+  ],
+  [
+    "preview.author: true (4)",
+    422,
+  ],
+  [
+    "preview.author: "" (2)",
+    422,
+  ],
+  [
+    "preview.author: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.author: "é" (3)",
+    422,
+  ],
+  [
+    "preview.author: [] (2)",
+    422,
+  ],
+  [
+    "preview.author: {} (2)",
+    422,
+  ],
+  [
+    "preview.author: "_" (3)",
+    422,
+  ],
+  [
+    "preview.author: "aaaaaaaaa (17)",
+    422,
+  ],
+  [
+    "preview.author: "aaaaaaaaa (18)",
+    422,
+  ],
+  [
+    "preview.author: "a-" (4)",
+    422,
+  ],
+  [
+    "preview.author: "@a" (4)",
+    422,
+  ],
+  [
+    "preview.author: "a\\n" (5)",
+    422,
+  ],
+  [
+    "preview.no excerpt",
+    422,
+  ],
+  [
+    "preview.excerpt: null (4)",
+    422,
+  ],
+  [
+    "preview.excerpt: 1 (1)",
+    422,
+  ],
+  [
+    "preview.excerpt: true (4)",
+    422,
+  ],
+  [
+    "preview.excerpt: "" (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.excerpt: "é" (3)",
+    422,
+  ],
+  [
+    "preview.excerpt: [] (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: {} (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "" (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "" (2)",
+    422,
+  ],
+  [
+    "preview.excerpt: "a" (3)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀" (4)",
+    422,
+  ],
+  [
+    "preview.excerpt: "aa" (4)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀😀" (6)",
+    422,
+  ],
+  [
+    "preview.excerpt: "aaaaaaaaa (281)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀😀😀😀😀😀😀😀😀 (560)",
+    422,
+  ],
+  [
+    "preview.excerpt: "aaaaaaaaa (282)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀😀😀😀😀😀😀😀😀 (562)",
+    422,
+  ],
+  [
+    "preview.excerpt: "aaaaaaaaa (283)",
+    422,
+  ],
+  [
+    "preview.excerpt: "😀😀😀😀😀😀😀😀😀 (564)",
+    422,
+  ],
+  [
+    "preview.no author_name",
+    422,
+  ],
+  [
+    "preview.author_name: null (4)",
+    422,
+  ],
+  [
+    "preview.author_name: 1 (1)",
+    422,
+  ],
+  [
+    "preview.author_name: true (4)",
+    422,
+  ],
+  [
+    "preview.author_name: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.author_name: "é" (3)",
+    422,
+  ],
+  [
+    "preview.author_name: [] (2)",
+    422,
+  ],
+  [
+    "preview.author_name: {} (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_name: "a" (3)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀" (4)",
+    422,
+  ],
+  [
+    "preview.author_name: "aa" (4)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀😀" (6)",
+    422,
+  ],
+  [
+    "preview.author_name: "aaaaaaaaa (101)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀😀😀😀😀😀😀😀😀 (200)",
+    422,
+  ],
+  [
+    "preview.author_name: "aaaaaaaaa (102)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀😀😀😀😀😀😀😀😀 (202)",
+    422,
+  ],
+  [
+    "preview.author_name: "aaaaaaaaa (103)",
+    422,
+  ],
+  [
+    "preview.author_name: "😀😀😀😀😀😀😀😀😀 (204)",
+    422,
+  ],
+  [
+    "preview.no author_image",
+    422,
+  ],
+  [
+    "preview.author_image: null (4)",
+    422,
+  ],
+  [
+    "preview.author_image: 1 (1)",
+    422,
+  ],
+  [
+    "preview.author_image: true (4)",
+    422,
+  ],
+  [
+    "preview.author_image: "" (2)",
+    422,
+  ],
+  [
+    "preview.author_image: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "preview.author_image: "é" (3)",
+    422,
+  ],
+  [
+    "preview.author_image: [] (2)",
+    422,
+  ],
+  [
+    "preview.author_image: {} (2)",
+    422,
+  ],
+  [
+    "preview.author_image: "aaaaaaaaa (513)",
+    422,
+  ],
+  [
+    "preview.author_image: "😀😀😀😀😀😀😀😀😀 (1024)",
+    422,
+  ],
+  [
+    "preview.author_image: "aaaaaaaaa (514)",
+    422,
+  ],
+  [
+    "preview.author_image: "😀😀😀😀😀😀😀😀😀 (1026)",
+    422,
+  ],
+  [
+    "preview.author_image: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "preview.author_image: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no follower_username",
+    202,
+  ],
+  [
+    "follower_username: null (4)",
+    422,
+  ],
+  [
+    "follower_username: 1 (1)",
+    422,
+  ],
+  [
+    "follower_username: true (4)",
+    422,
+  ],
+  [
+    "follower_username: "" (2)",
+    422,
+  ],
+  [
+    "follower_username: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "follower_username: "é" (3)",
+    422,
+  ],
+  [
+    "follower_username: [] (2)",
+    422,
+  ],
+  [
+    "follower_username: {} (2)",
+    422,
+  ],
+  [
+    "follower_username: "_" (3)",
+    422,
+  ],
+  [
+    "follower_username: "aaaaaaaaa (17)",
+    422,
+  ],
+  [
+    "follower_username: "aaaaaaaaa (18)",
+    422,
+  ],
+  [
+    "follower_username: "a-" (4)",
+    422,
+  ],
+  [
+    "follower_username: "@a" (4)",
+    422,
+  ],
+  [
+    "follower_username: "a\\n" (5)",
+    422,
+  ],
+  [
+    "no follower_name",
+    202,
+  ],
+  [
+    "follower_name: null (4)",
+    422,
+  ],
+  [
+    "follower_name: 1 (1)",
+    422,
+  ],
+  [
+    "follower_name: true (4)",
+    422,
+  ],
+  [
+    "follower_name: "" (2)",
+    422,
+  ],
+  [
+    "follower_name: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "follower_name: "é" (3)",
+    422,
+  ],
+  [
+    "follower_name: [] (2)",
+    422,
+  ],
+  [
+    "follower_name: {} (2)",
+    422,
+  ],
+  [
+    "follower_name: "" (2)",
+    422,
+  ],
+  [
+    "follower_name: "" (2)",
+    422,
+  ],
+  [
+    "follower_name: "a" (3)",
+    422,
+  ],
+  [
+    "follower_name: "😀" (4)",
+    422,
+  ],
+  [
+    "follower_name: "aa" (4)",
+    422,
+  ],
+  [
+    "follower_name: "😀😀" (6)",
+    422,
+  ],
+  [
+    "follower_name: "aaaaaaaaa (101)",
+    422,
+  ],
+  [
+    "follower_name: "😀😀😀😀😀😀😀😀😀 (200)",
+    422,
+  ],
+  [
+    "follower_name: "aaaaaaaaa (102)",
+    422,
+  ],
+  [
+    "follower_name: "😀😀😀😀😀😀😀😀😀 (202)",
+    422,
+  ],
+  [
+    "follower_name: "aaaaaaaaa (103)",
+    422,
+  ],
+  [
+    "follower_name: "😀😀😀😀😀😀😀😀😀 (204)",
+    422,
+  ],
+  [
+    "no follower_image",
+    202,
+  ],
+  [
+    "follower_image: null (4)",
+    422,
+  ],
+  [
+    "follower_image: 1 (1)",
+    422,
+  ],
+  [
+    "follower_image: true (4)",
+    422,
+  ],
+  [
+    "follower_image: "" (2)",
+    422,
+  ],
+  [
+    "follower_image: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "follower_image: "é" (3)",
+    422,
+  ],
+  [
+    "follower_image: [] (2)",
+    422,
+  ],
+  [
+    "follower_image: {} (2)",
+    422,
+  ],
+  [
+    "follower_image: "aaaaaaaaa (513)",
+    422,
+  ],
+  [
+    "follower_image: "😀😀😀😀😀😀😀😀😀 (1024)",
+    422,
+  ],
+  [
+    "follower_image: "aaaaaaaaa (514)",
+    422,
+  ],
+  [
+    "follower_image: "😀😀😀😀😀😀😀😀😀 (1026)",
+    422,
+  ],
+  [
+    "follower_image: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "follower_image: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no dm_preview",
+    202,
+  ],
+  [
+    "dm_preview: null (4)",
+    422,
+  ],
+  [
+    "dm_preview: 1 (1)",
+    422,
+  ],
+  [
+    "dm_preview: true (4)",
+    422,
+  ],
+  [
+    "dm_preview: "" (2)",
+    422,
+  ],
+  [
+    "dm_preview: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "dm_preview: "é" (3)",
+    422,
+  ],
+  [
+    "dm_preview: [] (2)",
+    422,
+  ],
+  [
+    "dm_preview: {} (2)",
+    422,
+  ],
+  [
+    "dm_preview: "-_Az09-_A (50)",
+    202,
+  ],
+  [
+    "dm_preview: "AAAAAAAAA (43)",
+    422,
+  ],
+  [
+    "dm_preview: "AAAAAAAAA (43)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (40)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (78)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (41)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (80)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (42)",
+    202,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (82)",
+    422,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (3401)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (6800)",
+    413,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (3402)",
+    202,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (6802)",
+    413,
+  ],
+  [
+    "dm_preview: "aaaaaaaaa (3403)",
+    422,
+  ],
+  [
+    "dm_preview: "😀😀😀😀😀😀😀😀😀 (6804)",
+    413,
+  ],
+  [
+    "no occurred_at",
+    422,
+  ],
+  [
+    "occurred_at: null (4)",
+    422,
+  ],
+  [
+    "occurred_at: 1 (1)",
+    422,
+  ],
+  [
+    "occurred_at: true (4)",
+    422,
+  ],
+  [
+    "occurred_at: "" (2)",
+    422,
+  ],
+  [
+    "occurred_at: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "occurred_at: "é" (3)",
+    422,
+  ],
+  [
+    "occurred_at: [] (2)",
+    422,
+  ],
+  [
+    "occurred_at: {} (2)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (26)",
+    202,
+  ],
+  [
+    "occurred_at: "<date> (22)",
+    202,
+  ],
+  [
+    "occurred_at: "<date> (25)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (19)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (26)",
+    422,
+  ],
+  [
+    "occurred_at: "<date> (12)",
+    422,
+  ],
+]
+`;
+
+exports[`Request bodies > of rotateRelayCredential (0) follow the schema 1`] = `
+[
+  [
+    "an unknown field",
+    201,
+  ],
+  [
+    "no challenge",
+    422,
+  ],
+  [
+    "challenge: null (4)",
+    422,
+  ],
+  [
+    "challenge: 1 (1)",
+    422,
+  ],
+  [
+    "challenge: true (4)",
+    422,
+  ],
+  [
+    "challenge: "" (2)",
+    401,
+  ],
+  [
+    "challenge: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "challenge: "é" (3)",
+    401,
+  ],
+  [
+    "challenge: [] (2)",
+    422,
+  ],
+  [
+    "challenge: {} (2)",
+    422,
+  ],
+  [
+    "challenge: "aaaaaaaaa (513)",
+    401,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1024)",
+    401,
+  ],
+  [
+    "challenge: "aaaaaaaaa (514)",
+    401,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1026)",
+    401,
+  ],
+  [
+    "challenge: "aaaaaaaaa (515)",
+    422,
+  ],
+  [
+    "challenge: "😀😀😀😀😀😀😀😀😀 (1028)",
+    422,
+  ],
+  [
+    "no signature",
+    422,
+  ],
+  [
+    "signature: null (4)",
+    422,
+  ],
+  [
+    "signature: 1 (1)",
+    422,
+  ],
+  [
+    "signature: true (4)",
+    422,
+  ],
+  [
+    "signature: "" (2)",
+    401,
+  ],
+  [
+    "signature: "\\u0000" (8)",
+    401,
+  ],
+  [
+    "signature: "é" (3)",
+    401,
+  ],
+  [
+    "signature: [] (2)",
+    422,
+  ],
+  [
+    "signature: {} (2)",
+    422,
+  ],
+  [
+    "signature: "aaaaaaaaa (129)",
+    401,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (256)",
+    401,
+  ],
+  [
+    "signature: "aaaaaaaaa (130)",
+    401,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (258)",
+    401,
+  ],
+  [
+    "signature: "aaaaaaaaa (131)",
+    422,
+  ],
+  [
+    "signature: "😀😀😀😀😀😀😀😀😀 (260)",
+    422,
+  ],
+]
+`;
+
+exports[`Request bodies > of verifyDevice (0) follow the schema 1`] = `
+[
+  [
+    "an unknown field",
+    200,
+  ],
+  [
+    "no code",
+    422,
+  ],
+  [
+    "code: null (4)",
+    422,
+  ],
+  [
+    "code: 1 (1)",
+    422,
+  ],
+  [
+    "code: true (4)",
+    422,
+  ],
+  [
+    "code: "" (2)",
+    422,
+  ],
+  [
+    "code: "\\u0000" (8)",
+    422,
+  ],
+  [
+    "code: "é" (3)",
+    422,
+  ],
+  [
+    "code: [] (2)",
+    422,
+  ],
+  [
+    "code: {} (2)",
+    422,
+  ],
+  [
+    "code: "aaaaaaaaa (65)",
+    422,
+  ],
+  [
+    "code: "😀😀😀😀😀😀😀😀😀 (128)",
+    422,
+  ],
+  [
+    "code: "aaaaaaaaa (66)",
+    422,
+  ],
+  [
+    "code: "😀😀😀😀😀😀😀😀😀 (130)",
+    422,
+  ],
+  [
+    "code: "aaaaaaaaa (67)",
+    422,
+  ],
+  [
+    "code: "😀😀😀😀😀😀😀😀😀 (132)",
+    422,
+  ],
+]
+`;

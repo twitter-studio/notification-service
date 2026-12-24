@@ -1,6 +1,6 @@
 # ADR-0017: Move the relay to Swift, compiled to WebAssembly
 
-Status: Proposed / 2026-12-23
+Status: Proposed / 2026-12-23. The change that removes the TypeScript version completes the move. Merging it needs the owner's approval, because from then on every deployment deploys the Swift program.
 
 ## Context
 
@@ -8,19 +8,22 @@ The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top 
 
 ## Decision
 
-- Move one group of endpoints at a time into `apps/api/Sources`, next to the TypeScript version. `wrangler.jsonc` keeps deploying `src/index.ts` until everything has moved, so merging a step changes nothing in production. Switching the entry point needs the owner's approval.
-- Check each step by sending the same requests to both versions and comparing status, headers, body, and logs. `test-swift/parity.test.ts` does this in workerd.
-- Verify App Attest (ADR-0014) in Swift with [appattest-swift](https://github.com/zunda-pixel/appattest-swift) and Web Crypto. The Swift version first called the TypeScript verifier. On 2026-12-23 the owner asked to port App Attest first and allowed forking dependencies. appattest-swift pins a fork of swift-asn1, because no release of swift-asn1 compiles with Embedded Swift. The receipt keeps its `ar1` format, so both versions can use the same rows.
+- The relay is the Swift program in `apps/api/Sources`. `wrangler.jsonc` names its entry point, `src/swift/index.ts`. It was moved one group of endpoints at a time next to the TypeScript version, and each step was checked by sending the same requests to both versions and comparing status, headers, body, logs, queries, and rows. The TypeScript version is removed. The maintenance entry point, the scripts, and the tests stay in TypeScript. The isolated fault tests (`apps/api/qa`) ran the TypeScript APNs gateway directly, so they are removed with it. Their results describe that gateway.
+- Before the removal, the tests recorded what the TypeScript version answered to those requests, in `apps/api/test-swift/__snapshots__`, and the Swift version was required to answer the same in the same run. The tests now require the recorded answers. Unit tests of TypeScript modules were replaced by tests of the same behavior through the relay, written against both versions first. A snapshot is updated only for an intended change, never to make a test pass.
+- Verify App Attest (ADR-0014) in Swift with [appattest-swift](https://github.com/zunda-pixel/appattest-swift) and Web Crypto. The Swift version first called the TypeScript verifier. On 2026-12-23 the owner asked to port App Attest first and allowed forking dependencies. appattest-swift pins a fork of swift-asn1, because no release of swift-asn1 compiles with Embedded Swift. The receipt keeps its `ar1` format.
 - Only Apple's roots are trusted, and the library holds them. Naming others needs the testing interface of the library, which only `TestRelay` imports. The deployed program has no setting or flag for it. `test-swift/scripts/trust-anchors.test.mjs` checks this.
 - Test pushes through a second program, `TestRelay`, that contains the same code and lets a test decide what happens to a push and which App Attest roots to trust. It is never deployed.
-- Keep the D1 schema, the format of queued jobs, stored ciphertext, and every signed message unchanged, so either version can run on the same data and a rollback stays possible.
-- Check the Swift version against `openapi.json`, which the zod schemas still generate. Every response in its tests must match the document, and bodies made from each limit in the schemas must be accepted or rejected as documented. Once the zod schemas are gone, `openapi.json` is edited by hand and these tests keep it true.
+- The D1 schema, the format of queued jobs, stored ciphertext, and every signed message are those of the TypeScript version, so the move needed no migration.
+- `openapi.json` is edited by hand. Every response in the tests must match the document, and bodies made from each limit in its schemas must be accepted or rejected as documented.
 - Keep drizzle-kit for the schema and its migrations.
-- Build with Embedded Swift. Do not commit the compiled program. The Swift workflow builds it from source, separately from CI, because deployments wait for CI. Two builds of one commit differ, so the sandbox deploys the program from the run that tested it. The sandbox can deploy either version. Production deploys the Swift version only while the repository variable `PUBLIC_PRODUCTION_SWIFT_ENABLED` is `true`, under a confirmation that names the program. Only the owner sets it. [The deployment guide](../../ops/deployment.md#switch-production-to-the-swift-version) has the steps and the way back.
+- Build with Embedded Swift. Do not commit the compiled program. The Swift workflow builds it from source and runs every test suite with that build. Two builds of one commit differ, so every deployment takes the program from the run that tested the commit on `main`, and needs that run and the CI run to have passed. This includes migrations and the maintenance entry point, which contain no Swift, because their tests run in the same workflow. [The deployment guide](../../ops/deployment.md) has the steps.
+- Going back to an earlier program means reverting on `main`, because only the head of `main` can be deployed. The TypeScript version is in the history before its removal. It reads the same rows and queued jobs as long as no later change alters them.
 - Start the program while the script loads, with a hash seed derived from the Worker's variables and secrets, because Workers forbids random values at that point.
 - Then warm it up, still while the script loads, with made-up events and settings (`src/swift/warm.ts`): a relayed notification with its APNs request, a delayed retry, the settings, a session renewal, and the scheduled jobs. Otherwise the engine compiles these paths during the first event, which took more than the Free plan's 10 ms in the user's Worker. The warm-up replaces `fetch` and other globals, restores them, and never replaces `crypto.getRandomValues`. The renewal has a wrong App Attest signature, so it warms up the verification of assertions and stops before it needs a session token. Paths that need secret random values stay cold. So does the verification of attestations, because nobody else can make one that Apple's root signed. If an event takes another path, the relay starts anyway and logs `warm_up_failed` with its first event. A trap in Swift during the warm-up stops the script from loading, which fails the deployment.
 
 ## Differences from the TypeScript version
+
+The TypeScript version is gone. This list stays as the record of what changed for clients and operators when the relay moved. `test-swift` asserts the Swift side of each difference that it could show.
 
 - JSON nested deeper than 128 levels gets 400, because exhausting the Wasm stack would break the isolate. The TypeScript version ignores it in unknown fields.
 - A JSON number of tens of thousands of digits gets 400. The TypeScript version ignores it in unknown fields.
@@ -54,12 +57,14 @@ If the encryption of a verified receipt fails, the Swift version answers 500. Th
 
 The Swift version also logs the stage at which it rejected an attestation, as `app_attest_attestation_rejected` with one of the fixed names in the library. Few physical devices have tested the stricter checks, and the response does not say which one failed. The log contains nothing from the request.
 
-## Open before the switch
+## Known limits
 
-- App Attest in Swift with a TestFlight or App Store build, which uses the production environment of App Attest. On 2026-12-23 the sandbox verified the attestation and an assertion of a development build on a physical iPhone, which uses the development environment.
+- App Attest in Swift was verified on the sandbox with the attestation and an assertion of a development build on a physical iPhone, on 2026-12-23. That uses the development environment of App Attest. On the same day production deployed the Swift program, after the owner approved its Environment, and verified an assertion of a TestFlight build, which uses the production environment. Three notifications reached APNs and the device. No attestation of a TestFlight or App Store build has been verified in Swift yet. The first new enrollment will be the first.
+- CodeQL analyses JavaScript and TypeScript, so it no longer reads the relay.
 - CPU time on Cloudflare for the first request of an isolate after the warm-up. On the sandbox, the minute with that enrollment had a maximum of 11.2 ms, from 11 of its 14 requests.
 - A trap in Swift breaks every later request in that isolate until Cloudflare replaces it. A JavaScript exception affects one request.
 - D1 behavior on Cloudflare. Tests use the local D1.
+- The isolated fault tests on Cloudflare existed only for the TypeScript gateway. The Swift program has not been run in one. Such a test would start the Swift program in its own Worker, D1, and queue, replace `fetch` for APNs with synthetic responses, and send events through `POST /v1/notifications`.
 
 ## Alternatives considered
 

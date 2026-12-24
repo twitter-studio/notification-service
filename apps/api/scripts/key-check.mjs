@@ -1,5 +1,5 @@
 // Generate a key check value (ADR-0005). Read a Base64-encoded 32-byte key from stdin and print
-// only its check value. This matches keyCheckValue in src/security/device-token.ts.
+// only its check value. This matches KeyChecks.value in Sources/RelayCore/KeyChecks.swift.
 // Never print the key. Pipe it from a password manager using a command like this one.
 // op read 'op://…/DEVICE_TOKEN_KEY_k2' | node apps/api/scripts/key-check.mjs
 // Keep key files outside the repository to avoid committing them accidentally. We also ignore

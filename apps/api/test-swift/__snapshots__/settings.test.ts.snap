@@ -1,0 +1,667 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`GET /v1/settings in Swift > describes a paused device 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "",
+  },
+  "status": 200,
+  "text": "{"device":{"device_id":"<device>","state":"disabled_by_user","verified":true},"relay_credential":{"id":"<credential>","expires_at":null}}",
+}
+`;
+
+exports[`GET /v1/settings in Swift > describes a verified device 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "",
+  },
+  "status": 200,
+  "text": "{"device":{"device_id":"<device>","state":"active","verified":true},"relay_credential":{"id":"<credential>","expires_at":null}}",
+}
+`;
+
+exports[`GET /v1/settings in Swift > describes an account with a credential that will expire 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "",
+  },
+  "status": 200,
+  "text": "{"device":null,"relay_credential":{"id":"<credential>","expires_at":"<time>"}}",
+}
+`;
+
+exports[`GET /v1/settings in Swift > describes an account with a revoked credential 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "",
+  },
+  "status": 200,
+  "text": "{"device":null,"relay_credential":null}",
+}
+`;
+
+exports[`GET /v1/settings in Swift > describes an account with an expired credential 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "",
+  },
+  "status": 200,
+  "text": "{"device":null,"relay_credential":null}",
+}
+`;
+
+exports[`GET /v1/settings in Swift > describes an account with no device 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "",
+  },
+  "status": 200,
+  "text": "{"device":null,"relay_credential":{"id":"<credential>","expires_at":null}}",
+}
+`;
+
+exports[`GET /v1/settings in Swift > describes an unverified device 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "",
+  },
+  "status": 200,
+  "text": "{"device":{"device_id":"<device>","state":"active","verified":false},"relay_credential":{"id":"<credential>","expires_at":null}}",
+}
+`;
+
+exports[`Sessions in Swift > counts requests from 2A06:98C0:3600:0:0:0:0:0103 and the zone a under the same key 1`] = `"auth worker:a"`;
+
+exports[`Sessions in Swift > counts requests from 2a06:98c0:3600::103 and the zone  under the same key 1`] = `"auth worker:unknown"`;
+
+exports[`Sessions in Swift > counts requests from 2a06:98c0:3600::103 and the zone -example.com under the same key 1`] = `"auth worker:unknown"`;
+
+exports[`Sessions in Swift > counts requests from 2a06:98c0:3600::103 and the zone Sub.Example.COM under the same key 1`] = `"auth worker:sub.example.com"`;
+
+exports[`Sessions in Swift > counts requests from 2a06:98c0:3600::103 and the zone aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa under the same key 1`] = `"auth worker:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"`;
+
+exports[`Sessions in Swift > counts requests from 2a06:98c0:3600::103 and the zone aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa under the same key 1`] = `"auth worker:unknown"`;
+
+exports[`Sessions in Swift > counts requests from 2a06:98c0:3600::103 and the zone exa mple.com under the same key 1`] = `"auth worker:unknown"`;
+
+exports[`Sessions in Swift > counts requests from 2a06:98c0:3600::103 and the zone example.com under the same key 1`] = `"auth worker:example.com"`;
+
+exports[`Sessions in Swift > counts requests from 2a06:98c0:3600::103 and the zone example.com. under the same key 1`] = `"auth worker:unknown"`;
+
+exports[`Sessions in Swift > counts requests from 2a06:98c0:3600::103 and the zone undefined under the same key 1`] = `"auth worker:unknown"`;
+
+exports[`Sessions in Swift > counts requests from 2a06:98c0:3600::104 and the zone example.com under the same key 1`] = `"auth ip6:2a06:98c0:3600:0::/64"`;
+
+exports[`Sessions in Swift > counts requests from 192.0.2.1 and the zone example.com under the same key 1`] = `"auth ip:192.0.2.1"`;
+
+exports[`Sessions in Swift > counts requests from undefined and the zone example.com under the same key 1`] = `"auth ip:unknown"`;
+
+exports[`Sessions in Swift > refuses the credentials  before it checks the body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials  before it checks the body 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials  before it checks the body 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Basic tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Basic tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Basic tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer  tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer  tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer  tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer before it checks the body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer before it checks the body 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer before it checks the body 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tsr_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tsr_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tsr_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= before it checks the body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= before it checks the body 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= before it checks the body 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials Bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials bearer tss_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA before it checks the body 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials undefined before it checks the body 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials undefined before it checks the body 2`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "",
+}
+`;
+
+exports[`Sessions in Swift > refuses the credentials undefined before it checks the body 3`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > stops at the limit without reading D1 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "retry-after": "60",
+    "x-request-id": "",
+  },
+  "status": 429,
+  "text": "{"type":"about:blank","title":"Too Many Requests","status":429,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > treats a disabled account like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > treats a key of another app like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > treats a key of another environment like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > treats a key without the verified state like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > treats a pending installation where App Attest is required like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > treats a revoked installation like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > treats a revoked session like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > treats a valid session like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "",
+  },
+  "status": 200,
+  "text": "{"device":null,"relay_credential":{"id":"<credential>","expires_at":null}}",
+}
+`;
+
+exports[`Sessions in Swift > treats a verified installation where App Attest is required like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/json",
+    "x-request-id": "",
+  },
+  "status": 200,
+  "text": "{"device":null,"relay_credential":{"id":"<credential>","expires_at":null}}",
+}
+`;
+
+exports[`Sessions in Swift > treats a verified state without a key like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > treats an expired session like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "www-authenticate": "Bearer realm="notification-service"",
+    "x-request-id": "",
+  },
+  "status": 401,
+  "text": "{"type":"about:blank","title":"Unauthorized","status":401,"request_id":"<request id>"}",
+}
+`;
+
+exports[`Sessions in Swift > treats an invalid policy like the TypeScript version 1`] = `
+{
+  "headers": {
+    "cache-control": "no-store",
+    "content-type": "application/problem+json",
+    "x-request-id": "",
+  },
+  "status": 500,
+  "text": "{"type":"about:blank","title":"Internal Server Error","status":500,"request_id":"<request id>"}",
+}
+`;

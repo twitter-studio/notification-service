@@ -1,9 +1,9 @@
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import type { ChallengePurpose } from "../../src/security/challenge";
-import { enrollmentMessage } from "../../src/security/installation-key";
+import type { ChallengePurpose } from "./challenge";
 import { newDeviceKey } from "./device-key";
 import { jsonHeaders } from "./http";
+import { deleteAccountMessage, enrollmentMessage } from "./installation-key";
 
 /** Test invite code matching vitest.config.ts. */
 export const INVITE = "test-invite-code-0123456789";
@@ -53,6 +53,17 @@ export async function enrollNewDevice(): Promise<{ device: DeviceKey; enrolled: 
   });
   expect(response.status).toBe(201);
   return { device, enrolled: await response.json<Enrolled>() };
+}
+
+/** Deletes the account through the relay. */
+export async function deleteAccount(device: DeviceKey, enrolled: Enrolled) {
+  const challenge = await issueTestChallenge("delete_account");
+  const signature = await device.sign(deleteAccountMessage(challenge, enrolled.installation_id));
+  const response = await call("DELETE", "/v1/account", {
+    token: enrolled.session.token,
+    body: { challenge, signature },
+  });
+  expect(response.status).toBe(204);
 }
 
 export async function expectProblem(response: Response, status: number) {

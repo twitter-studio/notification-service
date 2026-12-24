@@ -1,14 +1,14 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
+import { INVITE } from "../test/helpers/api";
+import { newDeviceKey } from "../test/helpers/device-key";
 import {
   deleteAccountMessage,
   deviceMessage,
   enrollmentMessage,
   relayCredentialMessage,
   sessionMessage,
-} from "../src/security/installation-key";
-import { INVITE } from "../test/helpers/api";
-import { newDeviceKey } from "../test/helpers/device-key";
+} from "../test/helpers/installation-key";
 import {
   answered,
   checkResponse,
@@ -31,8 +31,9 @@ import {
   versions,
 } from "./support/versions";
 
-// The app's client is generated from openapi.json. `support/relay.ts` and `support/entry.ts` check every
-// response of the Swift version against it, in all tests.
+// The app's client is generated from openapi.json, which is written by hand. `support/relay.ts` and
+// `support/entry.ts` check every response of the relay against it, in all tests, and the tests here check
+// that the relay accepts and refuses requests as it says.
 let owner: Owner;
 let code = "";
 beforeEach(async () => {
@@ -288,7 +289,7 @@ function* changes(input: Schema): Generator<Change> {
 /**
  * Fields with rules that the schemas do not express, such as the format of a key or which fields belong to an
  * event. No other change here may get 422 if the schema allows it. For these fields, a longer `maxLength` in
- * openapi.json would go unnoticed. Not tried here: both versions also refuse outer spaces in display text,
+ * openapi.json would go unnoticed. Not tried here: the relay also refuses outer spaces in display text,
  * UUIDs of an unknown version, and dates that do not exist.
  */
 const stricterThanSchema: Record<string, string[]> = {
@@ -341,6 +342,8 @@ describe("Request bodies", () => {
       const create = async () => (await Promise.all(bodies[name]?.(owner) ?? [])) as Body[];
       const wrong: string[] = [];
       const stricter = new Set<string>();
+      /** The status of each change, which the TypeScript version gave too. Dates differ between runs. */
+      const recorded: [string, number | undefined][] = [];
       let [accepted, rejected] = [0, 0];
       const body = (await create())[index] ?? {};
       for (const [label, apply] of changes(schema)) {
@@ -354,7 +357,8 @@ describe("Request bodies", () => {
           const { status } = await call(version, operation, { body: apply(fresh ?? {}) });
           answers.push(status);
         }
-        const [typescript, swift] = answers;
+        const [swift] = answers;
+        recorded.push([label.replace(/"\d{4}-\d\d-\d/, '"<date>'), swift]);
         if (isValid) accepted++;
         else rejected++;
         if (isValid && swift === 422 && !label.includes("\\u0000"))
@@ -362,9 +366,9 @@ describe("Request bodies", () => {
         // A long App Attest proof can exceed the limit of the whole body first.
         if (!isValid && swift !== 422 && swift !== 413) wrong.push(`${label}: Swift ${swift}`);
         if (isValid && (swift ?? 500) >= 500) wrong.push(`${label}: Swift ${swift}`);
-        if (swift !== typescript) wrong.push(`${label}: TypeScript ${typescript}, Swift ${swift}`);
       }
       expect(wrong).toEqual([]);
+      expect(recorded).toMatchSnapshot();
       expect([...stricter].sort()).toEqual(
         (stricterThanSchema[name] ?? []).filter(
           (field) => body.type === undefined || field.startsWith(`${body.type} `),
@@ -387,6 +391,35 @@ describe("Request bodies", () => {
       expect((await call("swift", operation, { headers, body: large })).status).toBe(413);
     },
   );
+});
+
+describe("openapi.json", () => {
+  it("names the credentials of each operation", () => {
+    const security = Object.fromEntries(
+      operations.map(({ method, path, security }) => [`${method} ${path}`, security]),
+    );
+    expect(security).toEqual({
+      "GET /health": undefined,
+      "POST /v1/enrollments/challenge": undefined,
+      "POST /v1/enrollments": undefined,
+      "POST /v1/sessions": undefined,
+      "POST /v1/relay-credentials/rotate": [{ session: [] }],
+      "DELETE /v1/relay-credentials/{id}": [{ session: [] }],
+      "GET /v1/settings": [{ session: [] }],
+      "DELETE /v1/account": [{ session: [] }],
+      "PUT /v1/devices/{id}": [{ session: [] }],
+      "DELETE /v1/devices/{id}": [{ session: [] }],
+      "POST /v1/devices/{id}/verification": [{ session: [] }],
+      "POST /v1/notifications/test": [{ session: [] }],
+      "POST /v1/notifications": [{ relay: [] }],
+    });
+  });
+
+  it("lets only the settings have no device", () => {
+    expect(resolve({ $ref: "#/components/schemas/Device" }).type).toBe("object");
+    const settings = resolve({ $ref: "#/components/schemas/NotificationSettings" });
+    expect(resolve(settings.properties?.device ?? {}).type).toEqual(["object", "null"]);
+  });
 });
 
 describe("The check itself", () => {

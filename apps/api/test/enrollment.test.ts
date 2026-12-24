@@ -1,21 +1,14 @@
 import { env, exports } from "cloudflare:workers";
-import {
-  createDb,
-  deleteAccountFromInstallation,
-  findActiveRelayCredential,
-  findActiveSession,
-  revokeInstallation,
-} from "@notification-service/db";
 import { describe, expect, it, vi } from "vitest";
-import { createApp, MAX_ENROLLMENT_BODY_BYTES } from "../src/app";
-import { hashBearerToken } from "../src/security/bearer";
-import { issueChallenge, loadChallengeKey } from "../src/security/challenge";
-import { fromBase64Url, toBase64Url } from "../src/security/encoding";
-import { enrollmentMessage, sessionMessage } from "../src/security/installation-key";
-import { consumedChallenge } from "./db/helpers";
+import { createApp } from "../test-swift/support/app";
+import { deleteAccount } from "./helpers/api";
+import { issueChallenge, loadChallengeKey } from "./helpers/challenge";
 import { newDeviceKey } from "./helpers/device-key";
+import { fromBase64Url, toBase64Url } from "./helpers/encoding";
 import { clientAddress, jsonHeaders } from "./helpers/http";
+import { enrollmentMessage, sessionMessage } from "./helpers/installation-key";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
+import { credentialOf, revokeInstallation, sessionOf } from "./helpers/rows";
 
 const INVITE = "test-invite-code-0123456789";
 
@@ -72,13 +65,14 @@ describe("Device registration", () => {
     expect(body.session.token).toMatch(/^tss_[A-Za-z0-9_-]{43}$/);
     expect(body.relay_secret).toMatch(/^tsr_[A-Za-z0-9_-]{43}$/);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    const db = createDb(env.DB);
-    expect(
-      await findActiveRelayCredential(db, await hashBearerToken(body.relay_secret ?? "")),
-    ).toMatchObject({ id: body.relay_credential_id, accountId: body.account_id });
-    expect(
-      (await findActiveSession(db, await hashBearerToken(body.session.token)))?.installationId,
-    ).toBe(body.installation_id);
+    expect(await credentialOf(body.relay_secret)).toEqual({
+      id: body.relay_credential_id,
+      accountId: body.account_id,
+    });
+    expect(await sessionOf(body.session.token)).toEqual({
+      accountId: body.account_id,
+      installationId: body.installation_id,
+    });
   });
 
   it("keeps plaintext session and relay credentials out of the database", async () => {
@@ -253,13 +247,9 @@ describe("Device registration", () => {
   });
 
   it("rejects re-enrollment for revoked installations or disabled accounts but allows a fresh account after deletion", async () => {
-    const db = createDb(env.DB);
     const revoked = await newDeviceKey();
     const revokedBody = await (await enroll(revoked)).json<Enrolled>();
-    await revokeInstallation(db, {
-      accountId: revokedBody.account_id,
-      installationId: revokedBody.installation_id,
-    });
+    await revokeInstallation(revokedBody.installation_id);
     const disabled = await newDeviceKey();
     const disabledBody = await (await enroll(disabled)).json<Enrolled>();
     await env.DB.prepare("UPDATE notification_accounts SET state = 'disabled' WHERE id = ?")
@@ -267,11 +257,7 @@ describe("Device registration", () => {
       .run();
     const deleted = await newDeviceKey();
     const deletedBody = await (await enroll(deleted)).json<Enrolled>();
-    await deleteAccountFromInstallation(db, {
-      accountId: deletedBody.account_id,
-      installationId: deletedBody.installation_id,
-      challenge: consumedChallenge(),
-    });
+    await deleteAccount(deleted, deletedBody);
 
     await expectProblem(await enroll(revoked), 403);
     await expectProblem(await enroll(disabled), 403);
@@ -345,10 +331,7 @@ describe("Device registration", () => {
       }),
       422,
     );
-    await expectProblem(
-      await post("/v1/enrollments", { padding: "x".repeat(MAX_ENROLLMENT_BODY_BYTES) }),
-      413,
-    );
+    await expectProblem(await post("/v1/enrollments", { padding: "x".repeat(96 * 1024) }), 413);
   });
 });
 
@@ -366,10 +349,10 @@ describe("Session renewal", () => {
 
     expect(response.status).toBe(201);
     const body = await response.json<{ session: { token: string } }>();
-    expect(
-      (await findActiveSession(createDb(env.DB), await hashBearerToken(body.session.token)))
-        ?.accountId,
-    ).toBe(enrolled.account_id);
+    expect(await sessionOf(body.session.token)).toEqual({
+      accountId: enrolled.account_id,
+      installationId: enrolled.installation_id,
+    });
   });
 
   it("returns the same 401 for the wrong signing key and missing or revoked installations", async () => {
@@ -390,10 +373,7 @@ describe("Session renewal", () => {
     const missing = await expectProblem(await attempt(device, crypto.randomUUID()), 401);
     expect(missing.detail).toBe(wrongKey.detail);
 
-    await revokeInstallation(createDb(env.DB), {
-      accountId: enrolled.account_id,
-      installationId: enrolled.installation_id,
-    });
+    await revokeInstallation(enrolled.installation_id);
     await expectProblem(await attempt(device, enrolled.installation_id), 401);
   });
 

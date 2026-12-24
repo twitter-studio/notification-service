@@ -1,0 +1,1654 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`An assertion that both versions refuse > with 8 KiB of nested arrays 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "decode",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with 8 KiB of nested arrays 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "decode",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a changed app hash 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "authenticator",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a changed app hash 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "authenticator",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a changed counter 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_check",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a changed counter 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_check",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a changed signature 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_check",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a changed signature 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_check",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a counter of 0 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "authenticator",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a counter of 0 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "authenticator",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a negative r 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_format",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a negative r 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_format",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a padded r 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_format",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a padded r 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_format",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a trailing byte 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "decode",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with a trailing byte 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "decode",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with an attestation's bytes 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "decode",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with an attestation's bytes 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "decode",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with an empty signature 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_format",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with an empty signature 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_format",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with an unknown key 1`] = `
+{
+  "answer": {
+    "detail": "An attestation is required.",
+    "status": 428,
+    "title": "Precondition Required",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 428,
+}
+`;
+
+exports[`An assertion that both versions refuse > with an unknown key 2`] = `
+{
+  "answer": {
+    "detail": "An attestation is required.",
+    "status": 428,
+    "title": "Precondition Required",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 428,
+}
+`;
+
+exports[`An assertion that both versions refuse > with an unknown key and unreadable data 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with an unknown key and unreadable data 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with another message 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_check",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with another message 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_check",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with another policy app 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with another policy app 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with another policy environment 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with another policy environment 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with more than 8 KiB 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "decode",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with more than 8 KiB 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "decode",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with no counter above the last one 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "counter",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with no counter above the last one 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "counter",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with r and s of 0 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_check",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An assertion that both versions refuse > with r and s of 0 2`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [
+    {
+      "event": "app_attest_assertion_rejected",
+      "stage": "signature_check",
+    },
+  ],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > for a key of another installation 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > for the key that the installation already has, which would reset its counter 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > under roots that only the request brings 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with 64 KiB of nested arrays 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with 64 KiB of nested maps 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with 64 KiB of zeros 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a changed intermediate 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a changed leaf 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a changed receipt 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a counter 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a distribution outside of development 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a key ID with unused bits 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a length of 2^63 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a length of 4 GiB 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a missing byte 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a receipt from the future 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with a trailing byte 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with an assertion's bytes 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with an old receipt 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with another app 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with another challenge 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with another credential ID 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with another environment 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with another field 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with another format 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with another key ID 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with flags of an assertion 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with nested BER as the receipt 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with nested DER as the leaf 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`An attestation that both versions refuse > with padded Base64 1`] = `
+{
+  "answer": {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 401,
+}
+`;
+
+exports[`App Attest in Swift > answers 500 if the receipt cannot be encrypted 1`] = `
+{
+  "answer": {
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 500,
+}
+`;
+
+exports[`App Attest in Swift > answers and writes like the TypeScript version, from enrollment to key replacement 1`] = `
+{
+  "answers": [
+    [
+      201,
+      [
+        "session",
+      ],
+      [
+        "token",
+        "expires_at",
+      ],
+      null,
+      [],
+    ],
+    [
+      200,
+      [
+        "account_id",
+        "installation_id",
+        "session",
+      ],
+      [
+        "token",
+        "expires_at",
+      ],
+      null,
+      [],
+    ],
+    [
+      201,
+      [
+        "session",
+      ],
+      [
+        "token",
+        "expires_at",
+      ],
+      null,
+      [],
+    ],
+    [
+      428,
+      [
+        "type",
+        "title",
+        "status",
+        "detail",
+      ],
+      [],
+      "An attestation is required.",
+      [],
+    ],
+    [
+      201,
+      [
+        "session",
+      ],
+      [
+        "token",
+        "expires_at",
+      ],
+      null,
+      [],
+    ],
+  ],
+  "states": [
+    [
+      [
+        {
+          "account_id": 36,
+          "attestation_state": "verified",
+          "created_at": 0,
+          "id": 36,
+          "last_used_at": 0,
+          "public_key": 87,
+          "revoked_at": null,
+        },
+      ],
+      [
+        {
+          "app_id": "TESTTEAM01.com.example.attest",
+          "counter": 0,
+          "environment": "development",
+          "installation_id": 36,
+          "key_id": 43,
+          "public_key": 87,
+          "receipt_ciphertext": [
+            "ar1",
+            "test-1",
+          ],
+        },
+      ],
+      [
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+      ],
+    ],
+    [
+      [
+        {
+          "account_id": 36,
+          "attestation_state": "verified",
+          "created_at": 0,
+          "id": 36,
+          "last_used_at": 0,
+          "public_key": 87,
+          "revoked_at": null,
+        },
+      ],
+      [
+        {
+          "app_id": "TESTTEAM01.com.example.attest",
+          "counter": 1,
+          "environment": "development",
+          "installation_id": 36,
+          "key_id": 43,
+          "public_key": 87,
+          "receipt_ciphertext": [
+            "ar1",
+            "test-1",
+          ],
+        },
+      ],
+      [
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+      ],
+    ],
+    [
+      [
+        {
+          "account_id": 36,
+          "attestation_state": "verified",
+          "created_at": 0,
+          "id": 36,
+          "last_used_at": 0,
+          "public_key": 87,
+          "revoked_at": null,
+        },
+      ],
+      [
+        {
+          "app_id": "TESTTEAM01.com.example.attest",
+          "counter": 7,
+          "environment": "development",
+          "installation_id": 36,
+          "key_id": 43,
+          "public_key": 87,
+          "receipt_ciphertext": [
+            "ar1",
+            "test-1",
+          ],
+        },
+      ],
+      [
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+      ],
+    ],
+    [
+      [
+        {
+          "account_id": 36,
+          "attestation_state": "verified",
+          "created_at": 0,
+          "id": 36,
+          "last_used_at": 0,
+          "public_key": 87,
+          "revoked_at": null,
+        },
+      ],
+      [
+        {
+          "app_id": "TESTTEAM01.com.example.attest",
+          "counter": 0,
+          "environment": "development",
+          "installation_id": 36,
+          "key_id": 43,
+          "public_key": 87,
+          "receipt_ciphertext": [
+            "ar1",
+            "test-1",
+          ],
+        },
+      ],
+      [
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+      ],
+    ],
+    [
+      [
+        {
+          "account_id": 36,
+          "attestation_state": "verified",
+          "created_at": 0,
+          "id": 36,
+          "last_used_at": 0,
+          "public_key": 87,
+          "revoked_at": null,
+        },
+      ],
+      [
+        {
+          "app_id": "TESTTEAM01.com.example.attest",
+          "counter": 0,
+          "environment": "development",
+          "installation_id": 36,
+          "key_id": 43,
+          "public_key": 87,
+          "receipt_ciphertext": [
+            "ar1",
+            "test-1",
+          ],
+        },
+      ],
+      [
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+      ],
+    ],
+    [
+      [
+        {
+          "account_id": 36,
+          "attestation_state": "verified",
+          "created_at": 0,
+          "id": 36,
+          "last_used_at": 0,
+          "public_key": 87,
+          "revoked_at": null,
+        },
+      ],
+      [
+        {
+          "app_id": "TESTTEAM01.com.example.attest",
+          "counter": 4294967295,
+          "environment": "development",
+          "installation_id": 36,
+          "key_id": 43,
+          "public_key": 87,
+          "receipt_ciphertext": [
+            "ar1",
+            "test-1",
+          ],
+        },
+      ],
+      [
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+      ],
+    ],
+  ],
+}
+`;
+
+exports[`The policy > invite_only with a proof 1`] = `
+[
+  {
+    "rows": [
+      [
+        {
+          "account_id": 36,
+          "attestation_state": "verified",
+          "created_at": 0,
+          "id": 36,
+          "last_used_at": 0,
+          "public_key": 87,
+          "revoked_at": null,
+        },
+      ],
+      [
+        {
+          "app_id": "TESTTEAM01.com.example.attest",
+          "counter": 0,
+          "environment": "development",
+          "installation_id": 36,
+          "key_id": 43,
+          "public_key": 87,
+          "receipt_ciphertext": [
+            "ar1",
+            "test-1",
+          ],
+        },
+      ],
+      [
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+      ],
+    ],
+    "status": 201,
+  },
+]
+`;
+
+exports[`The policy > invite_only with a proof and no code 1`] = `
+[
+  {
+    "status": 403,
+  },
+  {
+    "detail": "Enrollment is not available.",
+    "status": 403,
+    "title": "Forbidden",
+    "type": "about:blank",
+  },
+]
+`;
+
+exports[`The policy > invite_only without a proof 1`] = `
+[
+  {
+    "rows": [
+      [
+        {
+          "account_id": 36,
+          "attestation_state": "pending",
+          "created_at": 0,
+          "id": 36,
+          "last_used_at": 0,
+          "public_key": 87,
+          "revoked_at": null,
+        },
+      ],
+      [],
+      [
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+      ],
+    ],
+    "status": 201,
+  },
+]
+`;
+
+exports[`The policy > production with TestFlight 1`] = `
+[
+  {
+    "rows": [
+      [
+        {
+          "account_id": 36,
+          "attestation_state": "verified",
+          "created_at": 0,
+          "id": 36,
+          "last_used_at": 0,
+          "public_key": 87,
+          "revoked_at": null,
+        },
+      ],
+      [
+        {
+          "app_id": "TESTTEAM01.com.example.attest",
+          "counter": 0,
+          "environment": "production",
+          "installation_id": 36,
+          "key_id": 43,
+          "public_key": 87,
+          "receipt_ciphertext": [
+            "ar1",
+            "test-1",
+          ],
+        },
+      ],
+      [
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+      ],
+    ],
+    "status": 201,
+  },
+]
+`;
+
+exports[`The policy > production with a development build 1`] = `
+[
+  {
+    "status": 401,
+  },
+  {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+]
+`;
+
+exports[`The policy > production with an enterprise build 1`] = `
+[
+  {
+    "status": 401,
+  },
+  {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+]
+`;
+
+exports[`The policy > production with the App Store 1`] = `
+[
+  {
+    "rows": [
+      [
+        {
+          "account_id": 36,
+          "attestation_state": "verified",
+          "created_at": 0,
+          "id": 36,
+          "last_used_at": 0,
+          "public_key": 87,
+          "revoked_at": null,
+        },
+      ],
+      [
+        {
+          "app_id": "TESTTEAM01.com.example.attest",
+          "counter": 0,
+          "environment": "production",
+          "installation_id": 36,
+          "key_id": 43,
+          "public_key": 87,
+          "receipt_ciphertext": [
+            "ar1",
+            "test-1",
+          ],
+        },
+      ],
+      [
+        {
+          "account_id": 36,
+          "created_at": 0,
+          "expires_at": 60,
+          "id": 36,
+          "installation_id": 36,
+          "revoked_at": null,
+          "token_hash": 43,
+        },
+      ],
+    ],
+    "status": 201,
+  },
+]
+`;
+
+exports[`The policy > required without a proof 1`] = `
+[
+  {
+    "status": 401,
+  },
+  {
+    "detail": "The credentials are invalid.",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+]
+`;
+
+exports[`The size limits of an attestation > lets neither version accept one more byte 1`] = `
+{
+  "answer": {
+    "detail": "The request body is invalid.",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "attestationRejections": [],
+  "rejections": [],
+  "status": 422,
+}
+`;

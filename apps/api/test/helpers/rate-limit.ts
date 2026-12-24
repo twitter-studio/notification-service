@@ -31,3 +31,11 @@ export function outcomeOf(status: number, passed: number): "passed" | "limited" 
   expect(status).toBe(passed);
   return "passed";
 }
+
+/** The key under which the relay counts a sensitive value such as a token fingerprint. */
+export async function rateLimitKeyOf(value: string): Promise<string> {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+  );
+  return Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}

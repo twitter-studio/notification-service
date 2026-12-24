@@ -1,13 +1,5 @@
 import { env } from "cloudflare:workers";
-import {
-  createDb,
-  findActiveRelayCredential,
-  MAX_RELAY_CREDENTIALS_PER_HOUR,
-  revokeInstallation,
-} from "@notification-service/db";
 import { describe, expect, it } from "vitest";
-import { hashBearerToken } from "../src/security/bearer";
-import { relayCredentialMessage, sessionMessage } from "../src/security/installation-key";
 import { testHash } from "./db/helpers";
 import {
   call,
@@ -18,7 +10,9 @@ import {
   issueTestChallenge,
 } from "./helpers/api";
 import { newDeviceKey } from "./helpers/device-key";
+import { relayCredentialMessage, sessionMessage } from "./helpers/installation-key";
 import { expectLimitReached, outcomeOf } from "./helpers/rate-limit";
+import { credentialOf, revokeInstallation } from "./helpers/rows";
 
 type Rotated = { relay_credential_id: string; relay_secret: string };
 
@@ -40,8 +34,7 @@ async function rotate(
 }
 
 async function activeAccountOf(secret: string | undefined) {
-  return (await findActiveRelayCredential(createDb(env.DB), await hashBearerToken(secret ?? "")))
-    ?.accountId;
+  return (await credentialOf(secret))?.accountId;
 }
 
 describe("Relay credential rotation", () => {
@@ -183,7 +176,7 @@ describe("Relay credential rotation", () => {
   it("returns 429 above the hourly issuance limit and preserves the previous credential", async () => {
     const { device, enrolled } = await enrollNewDevice();
     // Including the credential issued at enrollment, leave one slot below the limit.
-    const filler = Array.from({ length: MAX_RELAY_CREDENTIALS_PER_HOUR - 2 }, () =>
+    const filler = Array.from({ length: 10 - 2 }, () =>
       env.DB.prepare(
         "INSERT INTO relay_credentials (id, account_id, secret_hash, created_at, revoked_at) VALUES (?, ?, ?, ?, ?)",
       ).bind(crypto.randomUUID(), enrolled.account_id, testHash(), Date.now(), Date.now()),
@@ -248,10 +241,7 @@ describe("Relay credential revocation", () => {
     const path = `/v1/relay-credentials/${enrolled.relay_credential_id}`;
 
     await expectProblem(await call("DELETE", path), 401);
-    await revokeInstallation(createDb(env.DB), {
-      accountId: enrolled.account_id,
-      installationId: enrolled.installation_id,
-    });
+    await revokeInstallation(enrolled.installation_id);
     await expectProblem(await call("DELETE", path, { token: enrolled.session.token }), 401);
   });
 });

@@ -1,0 +1,620 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Enrollment and session renewal in Swift > treats 512 emoji like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The challenge is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 401,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats 513 emoji like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a UUID of an unknown version like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a long challenge like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a long invite code like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a long public key like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a long signature like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a malformed challenge like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The challenge is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 401,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a malformed session challenge like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The challenge is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 401,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a missing challenge like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a null invite code like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a null proof like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a proof like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The challenge is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 401,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a short key ID like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a trial setting of false like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "Enrollment is not available.",
+    "request_id": "",
+    "status": 403,
+    "title": "Forbidden",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 403,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a trial setting of null like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "Enrollment is not available.",
+    "request_id": "",
+    "status": 403,
+    "title": "Forbidden",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 403,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats a wrong invite code like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "Enrollment is not available.",
+    "request_id": "",
+    "status": 403,
+    "title": "Forbidden",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 403,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats an emoji in a key ID like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The challenge is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 401,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats an emoji in a key ID of 43 UTF-16 units like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats an empty trial setting like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "Enrollment is not available.",
+    "request_id": "",
+    "status": 403,
+    "title": "Forbidden",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 403,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats an installation ID that is no UUID like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats an invalid policy like the TypeScript version 1`] = `
+{
+  "body": {
+    "request_id": "",
+    "status": 500,
+    "title": "Internal Server Error",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 500,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats an unknown kind like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats another proof field like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats empty proof data like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The request body is invalid.",
+    "request_id": "",
+    "status": 422,
+    "title": "Unprocessable Content",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [],
+  "status": 422,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats no code in the settings like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "Enrollment is not available.",
+    "request_id": "",
+    "status": 403,
+    "title": "Forbidden",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 403,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats no invite code like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "Enrollment is not available.",
+    "request_id": "",
+    "status": 403,
+    "title": "Forbidden",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 403,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats the longest challenge like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The challenge is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 401,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > treats the nil UUID like the TypeScript version 1`] = `
+{
+  "body": {
+    "detail": "The challenge is invalid.",
+    "request_id": "",
+    "status": 401,
+    "title": "Unauthorized",
+    "type": "about:blank",
+  },
+  "cache": "no-store",
+  "keys": [
+    "ip:unknown",
+  ],
+  "status": 401,
+  "type": "application/problem+json",
+}
+`;
+
+exports[`Enrollment and session renewal in Swift > writes the same rows and returns the same fields as the TypeScript version 1`] = `
+{
+  "fields": [
+    [
+      [
+        "account_id",
+        "installation_id",
+        "session",
+        "relay_secret",
+        "relay_credential_id",
+      ],
+      [
+        "token",
+        "expires_at",
+      ],
+    ],
+    [
+      [
+        "account_id",
+        "installation_id",
+        "session",
+      ],
+      [
+        "token",
+        "expires_at",
+      ],
+    ],
+    [
+      [
+        "session",
+      ],
+      [
+        "token",
+        "expires_at",
+      ],
+    ],
+    [
+      [
+        "type",
+        "title",
+        "status",
+        "detail",
+        "request_id",
+      ],
+      [],
+    ],
+  ],
+  "keys": [
+    [
+      "ip:unknown",
+    ],
+    [
+      "ip:unknown",
+      "installation:<id>",
+    ],
+    [
+      "ip:unknown",
+      "installation:<id>",
+    ],
+    [
+      "ip:unknown",
+      "installation:<id>",
+    ],
+  ],
+  "rows": {
+    "installations": [
+      {
+        "account_id": 36,
+        "attestation_state": "pending",
+        "created_at": "number 0 minutes",
+        "id": 36,
+        "last_used_at": "number 0 minutes",
+        "public_key": 87,
+        "revoked_at": null,
+      },
+    ],
+    "notification_accounts": [
+      {
+        "created_at": "number 0 minutes",
+        "deleted_at": null,
+        "id": 36,
+        "state": "active",
+      },
+    ],
+    "relay_credentials": [
+      {
+        "account_id": 36,
+        "created_at": "number 0 minutes",
+        "expires_at": null,
+        "id": 36,
+        "last_used_at": null,
+        "revoked_at": null,
+        "secret_hash": 43,
+      },
+    ],
+    "sessions": [
+      {
+        "account_id": 36,
+        "created_at": "number 0 minutes",
+        "expires_at": "number 60 minutes",
+        "id": 36,
+        "installation_id": 36,
+        "revoked_at": null,
+        "token_hash": 43,
+      },
+      {
+        "account_id": 36,
+        "created_at": "number 0 minutes",
+        "expires_at": "number 60 minutes",
+        "id": 36,
+        "installation_id": 36,
+        "revoked_at": null,
+        "token_hash": 43,
+      },
+      {
+        "account_id": 36,
+        "created_at": "number 0 minutes",
+        "expires_at": "number 60 minutes",
+        "id": 36,
+        "installation_id": 36,
+        "revoked_at": null,
+        "token_hash": 43,
+      },
+    ],
+  },
+}
+`;

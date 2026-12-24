@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { checkDeploymentGate, DeploymentFailure, deploymentRequest } from "./deployment-gate.mjs";
 
 const sha = "a".repeat(40);
@@ -45,9 +50,12 @@ function remote(change = () => {}) {
       ],
     },
   ];
+  // The fourth request asks for swift.yml, whose run also names the program to deploy.
+  responses.push({ workflow_runs: [{ ...responses[2].workflow_runs[0], id: 42 }] });
   change(responses);
   let calls = 0;
   return {
+    responses,
     count: () => calls,
     fetchImpl: async (url, init) => {
       assert.equal(new URL(url).origin, "https://api.github.com");
@@ -57,11 +65,17 @@ function remote(change = () => {}) {
     },
   };
 }
-test("checks successful CI for the same main SHA, the designated reviewer, and an environment restricted to main", async () => {
+test("checks both successful workflows for the same main SHA, the designated reviewer, and an environment restricted to main", async () => {
   const r = remote();
   const result = await checkDeploymentGate(environment(), r);
-  assert.equal(result.environment, "sandbox");
-  assert.equal(r.count(), 3);
+  assert.deepEqual(result, {
+    operation: "deploy",
+    environment: "sandbox",
+    sha,
+    repository: "synthetic/repo",
+    swiftRun: "42",
+  });
+  assert.equal(r.count(), 4);
   assert.equal(JSON.stringify(result).includes("private"), false);
 });
 for (const [key, value] of Object.entries({
@@ -147,152 +161,303 @@ for (const [name, change] of [
   test(`blocks deployment with ${name}`, async () => {
     await assert.rejects(checkDeploymentGate(environment(), remote(change)), DeploymentFailure);
   });
-const swift = { DEPLOY_PROGRAM: "swift", DEPLOY_CONFIRMATION: `deploy-swift:${sha}` };
-const swiftProduction = {
-  PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true",
-  PUBLIC_PRODUCTION_SWIFT_ENABLED: "true",
+const production = { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true" };
+const migration = {
+  DEPLOY_OPERATION: "migrate",
+  DEPLOY_CONFIRMATION: `migrate:${sha}`,
+  BACKUP_CONFIRMED: "true",
+  SCHEMA_CONFIRMED: "false",
 };
-test("deploys the Swift version to production only while its switch is on, under a confirmation that names it", () => {
-  for (const [mode, confirmation] of [
-    [undefined, "deploy-swift"],
-    ["closed", "deploy-swift"],
-    ["open", "deploy-swift-open"],
-    ["stop", "deploy-swift-stop"],
-  ]) {
-    const env = environment({
-      ...swift,
-      ...swiftProduction,
-      ...(mode && { PUBLIC_DEPLOY_MODE: mode }),
-      DEPLOY_CONFIRMATION: `${confirmation}:${sha}`,
-    });
-    const request = deploymentRequest(env, true, true);
-    assert.deepEqual([request.program, request.environment], ["swift", "production"]);
-    // The switch does not let the TypeScript confirmation deploy Swift, or the other way around.
-    assert.throws(
-      () => deploymentRequest({ ...env, DEPLOY_PROGRAM: "typescript" }, true, true),
-      DeploymentFailure,
-    );
-  }
-  // The switch changes nothing for the TypeScript version.
-  const typescript = environment({ ...swiftProduction, PUBLIC_DEPLOY_MODE: "open" });
-  typescript.DEPLOY_CONFIRMATION = `deploy-open:${sha}`;
-  assert.equal(deploymentRequest(typescript, true, true).program, "typescript");
-});
-test("deploys the Swift version to the sandbox only after its own workflow passed", async () => {
-  const paths = [];
-  const withSwift = (conclusion, id = 42) => {
-    const r = remote((values) => {
-      const [run] = values[2].workflow_runs;
-      values.push({
-        workflow_runs: [
-          { ...run, id: 7, conclusion: "failure" },
-          { ...run, id, conclusion },
-        ],
-      });
-    });
-    const fetchImpl = (url, init) => {
-      paths.push(new URL(url).pathname);
-      return r.fetchImpl(url, init);
-    };
-    return checkDeploymentGate(environment(swift), { fetchImpl });
-  };
-  const request = await withSwift("success");
-  assert.equal(request.program, "swift");
-  assert.equal(request.swiftRun, "42");
-  assert.match(paths[2], /\/ci\.yml\/runs$/);
-  assert.match(paths[3], /\/swift\.yml\/runs$/);
-  await assert.rejects(withSwift("failure"), DeploymentFailure);
-  for (const id of [null, 0, 1.5, "1\nswift_run=2"])
-    await assert.rejects(withSwift("success", id), DeploymentFailure);
-  assert.equal((await checkDeploymentGate(environment(), remote())).swiftRun, undefined);
-});
-for (const [name, change, publicProduction] of [
-  ["an ordinary confirmation", { DEPLOY_CONFIRMATION: `deploy:${sha}` }],
-  ["an unknown program", { DEPLOY_PROGRAM: "other" }],
-  ["an empty program", { DEPLOY_PROGRAM: "" }],
-  ["a confirmation without the program", { DEPLOY_PROGRAM: "typescript" }],
-  [
-    "a migration",
-    {
-      DEPLOY_OPERATION: "migrate",
-      DEPLOY_CONFIRMATION: `migrate:${sha}`,
-      BACKUP_CONFIRMED: "true",
-    },
-  ],
-  ["production while its switch is off", { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true" }, true],
-  ...["false", "", "TRUE", "1"].map((value) => [
-    `production while its switch is "${value}"`,
-    { PUBLIC_PRODUCTION_DEPLOY_ENABLED: "true", PUBLIC_PRODUCTION_SWIFT_ENABLED: value },
+// Every operation that the two deployment workflows can request.
+const operations = [
+  ["a sandbox deployment", {}, "sandbox", false],
+  ["a sandbox migration", migration, "sandbox-migrations", false],
+  ["a closed production deployment", production, "production", true],
+  ...["open", "stop"].map((mode) => [
+    `a production deployment in ${mode} mode`,
+    { ...production, PUBLIC_DEPLOY_MODE: mode, DEPLOY_CONFIRMATION: `deploy-${mode}:${sha}` },
+    "production",
     true,
   ]),
   [
-    "production with an ordinary confirmation",
+    "a production deployment of the maintenance entry",
     {
-      ...swiftProduction,
-      DEPLOY_CONFIRMATION: `deploy:${sha}`,
-    },
-    true,
-  ],
-  [
-    "production with the confirmation of another mode",
-    {
-      ...swiftProduction,
-      PUBLIC_DEPLOY_MODE: "open",
-    },
-    true,
-  ],
-  [
-    "production with the confirmation of the TypeScript version",
-    {
-      ...swiftProduction,
-      PUBLIC_DEPLOY_MODE: "open",
-      DEPLOY_CONFIRMATION: `deploy-open:${sha}`,
-    },
-    true,
-  ],
-  [
-    "the maintenance entry point",
-    {
-      ...swiftProduction,
+      ...production,
       PUBLIC_DEPLOY_MODE: "maintenance",
-      DEPLOY_CONFIRMATION: `deploy-swift-maintenance:${sha}`,
+      DEPLOY_CONFIRMATION: `deploy-maintenance:${sha}`,
       BACKUP_CONFIRMED: "true",
+      SCHEMA_CONFIRMED: "false",
     },
+    "production",
     true,
   ],
+  ["a production migration", { ...production, ...migration }, "production-migrations", true],
+];
+const runDefects = [
   [
-    "a production migration",
-    {
-      ...swiftProduction,
-      DEPLOY_OPERATION: "migrate",
-      DEPLOY_CONFIRMATION: `migrate-swift:${sha}`,
-      BACKUP_CONFIRMED: "true",
+    "no run",
+    (list) => {
+      list.workflow_runs = [];
     },
+  ],
+  [
+    "no list of runs",
+    (list) => {
+      delete list.workflow_runs;
+    },
+  ],
+  ...Object.entries({
+    "a failed run": { conclusion: "failure" },
+    "a cancelled run": { conclusion: "cancelled" },
+    "a skipped run": { conclusion: "skipped" },
+    "a run in progress": { status: "in_progress", conclusion: null },
+    "a run on another branch": { head_branch: "other" },
+    "a run for a pull request": { event: "pull_request" },
+    "a manually started run": { event: "workflow_dispatch" },
+    "a run for another SHA": { head_sha: "b".repeat(40) },
+  }).map(([name, fields]) => [name, (list) => Object.assign(list.workflow_runs[0], fields)]),
+];
+const invalidRunIDs = [undefined, null, 0, -1, 1.5, "42", "1\nswift_run=2", 2 ** 53, true, [42]];
+for (const [name, extra, target, publicProduction] of operations) {
+  const gate = (change = () => {}) => {
+    const paths = [];
+    const r = remote((responses) => {
+      responses[0].name = target;
+      if (publicProduction) responses[0].can_admins_bypass = false;
+      change(responses);
+    });
+    const fetchImpl = (url, init) => {
+      paths.push(new URL(url));
+      return r.fetchImpl(url, init);
+    };
+    const run = checkDeploymentGate(environment(extra), {
+      fetchImpl,
+      allowMigration: true,
+      publicProduction,
+    });
+    return { run, paths };
+  };
+  test(`requires the push runs of ci.yml and swift.yml on main for ${name} and reports the Swift run`, async () => {
+    const { run, paths } = gate((responses) => {
+      // The first run that passed counts, and its ID is the one reported.
+      const [passed] = responses[3].workflow_runs;
+      responses[3].workflow_runs = [{ ...passed, id: 7, conclusion: "failure" }, passed];
+    });
+    const request = await run;
+    assert.equal(request.environment, target);
+    assert.equal(request.swiftRun, "42");
+    assert.equal(Object.hasOwn(request, "program"), false);
+    assert.deepEqual(
+      paths.slice(2).map((url) => url.pathname),
+      ["ci.yml", "swift.yml"].map(
+        (workflow) => `/repos/synthetic/repo/actions/workflows/${workflow}/runs`,
+      ),
+    );
+    for (const url of paths.slice(2)) {
+      assert.equal(url.searchParams.get("event"), "push");
+      assert.equal(url.searchParams.get("head_sha"), sha);
+    }
+    assert.equal(paths.length, 4);
+  });
+  for (const [index, workflow] of [
+    [2, "ci.yml"],
+    [3, "swift.yml"],
+  ])
+    test(`blocks ${name} unless ${workflow} passed for the same push to main`, async () => {
+      for (const [defect, change] of runDefects) {
+        const { run, paths } = gate((responses) => change(responses[index]));
+        await assert.rejects(run, DeploymentFailure, defect);
+        assert.equal(paths.length, index + 1, defect);
+      }
+    });
+  test(`blocks ${name} when the Swift run has an invalid ID`, async () => {
+    for (const id of invalidRunIDs) {
+      const { run } = gate((responses) => {
+        responses[3].workflow_runs[0].id = id;
+      });
+      await assert.rejects(run, DeploymentFailure, String(id));
+    }
+  });
+}
+
+// The program choice is gone. Its confirmations must not select or approve anything.
+const removed = { DEPLOY_PROGRAM: "swift", PUBLIC_PRODUCTION_SWIFT_ENABLED: "true" };
+for (const [name, change, publicProduction] of [
+  ["deploy-swift in the sandbox", { DEPLOY_CONFIRMATION: `deploy-swift:${sha}` }],
+  ["deploy-typescript in the sandbox", { DEPLOY_CONFIRMATION: `deploy-typescript:${sha}` }],
+  ["migrate-swift in the sandbox", { ...migration, DEPLOY_CONFIRMATION: `migrate-swift:${sha}` }],
+  [
+    "deploy-swift in production",
+    { ...production, DEPLOY_CONFIRMATION: `deploy-swift:${sha}` },
+    true,
+  ],
+  ...["open", "stop", "maintenance"].flatMap((mode) =>
+    [`deploy-swift-${mode}`, `deploy-${mode}-swift`, "deploy-swift"].map((confirmation) => [
+      `${confirmation} in production in ${mode} mode`,
+      {
+        ...production,
+        PUBLIC_DEPLOY_MODE: mode,
+        DEPLOY_CONFIRMATION: `${confirmation}:${sha}`,
+        BACKUP_CONFIRMED: "true",
+      },
+      true,
+    ]),
+  ),
+  [
+    "migrate-swift in production",
+    { ...production, ...migration, DEPLOY_CONFIRMATION: `migrate-swift:${sha}` },
     true,
   ],
 ])
-  test(`rejects the Swift version with ${name} before making any requests`, async () => {
-    const r = remote();
-    const options = { ...r, publicProduction, allowMigration: true };
-    await assert.rejects(
-      checkDeploymentGate(environment({ ...swift, ...change }), options),
-      DeploymentFailure,
-    );
-    assert.equal(r.count(), 0);
-  });
-test("rejects a program that it does not know, whatever the confirmation says", () => {
-  for (const program of ["other", "", "Swift", "typescript "])
-    for (const confirmation of ["deploy", "deploy-swift", `deploy-${program}`])
-      assert.throws(
-        () =>
-          deploymentRequest(
-            environment({
-              DEPLOY_PROGRAM: program,
-              DEPLOY_CONFIRMATION: `${confirmation}:${sha}`,
-            }),
-          ),
+  test(`rejects the removed confirmation ${name} before making any requests`, async () => {
+    for (const leftover of [{}, removed]) {
+      const r = remote();
+      const options = { ...r, publicProduction, allowMigration: true };
+      await assert.rejects(
+        checkDeploymentGate(environment({ ...change, ...leftover }), options),
         DeploymentFailure,
       );
+      assert.equal(r.count(), 0);
+    }
+  });
+test("reads no program choice, so a leftover one cannot change the request or its confirmation", () => {
+  for (const [, extra, , publicProduction] of operations) {
+    const expected = deploymentRequest(environment(extra), true, publicProduction);
+    assert.equal(Object.hasOwn(expected, "program"), false);
+    for (const program of ["swift", "typescript", "other", "", "Swift", "typescript "]) {
+      const env = environment({
+        ...extra,
+        DEPLOY_PROGRAM: program,
+        PUBLIC_PRODUCTION_SWIFT_ENABLED: "true",
+      });
+      assert.deepEqual(deploymentRequest(env, true, publicProduction), expected);
+      for (const confirmation of ["deploy-swift", `deploy-${program}`, `migrate-${program}`])
+        if (`${confirmation}:${sha}` !== env.DEPLOY_CONFIRMATION)
+          assert.throws(
+            () =>
+              deploymentRequest(
+                { ...env, DEPLOY_CONFIRMATION: `${confirmation}:${sha}` },
+                true,
+                publicProduction,
+              ),
+            DeploymentFailure,
+          );
+    }
+  }
+});
+
+const gateScript = fileURLToPath(new URL("./deployment-gate.mjs", import.meta.url));
+// Replaces the GitHub API of the gate when it runs as the workflow step.
+const stubbedFetch = `data:text/javascript,${encodeURIComponent(
+  "const responses = JSON.parse(process.env.TEST_RESPONSES); let calls = 0;" +
+    "globalThis.fetch = async () => Response.json(responses[calls++] ?? []);",
+)}`;
+function gateStep(argument, extra, change, withOutput = true) {
+  const folder = mkdtempSync(join(tmpdir(), "deployment-gate-"));
+  try {
+    const output = join(folder, "output");
+    writeFileSync(output, "");
+    const result = spawnSync(process.execPath, ["--import", stubbedFetch, gateScript, argument], {
+      encoding: "utf8",
+      env: {
+        ...environment(extra),
+        TEST_RESPONSES: JSON.stringify(remote(change).responses),
+        ...(withOutput && { GITHUB_OUTPUT: output }),
+      },
+    });
+    return { ...result, output: readFileSync(output, "utf8") };
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+for (const [name, extra, target, publicProduction] of operations) {
+  const argument = publicProduction ? "public-production" : "service";
+  const prepare = (responses) => {
+    responses[0].name = target;
+    if (publicProduction) responses[0].can_admins_bypass = false;
+  };
+  test(`the gate step always passes the Swift run to the next job for ${name}`, () => {
+    const passed = gateStep(argument, extra, prepare);
+    assert.deepEqual(
+      [passed.status, passed.stdout, passed.stderr, passed.output],
+      [0, "deployment_gate_ok\n", "", "swift_run=42\n"],
+    );
+    const failed = gateStep(argument, extra, (responses) => {
+      prepare(responses);
+      responses[3].workflow_runs[0].conclusion = "failure";
+    });
+    assert.deepEqual(
+      [failed.status, failed.stdout, failed.stderr, failed.output],
+      [1, "", "deployment_gate_rejected\n", ""],
+    );
+    // Without the output the next job could not name the run, so the step must not pass.
+    assert.equal(gateStep(argument, extra, prepare, false).status, 1);
+  });
+}
+
+function workflowFile(name) {
+  return readFileSync(new URL(`../../../.github/workflows/${name}`, import.meta.url), "utf8");
+}
+function inOrder(text, steps) {
+  const positions = steps.map((step) => {
+    assert.equal(text.split(step).length, 2, step);
+    return text.indexOf(step);
+  });
+  assert.deepEqual(
+    positions,
+    positions.toSorted((a, b) => a - b),
+  );
+}
+// The gate takes a passed run of each workflow as proof that these steps ran for the commit.
+for (const name of ["ci.yml", "swift.yml"])
+  test(`${name} runs every step on pull requests and on pushes to main`, () => {
+    const workflow = workflowFile(name);
+    assert.match(workflow, /\non:\n {2}pull_request:\n {2}push:\n {4}branches: \[main\]\n\n/);
+    assert.match(workflow, /\npermissions:\n {2}contents: read\n\n/);
+    assert.doesNotMatch(
+      workflow,
+      /\bif:|continue-on-error|pull_request_target|secrets: inherit|paths(-ignore)?:|branches-ignore/,
+    );
+  });
+test("ci.yml runs the static checks and leaves the tests to swift.yml", () => {
+  const workflow = workflowFile("ci.yml");
+  inOrder(workflow, [
+    '"$(go env GOPATH)/bin/actionlint" -color\n',
+    "run: pipx run zizmor==",
+    "      - run: pnpm install --frozen-lockfile\n",
+    "          pnpm --filter @notification-service/db generate\n",
+    '          test -z "$(git status --porcelain -- packages/db/migrations)"\n',
+    "      - run: pnpm lint\n",
+    "      - run: pnpm typecheck\n",
+  ]);
+  // Both need the compiled program, which this workflow does not have.
+  assert.doesNotMatch(workflow, /pnpm (test|build)|download-artifact/);
+});
+test("swift.yml tests and bundles the program that its build job compiled", () => {
+  const workflow = workflowFile("swift.yml");
+  const [build, tests] = workflow.split("\n  test:\n    needs: build\n");
+  inOrder(build, [
+    "      - run: apps/api/scripts/build-wasm.sh\n",
+    "      - uses: actions/upload-artifact@",
+    "          name: wasm\n",
+    "            apps/api/src/swift/generated\n",
+    "            apps/api/test-swift/generated\n",
+  ]);
+  // Deployments download the program for as long as a commit on main may still be deployed.
+  assert.match(
+    build,
+    /\n {10}retention-days: \$\{\{ github\.event_name == 'push' && 90 \|\| 1 \}\}\n/,
+  );
+  inOrder(tests, [
+    "      - run: pnpm install --frozen-lockfile\n",
+    "      - uses: actions/download-artifact@",
+    "          name: wasm\n",
+    "          path: apps/api\n",
+    "      - run: pnpm test\n",
+    "      - run: pnpm build\n",
+  ]);
+  // The test job takes the program only from the build job of the same run.
+  assert.doesNotMatch(tests, /run-id|build-wasm|test:swift|build:swift/);
 });
 test("treats a failed GitHub API call as missing protection", async () => {
   await assert.rejects(
@@ -343,7 +508,7 @@ test("accepts the designated reviewer's approval of this environment", async () 
     ]),
   );
   await checkDeploymentGate(environment(), { ...r, requireApproval: true });
-  assert.equal(r.count(), 4);
+  assert.equal(r.count(), 5);
 });
 for (const entry of [
   { state: "approved", user: { login: "other" }, environments: [{ name: "sandbox" }] },
@@ -429,7 +594,7 @@ test("requires production approval to deploy maintenance before the schema is re
     });
     if (approved === "production") assert.equal((await run).environment, "production");
     else await assert.rejects(run, DeploymentFailure);
-    assert.equal(r.count(), 4);
+    assert.equal(r.count(), 5);
   }
 });
 

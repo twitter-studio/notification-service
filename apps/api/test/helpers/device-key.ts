@@ -1,4 +1,4 @@
-import { toBase64Url } from "../../src/security/encoding";
+import { toBase64Url } from "./encoding";
 
 /**
  * Test device key (ECDSA P-256). Use an uncompressed public point and a 64-byte r‖s signature to

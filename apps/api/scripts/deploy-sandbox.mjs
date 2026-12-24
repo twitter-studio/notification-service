@@ -9,7 +9,6 @@ import { z } from "zod";
 import {
   checkDeploymentGate,
   DeploymentFailure,
-  deploymentProgram,
   publicDeploymentMode,
 } from "./deployment-gate.mjs";
 
@@ -40,8 +39,8 @@ export function deploymentConfig(env, { publicProduction = false } = {}) {
   if (input.WORKER_NAME !== expectedWorker) throw new DeploymentFailure();
   config.name = input.WORKER_NAME;
   config.account_id = input.CLOUDFLARE_ACCOUNT_ID;
-  const isSwift = deploymentProgram(env, publicProduction) === "swift";
-  config.main = resolve(directory, isSwift ? "src/swift/index.ts" : "src/index.ts");
+  // Set the entry here so that the deployment does not depend on what the file names.
+  config.main = resolve(directory, "src/swift/index.ts");
   config.send_metrics = false;
   config.preview_urls = false;
   config.workers_dev = true;
@@ -316,9 +315,8 @@ export async function executeDeployment(
     requireApproval: true,
     publicProduction,
   });
-  // The program was downloaded from the run that the first gate found.
-  if (request.swiftRun !== undefined && request.swiftRun !== env.SWIFT_RUN)
-    throw new DeploymentFailure();
+  // The program was downloaded from the run that the first gate found. A missing value fails too.
+  if (!request.swiftRun || request.swiftRun !== env.SWIFT_RUN) throw new DeploymentFailure();
   const { config, input, origin } = deploymentConfig(env, { publicProduction });
   const publicMode = publicProduction ? publicDeploymentMode(env) : "closed";
   if (!env.CLOUDFLARE_API_TOKEN || /[\r\n]/.test(env.CLOUDFLARE_API_TOKEN))
@@ -500,7 +498,6 @@ export async function executeDeployment(
     return {
       status: publicProduction ? `public_production_${publicMode}_deployed` : "sandbox_deployed",
       sha: request.sha,
-      program: request.program,
       version,
     };
   } finally {
