@@ -51,6 +51,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const bytesOf = (text: string) => {
+  const bytes = fromBase64Url(text);
+  if (!bytes) throw new Error("Base64URL expected");
+  return bytes;
+};
 const newToken = () => toBase64Url(crypto.getRandomValues(new Uint8Array(2234)));
 const challengeFor = async (purpose: "enroll" | "session") =>
   (await issueChallenge(await challengeKeyFromEnv(env), purpose)).challenge;
@@ -109,21 +114,21 @@ describe("Enrollment with DeviceCheck", () => {
     );
     const body = await request.json<Record<string, unknown>>();
     expect(Object.keys(body).sort()).toEqual(["device_token", "timestamp", "transaction_id"]);
-    expect(body.device_token).toBe(btoa(String.fromCharCode(...fromBase64Url(token))));
+    expect(body.device_token).toBe(btoa(String.fromCharCode(...bytesOf(token))));
     expect(body.transaction_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(Math.abs(Date.now() - Number(body.timestamp))).toBeLessThan(60_000);
 
     const [scheme, jwt = ""] = (request.headers.get("Authorization") ?? "").split(" ");
     expect(scheme).toBe("Bearer");
     const [header = "", claims = "", signature = ""] = jwt.split(".");
-    const decode = (part: string) => JSON.parse(new TextDecoder().decode(fromBase64Url(part)));
+    const decode = (part: string) => JSON.parse(new TextDecoder().decode(bytesOf(part)));
     expect(decode(header)).toEqual({ alg: "ES256", kid: configuration.key_id });
     expect(decode(claims)).toEqual({ iss: configuration.team_id, iat: expect.any(Number) });
     expect(
       await crypto.subtle.verify(
         { name: "ECDSA", hash: "SHA-256" },
         signingPublicKey,
-        fromBase64Url(signature),
+        bytesOf(signature),
         new TextEncoder().encode(`${header}.${claims}`),
       ),
     ).toBe(true);
