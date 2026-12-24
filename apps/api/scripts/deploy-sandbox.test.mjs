@@ -724,19 +724,20 @@ test("rejects an invite secret, wrong database or queue, or backlog before produ
 });
 
 test("accepts the DeviceCheck key in production only as a secret", async () => {
-  for (const type of ["secret_text", "plain_text"]) {
-    const f = fixture({
-      publicProduction: true,
-      bootstrap: true,
-      mutate(url, result) {
-        if (url.pathname.endsWith("/settings"))
-          result.bindings.push({ name: "DEVICE_CHECK_KEY", type });
-      },
-    });
-    if (type === "secret_text") await executeDeployment(f.env, f);
-    else await assert.rejects(executeDeployment(f.env, f));
-    assert.equal(f.count() > 0, type === "secret_text");
-  }
+  for (const bootstrap of [true, false])
+    for (const type of ["secret_text", "plain_text"]) {
+      const f = fixture({
+        publicProduction: true,
+        bootstrap,
+        mutate(url, result) {
+          if (url.pathname.endsWith("/settings"))
+            result.bindings.push({ name: "DEVICE_CHECK_KEY", type });
+        },
+      });
+      if (type === "secret_text") await executeDeployment(f.env, f);
+      else await assert.rejects(executeDeployment(f.env, f));
+      assert.equal(f.count() > 0, type === "secret_text");
+    }
 });
 
 test("blocks initial production deployment if the queue has another consumer", async () => {

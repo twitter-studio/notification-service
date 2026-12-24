@@ -63,7 +63,7 @@ Macs have no App Attest and enroll with DeviceCheck ([ADR-0014](../docs/adr/0014
 
 To stop only these enrollments, delete the secret. Macs that are already enrolled continue to work. The deployment workflow accepts the Worker with or without it.
 
-Do not go back to a relay from before migration `0003` once Macs have enrolled, because it rejects their sessions.
+Before you revert the commit that added DeviceCheck, delete the secret. The earlier deployment workflow rejects a Worker with an unknown secret, and that includes the emergency shutdown. The earlier relay also rejects the sessions of enrolled Macs, so they get no new session until this version returns.
 
 ## D1 migration
 
@@ -73,7 +73,7 @@ For an existing database, confirm that migrations `0000` and `0001` and their ta
 
 ```sql
 SELECT COUNT(*) AS incompatible FROM installations
-WHERE attestation_state IS NULL OR attestation_state NOT IN ('pending', 'verified');
+WHERE attestation_state IS NULL OR attestation_state NOT IN ('pending', 'verified', 'device_check');
 ```
 
 Proceed only if the count is zero. If it is nonzero, stop and investigate without converting or deleting records. Record only aggregate counts for `installations`, `devices`, `sessions` and `installation_attestations`. Before resuming writes, compare those counts and require `PRAGMA foreign_key_check` to return no rows. Keep row data out of logs.

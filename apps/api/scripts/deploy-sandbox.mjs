@@ -407,7 +407,8 @@ export async function executeDeployment(
     if (bootstrap) {
       if (publicMode !== "closed") throw new DeploymentFailure();
       for (const { bindings } of snapshots) {
-        if (bindings.length !== expectedSecrets(publicProduction).length + 1)
+        const required = bindings.filter(({ name }) => !OptionalSecrets.includes(name));
+        if (required.length !== expectedSecrets(publicProduction).length + 1)
           throw new DeploymentFailure();
         checkSecrets(bindings, publicProduction);
       }
