@@ -37,16 +37,25 @@ enum SessionAttestation {
   case none
   case initial(NewAttestation, previousKeyID: String?)
   case assertion(keyID: String, previousCounter: Int64, counter: Int64)
+  /// A new DeviceCheck token that must be recorded.
+  case deviceCheck(Challenge.Consumed)
+  /// No new proof for an installation that enrolled with DeviceCheck.
+  case enrolledWithDeviceCheck
 
   /// Verifies the proof for the signed message `clientData` (ADR-0014). Throws 401 for an invalid proof, and
-  /// 428 if the installation must attest its key first.
+  /// 428 if the installation must attest its key first. The DeviceCheck token counts only without a proof.
   static func verify(
-    _ proof: AppAttestProof?, existing: StoredAttestation?, clientData: String, now: Int64,
-    _ verifier: AppAttestVerifier, _ env: Env
+    _ proof: AppAttestProof?, deviceCheckToken: String? = nil, existing: StoredAttestation?, clientData: String,
+    now: Int64, _ verifier: AppAttestVerifier, _ env: Env
   ) async throws -> SessionAttestation {
     let policy = try AppAttestPolicy(env)
     guard let proof else {
-      guard existing == nil, policy.isInviteOnly else { throw Problem.invalidCredentials }
+      // An installation with an App Attest key never goes back to a weaker proof.
+      guard existing == nil else { throw Problem.invalidCredentials }
+      if let deviceCheckToken, let deviceCheck = try DeviceCheck(env) {
+        return .deviceCheck(try await deviceCheck.verify(deviceCheckToken, policy, now: now))
+      }
+      guard policy.isInviteOnly else { throw Problem.invalidCredentials }
       return .none
     }
     guard let keyID = Base64URL.decode(proof.keyID), keyID.count == 32, let object = Base64URL.decode(proof.data)

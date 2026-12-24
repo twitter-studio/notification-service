@@ -1,5 +1,5 @@
 {
-  "originHash" : "2c30d7280fe2676ab65f3ab18a83c4b55757642f279b14958faeb31615f994b2",
+  "originHash" : "ab601eabeaa3157c31a0615d48c10f30d0302624c8695a44bba023fe19b6b25c",
   "pins" : [
     {
       "identity" : "appattest-swift",
@@ -7,6 +7,14 @@
       "location" : "https://github.com/zunda-pixel/appattest-swift.git",
       "state" : {
         "revision" : "9b66e0cd560ca48a28fbc0bee6b39d14105d3e3d"
+      }
+    },
+    {
+      "identity" : "devicecheckkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/zunda-pixel/devicecheckkit.git",
+      "state" : {
+        "revision" : "872e73df9948ae6f1cbd9b9ba5712cf6cb9382ca"
       }
     },
     {

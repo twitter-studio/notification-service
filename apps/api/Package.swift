@@ -28,6 +28,10 @@ let package = Package(
     .package(
       url: "https://github.com/zunda-pixel/appattest-swift.git",
       revision: "9b66e0cd560ca48a28fbc0bee6b39d14105d3e3d", traits: ["WebCrypto"]),
+    // Without its default trait it has no dependencies, such as jwt-kit and swift-crypto.
+    .package(
+      url: "https://github.com/zunda-pixel/devicecheckkit.git",
+      revision: "872e73df9948ae6f1cbd9b9ba5712cf6cb9382ca", traits: []),
   ],
   targets: [
     .target(
@@ -36,6 +40,7 @@ let package = Package(
         .product(name: "JavaScriptKit", package: "JavaScriptKit"),
         .product(name: "WebCrypto", package: "swift-webcrypto"),
         .product(name: "AppAttest", package: "appattest-swift"),
+        .product(name: "DeviceCheckKit", package: "devicecheckkit"),
         .product(name: "CloudflareWorkers", package: "swift-cloudflare-workers"),
       ],
       swiftSettings: settings

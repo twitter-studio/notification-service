@@ -18,3 +18,7 @@ ENROLLMENT_INVITE_CODE=
 # APNs signing keys by environment and topic (array, ADR-0011). Store them only as a Cloudflare secret. Delivery is disabled if unset.
 # [{"environment":"sandbox","topic":"<Bundle ID>","key_id":"<Key ID>","team_id":"<Team ID>","private_key":"<PKCS8 PEM>"}]
 APNS_PROVIDER_KEYS=
+
+# DeviceCheck key with which the relay asks Apple about the tokens of Macs (ADR-0014). Store it only as a Cloudflare secret. Enrollment with DeviceCheck is off if unset.
+# {"key_id":"<Key ID>","team_id":"<Team ID>","private_key":"<PKCS8 PEM>"}
+DEVICE_CHECK_KEY=

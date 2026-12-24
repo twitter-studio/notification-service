@@ -15,6 +15,7 @@ QA-001 collected physical-device evidence for normal delivery, the queue path an
 - `http_request` includes only the server-generated `request_id` and HTTP `status`. Omit the request URL, path, query, headers, body and IP.
 - `notification_accepted` includes `request_id` and `accepted` or `duplicate`. This measures relay acceptance separately from APNs delivery. Even events without destinations may be accepted.
 - `apns_response` includes only HTTP status and alert or background. APNs 200 indicates acceptance and cannot establish on-device display.
+- `device_check_response` includes only the HTTP status from Apple's DeviceCheck service.
 - `delivery_retry` includes only initial enqueue or consumer rescheduling, consumer attempt number and delay in seconds.
 - `delivery_discarded` uses fixed reasons to distinguish exhausted attempts, malformed data, expiration, lost authorization and a mismatch after device disabling or update.
 - Exclude account, installation, device, notification and APNs IDs, fingerprints, tokens, ciphertext, signing keys, JWTs, verification codes, external response bodies and exception values from new aggregates. Remove existing logs of exception names and account IDs on cleanup failures too.

@@ -84,6 +84,10 @@ describe("D1 schema", () => {
           .run(),
       ).rejects.toThrow(/CHECK/);
     }
+    for (const state of ["verified", "device_check", "pending"])
+      await env.DB.prepare("UPDATE installations SET attestation_state = ? WHERE id = ?")
+        .bind(state, account.installationId)
+        .run();
     await expect(insertDevice("staging", "active")).rejects.toThrow(/CHECK/);
     await expect(insertDevice("sandbox", "paused")).rejects.toThrow(/CHECK/);
     // Reject plaintext tokens and unversioned fingerprints.

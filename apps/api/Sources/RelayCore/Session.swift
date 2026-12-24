@@ -27,9 +27,9 @@ struct Session {
     var bindings: [D1Value] = [.text(hash.text), .integer(JavaScript.now())]
     if !policy.isInviteOnly {
       sql += """
-         AND i.attestation_state = 'verified' AND EXISTS (
+         AND (i.attestation_state = 'device_check' OR (i.attestation_state = 'verified' AND EXISTS (
           SELECT 1 FROM installation_attestations a
-          WHERE a.installation_id = i.id AND a.app_id = ?3 AND a.environment = ?4)
+          WHERE a.installation_id = i.id AND a.app_id = ?3 AND a.environment = ?4)))
         """
       bindings += [.text(policy.appID), .text(policy.environment)]
     }

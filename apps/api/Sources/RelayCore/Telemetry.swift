@@ -2,6 +2,7 @@
 package enum Telemetry {
   case attestationRejected(stage: String)
   case assertionRejected(stage: String)
+  case deviceCheckResponse(status: Int)
   case httpRequest(requestID: String, status: Int)
   case notificationAccepted(requestID: String, outcome: String)
   case apnsResponse(status: Int, kind: String)
@@ -15,6 +16,8 @@ package enum Telemetry {
       Log.object(.info, ["event": "app_attest_attestation_rejected", "stage": .string(stage)])
     case .assertionRejected(let stage):
       Log.object(.info, ["event": "app_attest_assertion_rejected", "stage": .string(stage)])
+    case .deviceCheckResponse(let status):
+      Log.object(.info, ["event": "device_check_response", "status": JSON(status)])
     case .apnsResponse(let status, let kind):
       Log.object(
         .info,
