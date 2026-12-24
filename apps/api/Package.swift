@@ -29,9 +29,7 @@ let package = Package(
       url: "https://github.com/zunda-pixel/appattest-swift.git",
       revision: "9b66e0cd560ca48a28fbc0bee6b39d14105d3e3d", traits: ["WebCrypto"]),
     // Without its default trait it has no dependencies, such as jwt-kit and swift-crypto.
-    .package(
-      url: "https://github.com/zunda-pixel/devicecheckkit.git",
-      revision: "56c934374ec4cebab51e763bbbb953fe7e744515", traits: []),
+    .package(url: "https://github.com/zunda-pixel/devicecheckkit.git", from: "0.1.0", traits: []),
   ],
   targets: [
     .target(

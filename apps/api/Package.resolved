@@ -1,5 +1,5 @@
 {
-  "originHash" : "74d59d9036ca18fc496d3a8e745705cc330501dd56d8f6fe8726dab8f45bb39c",
+  "originHash" : "c786f7cb817900c31bc3a8c922c4c1311dd7db211d6f7937aa45c83e5241ef41",
   "pins" : [
     {
       "identity" : "appattest-swift",
@@ -14,7 +14,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/zunda-pixel/devicecheckkit.git",
       "state" : {
-        "revision" : "56c934374ec4cebab51e763bbbb953fe7e744515"
+        "revision" : "14839c02f896877146c50606e7ed291b2cebb33f",
+        "version" : "0.1.0"
       }
     },
     {
