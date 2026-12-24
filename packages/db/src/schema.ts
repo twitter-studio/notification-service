@@ -236,6 +236,7 @@ export const relayUsage = sqliteTable("relay_usage", {
  * Prevent replay of signed challenges used for enrollment or session renewal. Server-signed
  * challenges need no write at issuance, keeping anonymous calls from consuming the write quota.
  * Record only used challenges and delete them after expiry in scheduled cleanup (ADR-0006).
+ * Also hold the hashes of used DeviceCheck tokens as `dc1.<hash>` (ADR-0014).
  */
 export const usedChallenges = sqliteTable(
   "used_challenges",

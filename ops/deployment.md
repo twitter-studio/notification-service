@@ -69,7 +69,7 @@ Before you revert the commit that added DeviceCheck, delete the secret. The earl
 
 Migrations `0002_restrict_installation_attestation` and `0003_device_check_enrollment` rebuild the parent table without changing the stored values. Follow the applicable maintenance and approval steps below for each environment. For a confirmed empty database during initial setup, apply the complete migration sequence together. Check that the expected tables exist and that `PRAGMA foreign_key_check` returns no rows before opening access.
 
-For an existing database, confirm that migrations `0000` and `0001` and their tables are present. Stop if anything is missing or the recorded migrations differ from the expected baseline. After stopping writers and confirming the recovery point, check the target with a read-only query.
+For an existing database, confirm that all migrations before the first pending one, at least `0000` and `0001`, and their tables are present. Stop if anything is missing or the recorded migrations differ from the expected baseline. After stopping writers and confirming the recovery point, check the target with a read-only query.
 
 ```sql
 SELECT COUNT(*) AS incompatible FROM installations

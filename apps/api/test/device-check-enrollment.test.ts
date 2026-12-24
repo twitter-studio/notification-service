@@ -153,8 +153,21 @@ describe("Enrollment with DeviceCheck", () => {
     const token = newToken();
     expect((await enroll(await newDeviceKey(), { device_check_token: token })).status).toBe(201);
     const other = await newDeviceKey();
-    expect((await enroll(other, { device_check_token: token })).status).toBe(409);
+    const reused = await enroll(other, { device_check_token: token });
+    expect(reused.status).toBe(409);
+    expect((await reused.json<{ detail: string }>()).detail).toContain("DeviceCheck token");
     expect(await stateOf(other)).toBeNull();
+  });
+
+  it("lets one of two concurrent enrollments use a token", async () => {
+    const token = newToken();
+    const devices = await Promise.all([newDeviceKey(), newDeviceKey()]);
+    const responses = await Promise.all(
+      devices.map((device) => enroll(device, { device_check_token: token })),
+    );
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const states = await Promise.all(devices.map(stateOf));
+    expect(states.filter((state) => state !== null)).toEqual(["device_check"]);
   });
 
   it("returns the same account for the same key and a new token", async () => {
@@ -306,6 +319,29 @@ describe("DeviceCheck and stronger rules", () => {
     expect((await renew(device, id)).status).toBe(401);
     expect(await stateOf(device)).toBe("verified");
     expect(requests).toEqual([]);
+  });
+
+  it("lets App Attest replace DeviceCheck and ends the earlier sessions", async () => {
+    const device = await newDeviceKey();
+    const first = await (await enroll(device, { device_check_token: newToken() })).json<Enrolled>();
+    const challenge = await challengeFor("session");
+    const message = sessionMessage(challenge, first.installation_id);
+    const test = await fixture({ clientData: new TextEncoder().encode(message) });
+    const body = {
+      installation_id: first.installation_id,
+      challenge,
+      signature: await device.sign(message),
+      app_attest: {
+        kind: "attestation",
+        key_id: toBase64Url(test.input.keyId),
+        data: toBase64Url(test.input.object),
+      },
+    };
+    const app = createApp({ appAttestVerifier: test.verifier });
+    expect((await post("/v1/sessions", body, bindings, app)).status).toBe(201);
+    expect(await stateOf(device)).toBe("verified");
+    expect(await sessionOf(first.session.token)).toBeNull();
+    expect((await renew(device, first.installation_id)).status).toBe(401);
   });
 
   it("does not check the token if the App Attest proof is invalid", async () => {

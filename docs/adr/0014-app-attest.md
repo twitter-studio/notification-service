@@ -29,10 +29,10 @@ AUTH-003 binds Apple verification to enrollment, which previously required only 
 `APP_ATTEST_POLICY` specifies mode, appId and environment. Fail closed on invalid configuration. Ignore build numbers so app updates alone require no Worker redeployment.
 
 - `invite_only` is the sandbox rollout mode. Enrollment also requires a valid invitation code. Environments unable to produce proof, such as Simulator, may enroll as pending. Never fall back to the invitation code on invalid proof. Verified enrollments cannot omit proof.
-- `required` is the public mode. Require verified enrollment without an invitation code. Reject enrollment from Simulator, unsupported devices or during an Apple outage. Reject existing pending bearer tokens too. Promote pending installations through session renewal with initial attestation. Never trust a client's `not_supported` claim.
+- `required` is the public mode. Require verified enrollment without an invitation code. Reject enrollment from Simulator, unsupported devices or during an Apple outage, except with [DeviceCheck](#devicecheck-for-mac-2026-12-24). Reject existing pending bearer tokens too. Promote pending installations through session renewal with initial attestation. Never trust a client's `not_supported` claim.
 - Keep keys separate by environment. The App ID prefix may differ from the Team ID. Check the [Tweetbox App ID](0016-tweetbox.md) against Apple Developer and the signed app's entitlement.
 - On iOS, store the App Attest key ID with the installation key in Keychain using ThisDeviceOnly. Serialize requests to preserve assertion generation and transmission order. On Apple's serverUnavailable, retry with the same key and clientDataHash. Avoid regenerating keys per request. Treat a reinstall as a new identity.
-- Exclude fraud metric retrieval and refresh. Sending receipts to Apple and managing a DeviceCheck signing secret require a separate operational decision. Never reuse the current topic-specific APNs key.
+- Exclude fraud metric retrieval and refresh. Sending receipts to Apple requires a separate operational decision. Never reuse the current topic-specific APNs key.
 
 ## DeviceCheck for Mac (2026-12-24)
 

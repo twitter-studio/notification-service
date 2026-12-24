@@ -79,6 +79,7 @@ enum Enrollment {
     } catch where isUniqueViolation(error, "installation_attestations.key_id") {
       throw Problem.invalidCredentials
     } catch where isUniqueViolation(error, "used_challenges.nonce") {
+      if case .deviceCheck = attestation { throw Problem.usedChallengeOrToken }
       throw Problem.usedChallenge
     } catch where isUniqueViolation(error, "installations.public_key") {
       // This key belongs to a revoked installation or disabled account. Account deletion removes
@@ -168,6 +169,8 @@ extension Problem {
   static let deliveryPaused = Problem(503, "Service Unavailable", headers: [.retryAfter: "900"])
   static let inactiveInstallation = Problem(401, "Unauthorized", "The installation is not active.")
   static let usedChallenge = Problem(409, "Conflict", "The challenge has already been used.")
+  static let usedChallengeOrToken = Problem(
+    409, "Conflict", "The challenge or DeviceCheck token has already been used.")
 }
 
 extension JSON {

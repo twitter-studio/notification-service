@@ -15,7 +15,9 @@ struct DeviceCheck {
 
   /// Nil if `DEVICE_CHECK_KEY` is unset, which turns enrollment with DeviceCheck off.
   init?(_ env: Env) throws {
-    guard let text = try? env.string("DEVICE_CHECK_KEY"), !text.isEmpty else { return nil }
+    guard let text = try? env.string("DEVICE_CHECK_KEY"), text.utf8.contains(where: { $0 > 0x20 }) else {
+      return nil
+    }
     let isID = { (byte: UInt8) in isDigit(byte) || (0x41...0x5A).contains(byte) }
     guard let object = try? JSON.parse(text).object, object.keys.count == 3,
       let keyID = object["key_id"]?.string, keyID.matches(10...10, isID),
