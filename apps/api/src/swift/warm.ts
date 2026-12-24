@@ -174,6 +174,7 @@ function fakeDatabase(device: object, steps: string[]) {
   const installation = {
     account_id: id,
     public_key: publicKey,
+    attestation_state: "verified",
     key_id: secret,
     attested_key: publicKey,
     counter: 0,

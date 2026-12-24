@@ -114,6 +114,8 @@ const ExpectedSecrets = [
   "DEVICE_TOKEN_KEYS",
   "ENROLLMENT_INVITE_CODE",
 ];
+// Enrollment with DeviceCheck is off without this secret (ADR-0014).
+const OptionalSecrets = ["DEVICE_CHECK_KEY"];
 function expectedSecrets(publicProduction) {
   return publicProduction
     ? ExpectedSecrets.filter((name) => name !== "ENROLLMENT_INVITE_CODE")
@@ -130,7 +132,9 @@ function checkSecrets(bindings, publicProduction) {
       bindings.some(
         (binding) =>
           binding.name === "ENROLLMENT_INVITE_CODE" ||
-          (binding.type === "secret_text" && !expected.includes(binding.name)),
+          (OptionalSecrets.includes(binding.name) && binding.type !== "secret_text") ||
+          (binding.type === "secret_text" &&
+            ![...expected, ...OptionalSecrets].includes(binding.name)),
       ))
   )
     throw new DeploymentFailure();
@@ -403,7 +407,8 @@ export async function executeDeployment(
     if (bootstrap) {
       if (publicMode !== "closed") throw new DeploymentFailure();
       for (const { bindings } of snapshots) {
-        if (bindings.length !== expectedSecrets(publicProduction).length + 1)
+        const required = bindings.filter(({ name }) => !OptionalSecrets.includes(name));
+        if (required.length !== expectedSecrets(publicProduction).length + 1)
           throw new DeploymentFailure();
         checkSecrets(bindings, publicProduction);
       }

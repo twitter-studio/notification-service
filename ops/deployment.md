@@ -53,15 +53,27 @@ In each environment, confirm all senders include the app-issued `route_id` UUID 
 
 Verify that the relay and retry consumer support [follower display names and profile images](../docs/adr/0009-relay-notifications.md) before enabling these fields on the user's Worker. Keep that support in any rollback version. A follow may include a username alone alongside the required route. Use a follow with profile details to check profile display. The Worker connection test always shows generic text.
 
+### Enrollment with DeviceCheck
+
+Macs have no App Attest and enroll with DeviceCheck ([ADR-0014](../docs/adr/0014-app-attest.md)). It is off until the owner sets the secret.
+
+1. Apply migration `0003_device_check_enrollment` and deploy the relay that supports it, in that order. The earlier relay works with the new table.
+2. Create a key with only DeviceCheck enabled in Apple Developer. Store `{"key_id":"…","team_id":"…","private_key":"…"}` as the Cloudflare secret `DEVICE_CHECK_KEY` of the target Worker. Never duplicate it in GitHub.
+3. Enroll a Mac with a TestFlight build. Check Workers Logs for `device_check_response` with status 200. Status 401 or 403 means that Apple refuses the key.
+
+To stop only these enrollments, delete the secret. Macs that are already enrolled continue to work. The deployment workflow accepts the Worker with or without it.
+
+Before you revert the commit that added DeviceCheck, delete the secret. The earlier deployment workflow rejects a Worker with an unknown secret, and that includes the emergency shutdown. The earlier relay also rejects the sessions of enrolled Macs, so they get no new session until this version returns.
+
 ## D1 migration
 
-Migration `0002_restrict_installation_attestation` rebuilds the parent table without changing the stored values. Follow the applicable maintenance and approval steps below for each environment. For a confirmed empty database during initial setup, apply the complete migration sequence together. Check that the expected tables exist and that `PRAGMA foreign_key_check` returns no rows before opening access.
+Migrations `0002_restrict_installation_attestation` and `0003_device_check_enrollment` rebuild the parent table without changing the stored values. Follow the applicable maintenance and approval steps below for each environment. For a confirmed empty database during initial setup, apply the complete migration sequence together. Check that the expected tables exist and that `PRAGMA foreign_key_check` returns no rows before opening access.
 
-For an existing database, confirm that migrations `0000` and `0001` and their tables are present. Stop if anything is missing or the recorded migrations differ from the expected baseline. After stopping writers and confirming the recovery point, check the target with a read-only query.
+For an existing database, confirm that all migrations before the first pending one, at least `0000` and `0001`, and their tables are present. Stop if anything is missing or the recorded migrations differ from the expected baseline. After stopping writers and confirming the recovery point, check the target with a read-only query.
 
 ```sql
 SELECT COUNT(*) AS incompatible FROM installations
-WHERE attestation_state IS NULL OR attestation_state NOT IN ('pending', 'verified');
+WHERE attestation_state IS NULL OR attestation_state NOT IN ('pending', 'verified', 'device_check');
 ```
 
 Proceed only if the count is zero. If it is nonzero, stop and investigate without converting or deleting records. Record only aggregate counts for `installations`, `devices`, `sessions` and `installation_attestations`. Before resuming writes, compare those counts and require `PRAGMA foreign_key_check` to return no rows. Keep row data out of logs.

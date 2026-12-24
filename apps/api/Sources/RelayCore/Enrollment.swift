@@ -4,7 +4,7 @@ import CloudflareWorkers
 enum Enrollment {
   private struct Body {
     let challenge, publicKey, signature: String
-    let inviteCode: String?
+    let inviteCode, deviceCheckToken: String?
     let proof: AppAttestProof?
 
     init(_ json: JSON) throws {
@@ -13,6 +13,9 @@ enum Enrollment {
       signature = try json.string("signature", maximum: 128)
       inviteCode = json["invite_code"] == nil ? nil : try json.string("invite_code", maximum: 256)
       proof = try AppAttestProof(json["app_attest"])
+      deviceCheckToken =
+        json["device_check_token"] == nil
+        ? nil : try json.string("device_check_token", maximum: DeviceCheck.maximumTokenLength)
     }
   }
 
@@ -37,7 +40,8 @@ enum Enrollment {
     let installations = Installations(database: try env.d1(.main))
     let existing = try await installations.find(publicKey: body.publicKey)
     let attestation = try await SessionAttestation.verify(
-      body.proof, existing: existing?.installation?.attestation, clientData: message, now: now, verifier, env)
+      body.proof, deviceCheckToken: body.deviceCheckToken, existing: existing?.installation?.attestation,
+      clientData: message, now: now, verifier, env)
     let relaySecret = try await BearerToken(.relay)
     let session = try await NewSession(now: now)
     do {
@@ -45,10 +49,8 @@ enum Enrollment {
       if let existing, let installation = existing.installation {
         enrolled = .init(accountID: installation.accountID, installationID: existing.id, relayCredentialID: nil)
       } else {
-        var new: NewAttestation?
-        if case .initial(let value, _) = attestation { new = value }
         enrolled = try await installations.enroll(
-          publicKey: body.publicKey, attestation: new, relaySecret: relaySecret.hash, challenge: challenge,
+          publicKey: body.publicKey, attestation: attestation, relaySecret: relaySecret.hash, challenge: challenge,
           session: session, now: now)
       }
       if let relayCredentialID = enrolled.relayCredentialID {
@@ -77,6 +79,7 @@ enum Enrollment {
     } catch where isUniqueViolation(error, "installation_attestations.key_id") {
       throw Problem.invalidCredentials
     } catch where isUniqueViolation(error, "used_challenges.nonce") {
+      if case .deviceCheck = attestation { throw Problem.usedChallengeOrToken }
       throw Problem.usedChallenge
     } catch where isUniqueViolation(error, "installations.public_key") {
       // This key belongs to a revoked installation or disabled account. Account deletion removes
@@ -135,8 +138,13 @@ enum SessionRenewal {
     // Count only verified signatures so others cannot exhaust the quota.
     try await enforceRateLimit(env, "INSTALLATION_RATE_LIMITER", key: "installation:\(installationID)")
 
-    let attestation = try await SessionAttestation.verify(
-      proof, existing: installation.attestation, clientData: message, now: now, verifier, env)
+    let attestation: SessionAttestation
+    if proof == nil, installation.isEnrolledWithDeviceCheck {
+      attestation = .enrolledWithDeviceCheck
+    } else {
+      attestation = try await SessionAttestation.verify(
+        proof, existing: installation.attestation, clientData: message, now: now, verifier, env)
+    }
     let session = try await NewSession(now: now)
     do {
       guard
@@ -161,6 +169,8 @@ extension Problem {
   static let deliveryPaused = Problem(503, "Service Unavailable", headers: [.retryAfter: "900"])
   static let inactiveInstallation = Problem(401, "Unauthorized", "The installation is not active.")
   static let usedChallenge = Problem(409, "Conflict", "The challenge has already been used.")
+  static let usedChallengeOrToken = Problem(
+    409, "Conflict", "The challenge or DeviceCheck token has already been used.")
 }
 
 extension JSON {

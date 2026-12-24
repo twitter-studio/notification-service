@@ -23,6 +23,7 @@ struct NewSession {
 
 struct ActiveInstallation {
   let accountID, publicKey: String
+  let isEnrolledWithDeviceCheck: Bool
   let attestation: StoredAttestation?
 }
 
@@ -36,7 +37,8 @@ struct Installations {
   /// An installation that is not revoked, on an active account.
   func active(_ id: String) async throws -> ActiveInstallation? {
     let sql = """
-      SELECT i.account_id, i.public_key, a.key_id, a.public_key AS attested_key, a.counter, a.app_id, a.environment
+      SELECT i.account_id, i.public_key, i.attestation_state, a.key_id, a.public_key AS attested_key, a.counter,
+        a.app_id, a.environment
       FROM installations i
       LEFT JOIN installation_attestations a ON a.installation_id = i.id
       INNER JOIN notification_accounts n ON n.id = i.account_id
@@ -50,7 +52,8 @@ struct Installations {
         environment: try row.required("environment"), counter: try row.requiredInteger("counter"))
     }
     return ActiveInstallation(
-      accountID: try row.required("account_id"), publicKey: try row.required("public_key"), attestation: attestation)
+      accountID: try row.required("account_id"), publicKey: try row.required("public_key"),
+      isEnrolledWithDeviceCheck: try row.required("attestation_state") == "device_check", attestation: attestation)
   }
 
   /// `installation` is nil if the key belongs to a revoked installation or an inactive account.
@@ -69,11 +72,19 @@ struct Installations {
   /// Creates the account, installation, relay credential, and session in one transaction. If the same
   /// key was enrolled meanwhile, returns that installation.
   func enroll(
-    publicKey: String, attestation: NewAttestation?, relaySecret: BearerToken.Hash, challenge: Challenge.Consumed,
+    publicKey: String, attestation: SessionAttestation, relaySecret: BearerToken.Hash, challenge: Challenge.Consumed,
     session: NewSession, now: Int64
   ) async throws -> Created {
     let accountID = JavaScript.randomUUID(), installationID = JavaScript.randomUUID()
     let relayCredentialID = JavaScript.randomUUID()
+    let state: String
+    switch attestation {
+    case .initial: state = "verified"
+    case .deviceCheck: state = "device_check"
+    case .none: state = "pending"
+    // These belong to an installation that exists.
+    case .assertion, .enrolledWithDeviceCheck: throw Problem.invalidCredentials
+    }
     // Record the challenge first so UNIQUE rejects a replay before creating anything.
     var statements = [
       Self.consume(challenge),
@@ -87,11 +98,12 @@ struct Installations {
           .text(installationID),
           .text(accountID),
           .text(publicKey),
-          .text(attestation == nil ? "pending" : "verified"),
+          .text(state),
           .integer(now),
         ]),
     ]
-    if let attestation {
+    if case .deviceCheck(let token) = attestation { statements.insert(Self.consume(token), at: 1) }
+    if case .initial(let attestation, _) = attestation {
       statements.append(
         D1Statement(
           """
@@ -164,7 +176,8 @@ struct Installations {
           .integer(now),
           .integer(session.expiresAt),
         ]))
-    if case .initial = attestation {
+    switch attestation {
+    case .initial, .deviceCheck:
       statements.append(
         D1Statement(
           """
@@ -172,6 +185,7 @@ struct Installations {
           WHERE installation_id = ?1 AND account_id = ?2 AND id <> ?3
             AND EXISTS (SELECT 1 FROM sessions WHERE id = ?3)
           """, installation + [.text(id)]))
+    case .none, .assertion, .enrolledWithDeviceCheck: break
     }
     statements += [
       D1Statement(
@@ -212,6 +226,24 @@ struct Installations {
           UPDATE installations SET last_used_at = last_used_at
           WHERE id = ?1 AND account_id = ?2 AND attestation_state = 'pending' AND \(active)
             AND NOT EXISTS (SELECT 1 FROM installation_attestations WHERE installation_id = ?1)
+          """, installation)
+      ]
+    case .deviceCheck(let token):
+      return [
+        consume(token),
+        D1Statement(
+          """
+          UPDATE installations SET attestation_state = 'device_check'
+          WHERE id = ?1 AND account_id = ?2 AND attestation_state IN ('pending', 'device_check') AND \(active)
+            AND NOT EXISTS (SELECT 1 FROM installation_attestations WHERE installation_id = ?1)
+          """, installation),
+      ]
+    case .enrolledWithDeviceCheck:
+      return [
+        D1Statement(
+          """
+          UPDATE installations SET last_used_at = last_used_at
+          WHERE id = ?1 AND account_id = ?2 AND attestation_state = 'device_check' AND \(active)
           """, installation)
       ]
     case .assertion(let keyID, let previousCounter, let counter):

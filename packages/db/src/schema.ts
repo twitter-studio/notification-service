@@ -44,8 +44,9 @@ export const installations = sqliteTable(
     // Enforce uniqueness to prevent re-enrollment with the same public key from creating a second
     // account.
     publicKey: text("public_key").notNull().unique(),
-    // Device attestation result (App Attest). AUTH-001 defines the values.
-    attestationState: text("attestation_state", { enum: ["pending", "verified"] })
+    // How the installation proved that it is the app (ADR-0014). `verified` means App Attest, and
+    // `device_check` the weaker DeviceCheck.
+    attestationState: text("attestation_state", { enum: ["pending", "verified", "device_check"] })
       .notNull()
       .default("pending"),
     createdAt: timestamp("created_at").notNull().default(now),
@@ -55,7 +56,10 @@ export const installations = sqliteTable(
     lastUsedAt: timestamp("last_used_at").notNull().default(now),
   },
   (t) => [
-    check("installations_attestation_state", sql`${t.attestationState} IN ('pending', 'verified')`),
+    check(
+      "installations_attestation_state",
+      sql`${t.attestationState} IN ('pending', 'verified', 'device_check')`,
+    ),
     index("idx_installations_account").on(t.accountId),
     // v1 permits one active installation per account (ADR-0001 §2).
     uniqueIndex("installations_one_active_per_account")
@@ -232,6 +236,7 @@ export const relayUsage = sqliteTable("relay_usage", {
  * Prevent replay of signed challenges used for enrollment or session renewal. Server-signed
  * challenges need no write at issuance, keeping anonymous calls from consuming the write quota.
  * Record only used challenges and delete them after expiry in scheduled cleanup (ADR-0006).
+ * Also hold the hashes of used DeviceCheck tokens as `dc1.<hash>` (ADR-0014).
  */
 export const usedChallenges = sqliteTable(
   "used_challenges",

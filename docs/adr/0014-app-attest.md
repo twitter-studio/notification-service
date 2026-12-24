@@ -29,10 +29,27 @@ AUTH-003 binds Apple verification to enrollment, which previously required only 
 `APP_ATTEST_POLICY` specifies mode, appId and environment. Fail closed on invalid configuration. Ignore build numbers so app updates alone require no Worker redeployment.
 
 - `invite_only` is the sandbox rollout mode. Enrollment also requires a valid invitation code. Environments unable to produce proof, such as Simulator, may enroll as pending. Never fall back to the invitation code on invalid proof. Verified enrollments cannot omit proof.
-- `required` is the public mode. Require verified enrollment without an invitation code. Reject enrollment from Simulator, unsupported devices or during an Apple outage. Reject existing pending bearer tokens too. Promote pending installations through session renewal with initial attestation. Never trust a client's `not_supported` claim.
+- `required` is the public mode. Require verified enrollment without an invitation code. Reject enrollment from Simulator, unsupported devices or during an Apple outage, except with [DeviceCheck](#devicecheck-for-mac-2026-12-24). Reject existing pending bearer tokens too. Promote pending installations through session renewal with initial attestation. Never trust a client's `not_supported` claim.
 - Keep keys separate by environment. The App ID prefix may differ from the Team ID. Check the [Tweetbox App ID](0016-tweetbox.md) against Apple Developer and the signed app's entitlement.
 - On iOS, store the App Attest key ID with the installation key in Keychain using ThisDeviceOnly. Serialize requests to preserve assertion generation and transmission order. On Apple's serverUnavailable, retry with the same key and clientDataHash. Avoid regenerating keys per request. Treat a reinstall as a new identity.
-- Exclude fraud metric retrieval and refresh. Sending receipts to Apple and managing a DeviceCheck signing secret require a separate operational decision. Never reuse the current topic-specific APNs key.
+- Exclude fraud metric retrieval and refresh. Sending receipts to Apple requires a separate operational decision. Never reuse the current topic-specific APNs key.
+
+## DeviceCheck for Mac (2026-12-24)
+
+App Attest does not exist on Mac. `DCAppAttestService.isSupported` is always false there, and no entitlement changes that. With `required`, the macOS app could therefore never enroll. The owner decided to accept DeviceCheck as another proof for enrollment.
+
+- The app sends `device_check_token`, a new token of `DCDevice` in Base64URL, only with an enrollment without `app_attest`. The relay asks Apple's `validate_device_token` about it, after it has checked the challenge and the installation key signature.
+- **This weakens the requirement for every platform.** A token does not say whether it comes from a Mac or an iPhone, so whoever can obtain one can enroll without App Attest. Apple confirms only that the token comes from an app of the team on an Apple device. The token is not bound to the challenge or the installation key either, so a stolen, unused token enrolls another key.
+- App Attest limits enrollment by scripts, which would exhaust the D1 quota for everyone (ADR-0009). A token for each enrollment and the existing rate limits still serve that purpose. DeviceCheck gives no protection beyond it. Proof of owning an APNs token does not depend on either (ADR-0008).
+- A token enrolls once. Record its SHA-256 as `dc1.<hash>` in `used_challenges`, in the batch that creates the account. Apple calls tokens single-use but validates them again for an unstated time, so keep the hash for 7 days. A token that stays valid longer could enroll again, and so could one whose bytes can be changed without Apple noticing. Apple documents neither. Check with a real token that Apple refuses one with an extra byte.
+- Store `attestation_state=device_check`. Later sessions need only the signature of the installation key, so existing Macs keep working while Apple or the key is unavailable.
+- Never accept DeviceCheck for an installation that has an App Attest key. An invalid App Attest proof fails without looking at the token. App Attest can replace DeviceCheck.
+- `DEVICE_CHECK_KEY` is a Cloudflare secret with exactly `key_id`, `team_id` and `private_key`. Use a key for DeviceCheck only, not the APNs key. **Without the secret, enrollment with DeviceCheck is off** and everything else is unchanged. Deleting it is the way to stop such enrollments.
+- Return 401 if Apple refuses the token (400), and 503 for every other answer than 200, for a timeout of 10 seconds, and for an unusable key. Log only Apple's status. `invite_only` never falls back to the invitation after a refused token.
+- Only the limit per client address bounds the requests to Apple, 20 per minute. Many sources could therefore make Apple throttle the key. New Macs would then get 503, and nothing else would change.
+- `policy.environment` selects Apple's development or production host. Apple does not document which builds belong to which. We assume development signing for the first and TestFlight and the App Store for the second. This needs a check with real builds.
+
+Rejected alternatives: keeping an invitation code for Macs would bring back a shared secret in production. AppTransaction of StoreKit gives a signature that can be copied to other installations.
 
 ## Verification and deployment gates
 

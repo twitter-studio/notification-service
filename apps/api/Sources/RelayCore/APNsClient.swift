@@ -174,7 +174,7 @@ final class APNsClient {
     return "\(message).\(Base64URL.encode(try await key.signature(for: Array(message.utf8))))"
   }
 
-  private static func der(ofPEM pem: String) -> [UInt8]? {
+  static func der(ofPEM pem: String) -> [UInt8]? {
     let isSpace = { (byte: UInt8) in byte == 0x20 || (0x09...0x0D).contains(byte) }
     var bytes = Array(pem.utf8)[...]
     while let last = bytes.last, isSpace(last) { bytes.removeLast() }

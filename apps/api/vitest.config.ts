@@ -31,6 +31,7 @@ export default defineConfig(async () => {
               environment: "development",
             }),
             APNS_PROVIDER_KEYS: "",
+            DEVICE_CHECK_KEY: "",
             // Test keys only. Keep real keys in Cloudflare secrets (ADR-0005).
             DEVICE_TOKEN_KEYS: JSON.stringify({
               current: "test-1",

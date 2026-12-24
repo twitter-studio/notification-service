@@ -1056,6 +1056,66 @@ exports[`Request bodies > of enroll (0) follow the schema 1`] = `
     "app_attest.data: "😀😀😀😀😀😀😀😀😀 (174768)",
     413,
   ],
+  [
+    "no device_check_token",
+    201,
+  ],
+  [
+    "device_check_token: null (4)",
+    422,
+  ],
+  [
+    "device_check_token: 1 (1)",
+    422,
+  ],
+  [
+    "device_check_token: true (4)",
+    422,
+  ],
+  [
+    "device_check_token: "" (2)",
+    201,
+  ],
+  [
+    "device_check_token: "\\u0000" (8)",
+    201,
+  ],
+  [
+    "device_check_token: "é" (3)",
+    201,
+  ],
+  [
+    "device_check_token: [] (2)",
+    422,
+  ],
+  [
+    "device_check_token: {} (2)",
+    422,
+  ],
+  [
+    "device_check_token: "aaaaaaaaa (8193)",
+    201,
+  ],
+  [
+    "device_check_token: "😀😀😀😀😀😀😀😀😀 (16384)",
+    201,
+  ],
+  [
+    "device_check_token: "aaaaaaaaa (8194)",
+    201,
+  ],
+  [
+    "device_check_token: "😀😀😀😀😀😀😀😀😀 (16386)",
+    201,
+  ],
+  [
+    "device_check_token: "aaaaaaaaa (8195)",
+    422,
+  ],
+  [
+    "device_check_token: "😀😀😀😀😀😀😀😀😀 (16388)",
+    422,
+  ],
 ]
 `;
 
