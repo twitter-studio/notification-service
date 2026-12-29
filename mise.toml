@@ -1,4 +1,4 @@
 [tools]
 # Match node-version in ci.yml.
-node = "26.13.0"
+node = "26.15.1"
 pnpm = "11.28.10"

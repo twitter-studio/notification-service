@@ -70,7 +70,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26.13.0
+          node-version: 26.15.1
       - id: gate
         name: Verify environment protection and the CI and Swift runs for the same SHA
         env:
@@ -89,7 +89,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26.13.0
+          node-version: 26.15.1
           # No cache, because other jobs on main could write it and this job holds credentials.
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
