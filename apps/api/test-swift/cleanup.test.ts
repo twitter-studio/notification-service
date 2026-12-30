@@ -247,8 +247,8 @@ describe.each(versions)("Abandoned accounts in %s", (version) => {
     const pages: unknown[] = [];
     const { DB, queries } = database({
       after: ({ sql, values }) => {
-        // The row to continue after comes before the size of the page.
-        if (/^\s*SELECT rowid, id FROM notification_accounts/.test(sql)) pages.push(values.at(-2));
+        // The row to continue after is the first value.
+        if (/^\s*SELECT rowid, id FROM notification_accounts/.test(sql)) pages.push(values[0]);
       },
     });
     const active = async () =>
@@ -321,8 +321,8 @@ describe.each(versions)("Stale devices in %s", (version) => {
     const pages: unknown[] = [];
     const { DB } = database({
       after: ({ sql, values }) => {
-        // The row to continue after is the last value.
-        if (/^\s*SELECT.*FROM devices WHERE rowid > \?4/s.test(sql)) pages.push(values.at(-1));
+        // The row to continue after is the first value.
+        if (/^\s*SELECT.*FROM devices WHERE rowid > \?/s.test(sql)) pages.push(values[0]);
       },
     });
 

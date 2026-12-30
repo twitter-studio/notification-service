@@ -40,11 +40,11 @@ enum RelayCredentials {
     guard id.isUUID else { throw Problem.invalidBody }
     try await enforceRateLimit(
       env, "INSTALLATION_RATE_LIMITER", key: "relay-credential-revoke:\(session.installationID)")
-    let result = try await env.d1(.main).run(SQLStatement(
-      rawSQL: """
-      UPDATE relay_credentials SET revoked_at = ?3
-      WHERE id = ?1 AND account_id = ?2 AND revoked_at IS NULL RETURNING id
-      """, [.text(id), .text(session.accountID), .integer(JavaScript.now())]))
+    let result = try await env.d1(.main).run(
+      """
+      UPDATE relay_credentials SET revoked_at = \(JavaScript.now())
+      WHERE id = \(id) AND account_id = \(session.accountID) AND revoked_at IS NULL RETURNING id
+      """)
     guard !result.rows.isEmpty else { throw Problem(404, "Not Found") }
     return Response(status: .noContent)
   }
@@ -56,30 +56,26 @@ enum RelayCredentials {
     _ database: D1Database
   ) async throws -> String? {
     // Both statements have the same condition, so the account never loses its only credential.
-    let isAllowed = """
+    let isAllowed: SQLStatement = """
       EXISTS (
         SELECT 1 FROM installations
         INNER JOIN notification_accounts ON notification_accounts.id = installations.account_id
-        WHERE installations.id = ?2 AND installations.account_id = ?1
+        WHERE installations.id = \(session.installationID) AND installations.account_id = \(session.accountID)
           AND installations.revoked_at IS NULL AND notification_accounts.state = 'active')
-      AND (SELECT count(*) FROM relay_credentials WHERE account_id = ?1 AND created_at > ?3) < ?4
+      AND (
+        SELECT count(*) FROM relay_credentials
+        WHERE account_id = \(session.accountID) AND created_at > \(now - 60 * 60 * 1000)) < \(maximumPerHour)
       """
-    let bindings: [SQLValue] = [
-      .text(session.accountID),
-      .text(session.installationID),
-      .integer(now - 60 * 60 * 1000),
-      .integer(maximumPerHour),
-    ]
     let results = try await database.batch([
       Installations.consume(challenge),
-      SQLStatement(
-        rawSQL: "UPDATE relay_credentials SET revoked_at = ?5 WHERE account_id = ?1 AND revoked_at IS NULL AND \(isAllowed)",
-        bindings + [.integer(now)]),
-      SQLStatement(
-        rawSQL: """
-        INSERT INTO relay_credentials (id, account_id, secret_hash, created_at)
-        SELECT ?5, ?1, ?6, ?7 WHERE \(isAllowed) RETURNING id
-        """, bindings + [.text(JavaScript.randomUUID()), .text(hash.text), .integer(now)]),
+      """
+      UPDATE relay_credentials SET revoked_at = \(now)
+      WHERE account_id = \(session.accountID) AND revoked_at IS NULL AND \(isAllowed)
+      """,
+      """
+      INSERT INTO relay_credentials (id, account_id, secret_hash, created_at)
+      SELECT \(JavaScript.randomUUID()), \(session.accountID), \(hash.text), \(now) WHERE \(isAllowed) RETURNING id
+      """,
     ])
     return try results[2].rows.first?.required("id")
   }

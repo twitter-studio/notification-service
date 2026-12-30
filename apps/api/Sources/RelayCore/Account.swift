@@ -7,11 +7,11 @@ enum Account {
     let session = try await Session.require(request, env)
     let results = try await env.d1(.main).batch([
       Device.statement(for: session),
-      SQLStatement(
-        rawSQL: """
-        SELECT id, expires_at FROM relay_credentials
-        WHERE account_id = ?1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?2) LIMIT 1
-        """, [.text(session.accountID), .integer(JavaScript.now())]),
+      """
+      SELECT id, expires_at FROM relay_credentials
+      WHERE account_id = \(session.accountID) AND revoked_at IS NULL
+        AND (expires_at IS NULL OR expires_at > \(JavaScript.now())) LIMIT 1
+      """,
     ])
     let device = try Device(results[0])
     var credential = JSON.null
@@ -43,24 +43,24 @@ enum Account {
     return Response(status: .noContent)
   }
 
-  /// What belongs to the account ?1, children before parents, because foreign keys do not cascade (ADR-0004).
+  /// What belongs to the account, children before parents, because foreign keys do not cascade (ADR-0004).
   /// Add a condition with `AND`.
-  static let deleteChildren: [String] = {
-    let installations = "SELECT id FROM installations WHERE account_id = ?1"
+  static func deleteChildren(of accountID: String) -> [SQLStatement] {
+    let installations: SQLStatement = "SELECT id FROM installations WHERE account_id = \(accountID)"
     return [
-      "DELETE FROM delivery_dedup WHERE account_id = ?1",
-      "DELETE FROM relay_usage WHERE account_id = ?1",
+      "DELETE FROM delivery_dedup WHERE account_id = \(accountID)",
+      "DELETE FROM relay_usage WHERE account_id = \(accountID)",
       """
       DELETE FROM device_verifications
       WHERE device_id IN (SELECT id FROM devices WHERE installation_id IN (\(installations)))
       """,
       "DELETE FROM devices WHERE installation_id IN (\(installations))",
-      "DELETE FROM relay_credentials WHERE account_id = ?1",
-      "DELETE FROM sessions WHERE account_id = ?1",
+      "DELETE FROM relay_credentials WHERE account_id = \(accountID)",
+      "DELETE FROM sessions WHERE account_id = \(accountID)",
       "DELETE FROM installation_attestations WHERE installation_id IN (\(installations))",
-      "DELETE FROM installations WHERE account_id = ?1",
+      "DELETE FROM installations WHERE account_id = \(accountID)",
     ]
-  }()
+  }
 
   /// Consumes the challenge, checks the installation again, and removes the secrets in one transaction.
   /// Keeps the account row, marked as deleted.
@@ -68,19 +68,17 @@ enum Account {
     _ session: Session, _ challenge: Challenge.Consumed, now: Int64, _ database: D1Database
   ) async throws -> Bool {
     // Marking the account first keeps a revoked installation from removing anything.
-    let statements = [
+    let statements: [SQLStatement] = [
       Installations.consume(challenge),
-      SQLStatement(
-        rawSQL: """
-        UPDATE notification_accounts SET state = 'deleted', deleted_at = ?3
-        WHERE id = ?1 AND state = 'active' AND EXISTS (
-          SELECT 1 FROM installations WHERE id = ?2 AND account_id = ?1 AND revoked_at IS NULL)
-        RETURNING id
-        """, [.text(session.accountID), .text(session.installationID), .integer(now)]),
-    ] + deleteChildren.map { sql in
-      SQLStatement(
-        rawSQL: "\(sql) AND EXISTS (SELECT 1 FROM notification_accounts WHERE id = ?1 AND state = 'deleted')",
-        [.text(session.accountID)])
+      """
+      UPDATE notification_accounts SET state = 'deleted', deleted_at = \(now)
+      WHERE id = \(session.accountID) AND state = 'active' AND EXISTS (
+        SELECT 1 FROM installations
+        WHERE id = \(session.installationID) AND account_id = \(session.accountID) AND revoked_at IS NULL)
+      RETURNING id
+      """,
+    ] + deleteChildren(of: session.accountID).map { sql in
+      "\(sql) AND EXISTS (SELECT 1 FROM notification_accounts WHERE id = \(session.accountID) AND state = 'deleted')"
     }
     return try await !database.batch(statements)[1].rows.isEmpty
   }
