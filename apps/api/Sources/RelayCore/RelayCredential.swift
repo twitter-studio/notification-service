@@ -30,11 +30,12 @@ struct RelayCredential {
       """
       SELECT c.id, c.account_id FROM relay_credentials c
       INNER JOIN notification_accounts n ON n.id = c.account_id
-      WHERE c.secret_hash = ?1 AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > ?2)
+      WHERE c.secret_hash = \(hash.text) AND c.revoked_at IS NULL
+        AND (c.expires_at IS NULL OR c.expires_at > \(now))
         AND n.state = 'active' AND EXISTS (
           SELECT 1 FROM installations i WHERE i.account_id = c.account_id AND i.revoked_at IS NULL)
       LIMIT 1
-      """, [.text(hash.text), .integer(now)])
+      """)
     guard let row = result.rows.first else { return nil }
     return RelayCredential(id: try row.required("id"), accountID: try row.required("account_id"))
   }
@@ -45,11 +46,12 @@ struct RelayCredential {
       """
       SELECT c.id FROM relay_credentials c
       INNER JOIN notification_accounts n ON n.id = c.account_id
-      WHERE c.id = ?1 AND c.account_id = ?2 AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > ?3)
+      WHERE c.id = \(id) AND c.account_id = \(accountID) AND c.revoked_at IS NULL
+        AND (c.expires_at IS NULL OR c.expires_at > \(now))
         AND n.state = 'active' AND EXISTS (
           SELECT 1 FROM installations i WHERE i.account_id = c.account_id AND i.revoked_at IS NULL)
       LIMIT 1
-      """, [.text(id), .text(accountID), .integer(now)])
+      """)
     return !result.rows.isEmpty
   }
 
@@ -57,9 +59,9 @@ struct RelayCredential {
   private func recordUse(now: Int64, _ env: Env) async throws {
     try await env.d1(.main).run(
       """
-      UPDATE relay_credentials SET last_used_at = ?3
-      WHERE id = ?1 AND account_id = ?2 AND revoked_at IS NULL
-        AND (last_used_at IS NULL OR last_used_at < ?3 - 3600000)
-      """, [.text(id), .text(accountID), .integer(now)])
+      UPDATE relay_credentials SET last_used_at = \(now)
+      WHERE id = \(id) AND account_id = \(accountID) AND revoked_at IS NULL
+        AND (last_used_at IS NULL OR last_used_at < \(now) - 3600000)
+      """)
   }
 }

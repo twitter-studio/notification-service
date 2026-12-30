@@ -26,9 +26,9 @@ struct Maintenance {
       let count = try await database.run(
         """
         DELETE FROM delivery_dedup WHERE rowid IN (
-          SELECT rowid FROM delivery_dedup NOT INDEXED WHERE accepted_at < ?1 LIMIT ?2)
-        """, [.integer(now - 7 * Self.day), .integer(Int64(Self.rowsPerBatch))]
-      ).changes
+          SELECT rowid FROM delivery_dedup NOT INDEXED
+          WHERE accepted_at < \(now - 7 * Self.day) LIMIT \(Self.rowsPerBatch))
+        """).changes
       result.deleted += count
       if count < Self.rowsPerBatch { return result }
     }
@@ -42,10 +42,11 @@ struct Maintenance {
     let expired = now - Challenge.clockSkewMilliseconds
     // Longer than the hour in which revoked credentials count toward the limit on rotations.
     let revoked = now - 7 * Self.day
-    func statement(_ table: String, _ column: String, before: Int64) -> D1Statement {
-      D1Statement(
-        "DELETE FROM \(table) WHERE rowid IN (SELECT rowid FROM \(table) WHERE \(column) < ?1 LIMIT ?2)",
-        [.integer(before), .integer(Int64(Self.rowsPerBatch))])
+    func statement(_ table: SQLStatement, _ column: SQLStatement, before: Int64) -> SQLStatement {
+      """
+      DELETE FROM \(table) WHERE rowid IN (
+        SELECT rowid FROM \(table) WHERE \(column) < \(before) LIMIT \(Self.rowsPerBatch))
+      """
     }
     var result = Result()
     for _ in 0..<Self.maximumQueries / 3 {
@@ -65,11 +66,11 @@ struct Maintenance {
   /// Devices that APNs refused or that never proved their token, 30 days after the last change. Keeps devices
   /// that the user paused.
   func staleDevices() async throws -> Result {
-    let stale = """
-      ((state = 'invalidated' AND updated_at < ?1)
-      OR (state = 'active' AND verified_at IS NULL AND updated_at < ?2))
+    let cutoff = now - 30 * Self.day
+    let stale: SQLStatement = """
+      ((state = 'invalidated' AND updated_at < \(cutoff))
+      OR (state = 'active' AND verified_at IS NULL AND updated_at < \(cutoff)))
       """
-    let cutoffs: [D1Value] = [.integer(now - 30 * Self.day), .integer(now - 30 * Self.day)]
     var result = Result()
     var last: Int64 = 0
     for _ in 0..<Self.maximumQueries / 2 {
@@ -77,21 +78,19 @@ struct Maintenance {
       let page = try await database.run(
         """
         SELECT count(*) AS count, max(position) AS last, json_group_array(id) AS ids FROM (
-          SELECT rowid AS position, id FROM devices WHERE rowid > ?4 AND \(stale) ORDER BY rowid LIMIT ?3)
-        """, cutoffs + [.integer(Int64(Self.rowsPerBatch)), .integer(last)]
-      ).rows
+          SELECT rowid AS position, id FROM devices WHERE rowid > \(last) AND \(stale)
+          ORDER BY rowid LIMIT \(Self.rowsPerBatch))
+        """).rows
       guard let row = page.first else { throw WorkersError.unexpectedValue("devices") }
       let count = try row.requiredInteger("count")
       guard count > 0 else { return result }
       last = try row.requiredInteger("last")
       let ids = try row.required("ids")
       // Checks the condition again, because a device may have registered since.
-      let selected = "id IN (SELECT value FROM json_each(?3)) AND \(stale)"
+      let selected: SQLStatement = "id IN (SELECT value FROM json_each(\(ids))) AND \(stale)"
       result.deleted += try await database.batch([
-        D1Statement(
-          "DELETE FROM device_verifications WHERE device_id IN (SELECT id FROM devices WHERE \(selected))",
-          cutoffs + [.text(ids)]),
-        D1Statement("DELETE FROM devices WHERE \(selected)", cutoffs + [.text(ids)]),
+        "DELETE FROM device_verifications WHERE device_id IN (SELECT id FROM devices WHERE \(selected))",
+        "DELETE FROM devices WHERE \(selected)",
       ])[1].changes
       // Not the deleted ones, because a device that registered since does not end the search.
       if count < Self.rowsPerBatch { return result }
@@ -110,9 +109,8 @@ struct Maintenance {
       let rows = try await database.run(
         """
         SELECT rowid, id FROM notification_accounts
-        WHERE rowid > ?2 AND \(Self.isAbandoned(since: "?1")) ORDER BY rowid LIMIT ?3
-        """, [.integer(since), .integer(last), .integer(Int64(pageSize))]
-      ).rows
+        WHERE rowid > \(last) AND \(Self.isAbandoned(since: since)) ORDER BY rowid LIMIT \(pageSize)
+        """).rows
       for row in rows {
         do {
           if try await deleteAccount(row.required("id"), since: since) { result.deleted += 1 }
@@ -130,7 +128,7 @@ struct Maintenance {
   /// An active account whose installation was neither used nor revoked since then, and that did not receive
   /// notifications either. Someone who only reads notifications never opens the app, so a used credential
   /// together with a verified device keeps the account. A leaked credential alone does not.
-  private static func isAbandoned(since: String) -> String {
+  private static func isAbandoned(since: Int64) -> SQLStatement {
     """
     notification_accounts.state = 'active'
     AND NOT EXISTS (
@@ -153,17 +151,15 @@ struct Maintenance {
   /// Checks again whether the account is abandoned and removes what belongs to it in one transaction. Keeps
   /// the account row, marked as deleted.
   private func deleteAccount(_ id: String, since: Int64) async throws -> Bool {
-    let mark = D1Statement(
+    let mark: SQLStatement = """
+      UPDATE notification_accounts SET state = 'deleted', deleted_at = \(now)
+      WHERE id = \(id) AND \(Self.isAbandoned(since: since)) RETURNING id
       """
-      UPDATE notification_accounts SET state = 'deleted', deleted_at = ?3
-      WHERE id = ?1 AND \(Self.isAbandoned(since: "?2")) RETURNING id
-      """, [.text(id), .integer(since), .integer(now)])
-    let children = Account.deleteChildren.map { sql in
-      D1Statement(
-        """
-        \(sql) AND EXISTS (
-          SELECT 1 FROM notification_accounts WHERE id = ?1 AND state = 'deleted' AND deleted_at = ?2)
-        """, [.text(id), .integer(now)])
+    let children: [SQLStatement] = Account.deleteChildren(of: id).map { sql in
+      """
+      \(sql) AND EXISTS (
+        SELECT 1 FROM notification_accounts WHERE id = \(id) AND state = 'deleted' AND deleted_at = \(now))
+      """
     }
     return try await !database.batch([mark] + children)[0].rows.isEmpty
   }

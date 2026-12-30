@@ -11,13 +11,12 @@ struct EventLedger {
   let database: D1Database
   let accountID, eventKey: String
 
-  private var key: [D1Value] { [.text(accountID), .text(eventKey)] }
-
   enum State { case new, stalled, inProgress, done }
 
   func state(now: Int64) async throws -> State {
-    let sql = "SELECT state, updated_at FROM delivery_dedup WHERE account_id = ?1 AND event_key = ?2"
-    guard let row = try await database.run(sql, key).rows.first else { return .new }
+    let statement: SQLStatement =
+      "SELECT state, updated_at FROM delivery_dedup WHERE account_id = \(accountID) AND event_key = \(eventKey)"
+    guard let row = try await database.run(statement).rows.first else { return .new }
     if try row.required("state") == "done" { return .done }
     return try row.requiredInteger("updated_at") < now - Self.leaseMilliseconds ? .stalled : .inProgress
   }
@@ -34,25 +33,28 @@ struct EventLedger {
     let taken = try await database.run(
       """
       INSERT INTO delivery_dedup (account_id, event_key, accepted_at, state, updated_at, lease_id)
-      VALUES (?1, ?2, ?3, 'processing', ?3, ?5)
+      VALUES (\(accountID), \(eventKey), \(now), 'processing', \(now), \(lease))
       ON CONFLICT (account_id, event_key) DO UPDATE SET
         updated_at = excluded.updated_at, lease_id = excluded.lease_id
-        WHERE delivery_dedup.state = 'processing' AND delivery_dedup.updated_at < ?4
+        WHERE delivery_dedup.state = 'processing' AND delivery_dedup.updated_at < \(now - Self.leaseMilliseconds)
       RETURNING lease_id
-      """, key + [.integer(now), .integer(now - Self.leaseMilliseconds), .text(lease)])
+      """)
     if !taken.rows.isEmpty { return .accepted(lease: lease) }
     // A failed delivery may have removed the record since, so ask for a retry then too.
-    let sql = "SELECT state FROM delivery_dedup WHERE account_id = ?1 AND event_key = ?2"
-    return try await database.run(sql, key).rows.first?.required("state") == "done" ? .done : .inProgress
+    let statement: SQLStatement =
+      "SELECT state FROM delivery_dedup WHERE account_id = \(accountID) AND event_key = \(eventKey)"
+    let row = try await database.run(statement).rows.first
+    return try row?.required("state") == "done" ? .done : .inProgress
   }
 
   /// Returns false if another request took over the lease.
   func complete(lease: String) async throws -> Bool {
     let result = try await database.run(
       """
-      UPDATE delivery_dedup SET state = 'done', updated_at = ?4
-      WHERE account_id = ?1 AND event_key = ?2 AND lease_id = ?3 AND state = 'processing' RETURNING event_key
-      """, key + [.text(lease), .integer(JavaScript.now())])
+      UPDATE delivery_dedup SET state = 'done', updated_at = \(JavaScript.now())
+      WHERE account_id = \(accountID) AND event_key = \(eventKey) AND lease_id = \(lease)
+        AND state = 'processing' RETURNING event_key
+      """)
     return !result.rows.isEmpty
   }
 
@@ -62,8 +64,8 @@ struct EventLedger {
     try await database.run(
       """
       DELETE FROM delivery_dedup
-      WHERE account_id = ?1 AND event_key = ?2 AND lease_id = ?3 AND state = 'processing'
-      """, key + [.text(lease)])
+      WHERE account_id = \(accountID) AND event_key = \(eventKey) AND lease_id = \(lease) AND state = 'processing'
+      """)
   }
 
   /// Counts a notification toward the account's daily limit. Throws 429 at the limit, until midnight UTC,
@@ -72,13 +74,13 @@ struct EventLedger {
     let start = now - now % day
     let result = try await database.run(
       """
-      INSERT INTO relay_usage (account_id, window_start, count) VALUES (?1, ?2, 1)
+      INSERT INTO relay_usage (account_id, window_start, count) VALUES (\(accountID), \(start), 1)
       ON CONFLICT (account_id) DO UPDATE SET
-        count = CASE WHEN relay_usage.window_start < ?2 THEN 1 ELSE relay_usage.count + 1 END,
-        window_start = ?2
-        WHERE relay_usage.window_start < ?2 OR relay_usage.count < ?3
+        count = CASE WHEN relay_usage.window_start < \(start) THEN 1 ELSE relay_usage.count + 1 END,
+        window_start = \(start)
+        WHERE relay_usage.window_start < \(start) OR relay_usage.count < \(maximumPerDay)
       RETURNING count
-      """, [.text(accountID), .integer(start), .integer(maximumPerDay)])
+      """)
     guard result.rows.isEmpty else { return }
     let seconds = (start + day - now + 999) / 1000
     throw Problem(429, "Too Many Requests", headers: [.retryAfter: String(seconds)])

@@ -17,12 +17,9 @@ let package = Package(
     .executable(name: "TestRelay", targets: ["TestRelay"]),
   ],
   dependencies: [
-    .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", branch: "main"),
+    .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.66.0"),
     .package(url: "https://github.com/zunda-pixel/swift-webcrypto.git", from: "0.2.0"),
-    // No tagged version has D1. A version cannot be tagged until JavaScriptKit releases what its main branch has.
-    .package(
-      url: "https://github.com/zunda-pixel/swift-cloudflare-workers.git",
-      revision: "17d510fb503d368a0a06413d19dc1600b344f153"),
+    .package(url: "https://github.com/swift-cloudflare/swift-cloudflare-workers.git", from: "0.9.0"),
     // SwiftPM accepts it only by revision, because it pins a fork of swift-asn1. The trait selects
     // Web Crypto instead of swift-crypto, which is the default.
     .package(

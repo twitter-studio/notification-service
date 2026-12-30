@@ -61,15 +61,29 @@ async function observe(version: Version, cron: string, scheduledTime: number, ch
 
 const isDevicePage = (sql: string) => /^\s*SELECT.*FROM devices WHERE rowid/s.test(sql);
 
+/**
+ * Puts each value in the place of its `?`. The TypeScript version numbered its parameters and used some
+ * twice, while the relay binds a value for each place.
+ */
+function withValues(sql: string, values: unknown[]) {
+  const rest = [...values];
+  const text = sql.replace(/\?/g, () => {
+    const value = rest.shift();
+    return typeof value === "string" ? `<'${value}'>` : `<${value}>`;
+  });
+  if (rest.length > 0) throw new Error("More values than parameters");
+  return text;
+}
+
 /** Records what reaches D1. `answer` replaces the database. */
 function recorded(answer?: (sql: string, values: unknown[]) => { rows: Row[]; changes: number }) {
   const queries: unknown[] = [];
   type Statement = { sql: string; values: unknown[] };
-  const describe = ({ sql, values }: Statement) => [
+  const describe = ({ sql, values }: Statement) =>
     // The relay reads the devices as one row. The TypeScript version read a row for each.
-    isDevicePage(sql) ? "a page of devices" : sql.replace(/\s+/g, ""),
-    values,
-  ];
+    isDevicePage(sql)
+      ? ["a page of devices", values.toSorted((a, b) => Number(a) - Number(b))]
+      : withValues(sql.replace(/\s+/g, ""), values);
   const execute = async ({ sql, values }: Statement) => {
     if (!answer)
       return env.DB.prepare(sql)
@@ -327,10 +341,8 @@ it("deletes accounts that nobody used for 180 days", async () => {
 const endless = (sql: string, values: unknown[]) => {
   const numbers = values.filter((value) => typeof value === "number");
   if (!/^\s*SELECT/.test(sql)) return { rows: [{ id: "x" }], changes: 1000 };
-  // Devices take the limit before the last row, accounts after it.
-  const [limit = 0, after = 0] = isDevicePage(sql)
-    ? numbers.slice(-2)
-    : numbers.slice(-2).reverse();
+  const after = numbers[0] ?? 0;
+  const limit = numbers.at(-1) ?? 0;
   const rows = Array.from({ length: limit }, (_, index) => ({
     rowid: after + index + 1,
     id: `id-${after + index + 1}`,

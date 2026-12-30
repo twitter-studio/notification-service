@@ -6,21 +6,22 @@ struct Device {
   let isVerified: Bool
 
   /// The device of the session's installation, if that is active.
-  static func statement(for session: Session) -> D1Statement {
-    D1Statement(
-      """
-      SELECT id, state, verified_at FROM devices
-      WHERE installation_id = ?2 AND installation_id IN (\(activeInstallations))
-      """, [.text(session.accountID), .text(session.installationID)])
+  static func statement(for session: Session) -> SQLStatement {
+    """
+    SELECT id, state, verified_at FROM devices
+    WHERE installation_id = \(session.installationID)
+        AND installation_id IN (\(activeInstallations(of: session.accountID)))
+    """
   }
 
-  /// The active installations of the account `?1`.
-  static let activeInstallations = """
+  static func activeInstallations(of accountID: String) -> SQLStatement {
+    """
     SELECT installations.id FROM installations
     INNER JOIN notification_accounts ON notification_accounts.id = installations.account_id
-    WHERE installations.account_id = ?1 AND installations.revoked_at IS NULL
+    WHERE installations.account_id = \(accountID) AND installations.revoked_at IS NULL
       AND notification_accounts.state = 'active'
     """
+  }
 
   init?(_ result: D1Result) throws {
     guard let row = result.rows.first else { return nil }
@@ -182,36 +183,27 @@ extension Devices {
   ) async throws -> String? {
     let results = try await database.batch([
       Installations.consume(challenge),
-      D1Statement(
-        """
-        INSERT INTO devices
-          (id, installation_id, apns_token_ciphertext, token_fingerprint, apns_environment, topic, state, verified_at,
-            updated_at)
-        SELECT ?3, id, ?4, ?5, ?6, ?7, 'active', NULL, ?8 FROM (\(Device.activeInstallations)) WHERE id = ?2
-        ON CONFLICT (installation_id) DO UPDATE SET
-          verified_at = CASE
-            WHEN devices.token_fingerprint = excluded.token_fingerprint
-              AND devices.apns_environment = excluded.apns_environment
-              AND devices.topic = excluded.topic
-            THEN devices.verified_at ELSE NULL END,
-          apns_token_ciphertext = excluded.apns_token_ciphertext,
-          token_fingerprint = excluded.token_fingerprint,
-          apns_environment = excluded.apns_environment,
-          topic = excluded.topic,
-          state = CASE devices.state WHEN 'disabled_by_user' THEN 'disabled_by_user' ELSE 'active' END,
-          updated_at = excluded.updated_at
-        RETURNING id
-        """,
-        [
-          .text(session.accountID),
-          .text(session.installationID),
-          .text(JavaScript.randomUUID()),
-          .text(sealed.ciphertext),
-          .text(sealed.fingerprint),
-          .text(binding.environment),
-          .text(binding.topic),
-          .integer(now),
-        ]),
+      """
+      INSERT INTO devices
+        (id, installation_id, apns_token_ciphertext, token_fingerprint, apns_environment, topic, state, verified_at,
+          updated_at)
+      SELECT \(JavaScript.randomUUID()), id, \(sealed.ciphertext), \(sealed.fingerprint), \(binding.environment),
+        \(binding.topic), 'active', NULL, \(now)
+      FROM (\(Device.activeInstallations(of: session.accountID))) WHERE id = \(session.installationID)
+      ON CONFLICT (installation_id) DO UPDATE SET
+        verified_at = CASE
+          WHEN devices.token_fingerprint = excluded.token_fingerprint
+            AND devices.apns_environment = excluded.apns_environment
+            AND devices.topic = excluded.topic
+          THEN devices.verified_at ELSE NULL END,
+        apns_token_ciphertext = excluded.apns_token_ciphertext,
+        token_fingerprint = excluded.token_fingerprint,
+        apns_environment = excluded.apns_environment,
+        topic = excluded.topic,
+        state = CASE devices.state WHEN 'disabled_by_user' THEN 'disabled_by_user' ELSE 'active' END,
+        updated_at = excluded.updated_at
+      RETURNING id
+      """,
     ])
     return try results[1].rows.first?.required("id")
   }
@@ -220,12 +212,16 @@ extension Devices {
   private static func setState(
     ofDevice id: String, _ session: Session, isPaused: Bool, now: Int64, _ database: D1Database
   ) async throws -> Bool {
-    let owned = "id = ?1 AND installation_id IN (SELECT id FROM installations WHERE account_id = ?2)"
-    let sql =
+    let owned: SQLStatement =
+      "id = \(id) AND installation_id IN (SELECT id FROM installations WHERE account_id = \(session.accountID))"
+    let statement: SQLStatement =
       isPaused
-      ? "UPDATE devices SET state = 'disabled_by_user', updated_at = ?3 WHERE \(owned) RETURNING id"
-      : "UPDATE devices SET state = 'active', updated_at = ?3 WHERE \(owned) AND state = 'disabled_by_user' RETURNING id"
-    return try await !database.run(sql, [.text(id), .text(session.accountID), .integer(now)]).rows.isEmpty
+      ? "UPDATE devices SET state = 'disabled_by_user', updated_at = \(now) WHERE \(owned) RETURNING id"
+      : """
+      UPDATE devices SET state = 'active', updated_at = \(now)
+      WHERE \(owned) AND state = 'disabled_by_user' RETURNING id
+      """
+    return try await !database.run(statement).rows.isEmpty
   }
 
   /// Whether the device still has this token and has not verified it.
@@ -235,16 +231,10 @@ extension Devices {
     let result = try await database.run(
       """
       SELECT 1 AS awaiting FROM devices
-      WHERE id = ?2 AND installation_id IN (\(Device.activeInstallations))
-        AND token_fingerprint = ?3 AND apns_environment = ?4 AND topic = ?5 AND verified_at IS NULL
-      """,
-      [
-        .text(session.accountID),
-        .text(id),
-        .text(sealed.fingerprint),
-        .text(binding.environment),
-        .text(binding.topic),
-      ])
+      WHERE id = \(id) AND installation_id IN (\(Device.activeInstallations(of: session.accountID)))
+        AND token_fingerprint = \(sealed.fingerprint) AND apns_environment = \(binding.environment)
+        AND topic = \(binding.topic) AND verified_at IS NULL
+      """)
     return !result.rows.isEmpty
   }
 
@@ -258,10 +248,12 @@ extension Devices {
       """
       INSERT INTO device_verifications
         (device_id, code_hash, token_fingerprint, apns_environment, topic, expires_at, created_at)
-      SELECT devices.id, ?3, ?6, ?7, ?8, ?4, ?5 FROM devices
-      WHERE devices.id = ?2 AND devices.installation_id IN (\(Device.activeInstallations))
-        AND devices.token_fingerprint = ?6 AND devices.apns_environment = ?7 AND devices.topic = ?8
-        AND devices.verified_at IS NULL
+      SELECT devices.id, \(hash.text), \(sealed.fingerprint), \(binding.environment), \(binding.topic),
+        \(now + verificationLifetimeMilliseconds), \(now)
+      FROM devices
+      WHERE devices.id = \(id) AND devices.installation_id IN (\(Device.activeInstallations(of: session.accountID)))
+        AND devices.token_fingerprint = \(sealed.fingerprint) AND devices.apns_environment = \(binding.environment)
+        AND devices.topic = \(binding.topic) AND devices.verified_at IS NULL
       ON CONFLICT (device_id) DO UPDATE SET
         code_hash = excluded.code_hash,
         token_fingerprint = excluded.token_fingerprint,
@@ -270,17 +262,7 @@ extension Devices {
         expires_at = excluded.expires_at,
         created_at = excluded.created_at
       RETURNING device_id
-      """,
-      [
-        .text(session.accountID),
-        .text(id),
-        .text(hash.text),
-        .integer(now + verificationLifetimeMilliseconds),
-        .integer(now),
-        .text(sealed.fingerprint),
-        .text(binding.environment),
-        .text(binding.topic),
-      ])
+      """)
     return !result.rows.isEmpty
   }
 
@@ -288,30 +270,29 @@ extension Devices {
   private static func confirm(
     _ id: String, _ hash: BearerToken.Hash, _ session: Session, _ database: D1Database
   ) async throws -> Bool {
-    let target = """
+    let now = JavaScript.now()
+    let target: SQLStatement = """
       SELECT devices.id FROM devices
       INNER JOIN device_verifications ON device_verifications.device_id = devices.id
-      WHERE devices.id = ?2 AND device_verifications.code_hash = ?3 AND device_verifications.expires_at > ?4
+      WHERE devices.id = \(id) AND device_verifications.code_hash = \(hash.text)
+        AND device_verifications.expires_at > \(now)
         AND device_verifications.token_fingerprint = devices.token_fingerprint
         AND device_verifications.apns_environment = devices.apns_environment
         AND device_verifications.topic = devices.topic
-        AND devices.installation_id IN (\(Device.activeInstallations))
+        AND devices.installation_id IN (\(Device.activeInstallations(of: session.accountID)))
       """
-    let bindings: [D1Value] = [.text(session.accountID), .text(id), .text(hash.text), .integer(JavaScript.now())]
     let results = try await database.batch([
       // Both writes have the same condition, so other rows stay verified if this one cannot be.
-      D1Statement(
-        """
-        UPDATE devices SET verified_at = NULL, updated_at = ?4
-        WHERE id != ?2 AND verified_at IS NOT NULL
-          AND (token_fingerprint, apns_environment, topic) =
-            (SELECT token_fingerprint, apns_environment, topic FROM devices WHERE id = ?2)
-          AND EXISTS (\(target))
-        """, bindings),
-      D1Statement("UPDATE devices SET verified_at = ?4, updated_at = ?4 WHERE id IN (\(target)) RETURNING id", bindings),
+      """
+      UPDATE devices SET verified_at = NULL, updated_at = \(now)
+      WHERE id != \(id) AND verified_at IS NOT NULL
+        AND (token_fingerprint, apns_environment, topic) =
+          (SELECT token_fingerprint, apns_environment, topic FROM devices WHERE id = \(id))
+        AND EXISTS (\(target))
+      """,
+      "UPDATE devices SET verified_at = \(now), updated_at = \(now) WHERE id IN (\(target)) RETURNING id",
       // Codes are single-use, even if they expired or the token changed.
-      D1Statement(
-        "DELETE FROM device_verifications WHERE device_id = ?1 AND code_hash = ?2", [.text(id), .text(hash.text)]),
+      "DELETE FROM device_verifications WHERE device_id = \(id) AND code_hash = \(hash.text)",
     ])
     return !results[1].rows.isEmpty
   }

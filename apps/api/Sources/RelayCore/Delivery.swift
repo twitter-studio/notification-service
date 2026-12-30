@@ -14,9 +14,9 @@ package struct DeliveryDevice {
       FROM devices d
       INNER JOIN installations i ON i.id = d.installation_id
       INNER JOIN notification_accounts n ON n.id = i.account_id
-      WHERE n.id = ?1 AND n.state = 'active' AND i.revoked_at IS NULL AND d.state = 'active'
-        AND d.verified_at IS NOT NULL AND d.topic = ?2
-      """, [.text(accountID), .text(topic)])
+      WHERE n.id = \(accountID) AND n.state = 'active' AND i.revoked_at IS NULL AND d.state = 'active'
+        AND d.verified_at IS NOT NULL AND d.topic = \(topic)
+      """)
     var devices: [DeliveryDevice] = []
     for row in result.rows {
       devices.append(
@@ -34,18 +34,10 @@ package struct DeliveryDevice {
   func invalidate(before: Int64, _ database: D1Database) async throws {
     try await database.run(
       """
-      UPDATE devices SET state = 'invalidated', updated_at = ?7
-      WHERE id = ?1 AND token_fingerprint = ?2 AND apns_token_ciphertext = ?3 AND updated_at <= ?4
-        AND apns_environment = ?5 AND topic = ?6 AND state = 'active'
-      """,
-      [
-        .text(id),
-        .text(fingerprint),
-        .text(ciphertext),
-        .integer(before),
-        .text(binding.environment),
-        .text(binding.topic),
-        .integer(JavaScript.now()),
-      ])
+      UPDATE devices SET state = 'invalidated', updated_at = \(JavaScript.now())
+      WHERE id = \(id) AND token_fingerprint = \(fingerprint)
+        AND apns_token_ciphertext = \(ciphertext) AND updated_at <= \(before)
+        AND apns_environment = \(binding.environment) AND topic = \(binding.topic) AND state = 'active'
+      """)
   }
 }

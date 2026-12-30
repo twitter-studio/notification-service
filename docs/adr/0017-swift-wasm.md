@@ -4,7 +4,7 @@ Status: Proposed / 2026-12-23. The change that removes the TypeScript version co
 
 ## Context
 
-The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top of [swift-cloudflare-workers](https://github.com/zunda-pixel/swift-cloudflare-workers) and [swift-webcrypto](https://github.com/zunda-pixel/swift-webcrypto). Every user's notifications pass through this relay, so a mistake here affects more people than one in the user's Worker.
+The owner wants the relay in Swift, like Tweetbox and the user's Worker, on top of [swift-cloudflare-workers](https://github.com/swift-cloudflare/swift-cloudflare-workers) and [swift-webcrypto](https://github.com/zunda-pixel/swift-webcrypto). Every user's notifications pass through this relay, so a mistake here affects more people than one in the user's Worker.
 
 ## Decision
 

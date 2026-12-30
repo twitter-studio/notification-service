@@ -28,6 +28,13 @@ class Message {
   }
 }
 class FakeRequest extends Message {
+  /** Swift reads it for every request. */
+  readonly cf = {
+    ...{ colo: "NRT", country: "JP", continent: "AS", timezone: "Asia/Tokyo" },
+    ...{ latitude: "35.0", longitude: "139.0", asn: 1, asOrganization: "a" },
+    ...{ httpProtocol: "HTTP/3", clientAcceptEncoding: "gzip", tlsVersion: "TLSv1.3" },
+  };
+
   constructor(url: string, options: RequestInit = {}) {
     super(url, options.body, options);
   }
@@ -289,7 +296,7 @@ export async function warmUp(swift: Handlers): Promise<void> {
     ],
     [globalThis, "Request", FakeRequest],
     [globalThis, "Response", FakeResponse],
-    [globalThis, "AbortSignal", { timeout() {} }],
+    [globalThis, "AbortSignal", { timeout: () => ({}), any: () => ({}) }],
     // For request and lease IDs. Swift looks it up on every call.
     [crypto, "randomUUID", () => id],
     [Math, "random", () => 0],
