@@ -1,5 +1,5 @@
 {
-  "originHash" : "c786f7cb817900c31bc3a8c922c4c1311dd7db211d6f7937aa45c83e5241ef41",
+  "originHash" : "8fbaf09cf4784496a88b3627c02ee11195ef3703b7f3c62fa66897516997d34e",
   "pins" : [
     {
       "identity" : "appattest-swift",
@@ -23,8 +23,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/swiftwasm/JavaScriptKit.git",
       "state" : {
-        "branch" : "main",
-        "revision" : "265a321aa94477a1c19ed5c93756da58e07a860a"
+        "revision" : "6eecc57d293e48d114497565bddd8f645491c424",
+        "version" : "0.66.0"
       }
     },
     {
@@ -36,11 +36,21 @@
       }
     },
     {
+      "identity" : "swift-binding-generator-core",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-binding-generator-core",
+      "state" : {
+        "revision" : "d52ca4146d259c4d84b8b38767e0c89b30dc81ed",
+        "version" : "0.3.0"
+      }
+    },
+    {
       "identity" : "swift-cloudflare-workers",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/zunda-pixel/swift-cloudflare-workers.git",
+      "location" : "https://github.com/swift-cloudflare/swift-cloudflare-workers.git",
       "state" : {
-        "revision" : "17d510fb503d368a0a06413d19dc1600b344f153"
+        "revision" : "0f5ac4455049673784fff44097ce89cd8d7deaf6",
+        "version" : "0.9.0"
       }
     },
     {

@@ -44,7 +44,7 @@ struct Installations {
       INNER JOIN notification_accounts n ON n.id = i.account_id
       WHERE i.id = ?1 AND i.revoked_at IS NULL AND n.state = 'active' LIMIT 1
       """
-    guard let row = try await database.run(sql, [.text(id)]).rows.first else { return nil }
+    guard let row = try await database.run(SQLStatement(rawSQL: sql, [.text(id)])).rows.first else { return nil }
     var attestation: StoredAttestation?
     if let keyID = try row.text("key_id") {
       attestation = StoredAttestation(
@@ -58,7 +58,9 @@ struct Installations {
 
   /// `installation` is nil if the key belongs to a revoked installation or an inactive account.
   func find(publicKey: String) async throws -> (id: String, installation: ActiveInstallation?)? {
-    let rows = try await database.run("SELECT id FROM installations WHERE public_key = ?1 LIMIT 1", [.text(publicKey)]).rows
+    let statement = SQLStatement(
+      rawSQL: "SELECT id FROM installations WHERE public_key = ?1 LIMIT 1", [.text(publicKey)])
+    let rows = try await database.run(statement).rows
     guard let id = try rows.first?.required("id") else { return nil }
     return (id, try await active(id))
   }
@@ -88,9 +90,10 @@ struct Installations {
     // Record the challenge first so UNIQUE rejects a replay before creating anything.
     var statements = [
       Self.consume(challenge),
-      D1Statement("INSERT INTO notification_accounts (id, created_at) VALUES (?1, ?2)", [.text(accountID), .integer(now)]),
-      D1Statement(
-        """
+      SQLStatement(
+        rawSQL: "INSERT INTO notification_accounts (id, created_at) VALUES (?1, ?2)", [.text(accountID), .integer(now)]),
+      SQLStatement(
+        rawSQL: """
         INSERT INTO installations (id, account_id, public_key, attestation_state, created_at, last_used_at)
         VALUES (?1, ?2, ?3, ?4, ?5, ?5)
         """,
@@ -105,8 +108,8 @@ struct Installations {
     if case .deviceCheck(let token) = attestation { statements.insert(Self.consume(token), at: 1) }
     if case .initial(let attestation, _) = attestation {
       statements.append(
-        D1Statement(
-          """
+        SQLStatement(
+          rawSQL: """
           INSERT INTO installation_attestations
             (installation_id, key_id, public_key, counter, app_id, environment, receipt_ciphertext)
           VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6)
@@ -121,11 +124,11 @@ struct Installations {
           ]))
     }
     statements += [
-      D1Statement(
-        "INSERT INTO relay_credentials (id, account_id, secret_hash, created_at) VALUES (?1, ?2, ?3, ?4)",
+      SQLStatement(
+        rawSQL: "INSERT INTO relay_credentials (id, account_id, secret_hash, created_at) VALUES (?1, ?2, ?3, ?4)",
         [.text(relayCredentialID), .text(accountID), .text(relaySecret.text), .integer(now)]),
-      D1Statement(
-        """
+      SQLStatement(
+        rawSQL: """
         INSERT INTO sessions (id, account_id, installation_id, token_hash, created_at, expires_at)
         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
         """,
@@ -157,14 +160,14 @@ struct Installations {
     attestation: SessionAttestation, now: Int64
   ) async throws -> Bool {
     let id = JavaScript.randomUUID()
-    let installation: [D1Value] = [.text(installationID), .text(accountID)]
+    let installation: [SQLValue] = [.text(installationID), .text(accountID)]
     let authorize = Self.authorize(attestation, installation)
     var statements = [Self.consume(challenge)] + authorize
     // Keep this next to the counter compare-and-swap. Only the winner of a race on the same counter may
     // create a session.
     statements.append(
-      D1Statement(
-        """
+      SQLStatement(
+        rawSQL: """
         INSERT INTO sessions (id, account_id, installation_id, token_hash, created_at, expires_at)
         SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE changes() = 1 RETURNING id
         """,
@@ -179,8 +182,8 @@ struct Installations {
     switch attestation {
     case .initial, .deviceCheck:
       statements.append(
-        D1Statement(
-          """
+        SQLStatement(
+          rawSQL: """
           DELETE FROM sessions
           WHERE installation_id = ?1 AND account_id = ?2 AND id <> ?3
             AND EXISTS (SELECT 1 FROM sessions WHERE id = ?3)
@@ -188,15 +191,15 @@ struct Installations {
     case .none, .assertion, .enrolledWithDeviceCheck: break
     }
     statements += [
-      D1Statement(
-        """
+      SQLStatement(
+        rawSQL: """
         DELETE FROM sessions WHERE installation_id = ?1 AND account_id = ?2
           AND EXISTS (SELECT 1 FROM sessions WHERE id = ?3) AND id NOT IN (
             SELECT id FROM sessions WHERE installation_id = ?1 AND account_id = ?2
             ORDER BY (id = ?3) DESC, created_at DESC, id DESC LIMIT ?4)
         """, installation + [.text(id), .integer(Self.maximumSessions)]),
-      D1Statement(
-        """
+      SQLStatement(
+        rawSQL: """
         UPDATE installations SET last_used_at = ?3
         WHERE id = ?1 AND account_id = ?2 AND last_used_at < ?3 - 86400000
           AND EXISTS (SELECT 1 FROM sessions WHERE id = ?4)
@@ -206,14 +209,14 @@ struct Installations {
     return try results[authorize.count + 1].rows.first?.text("id") != nil
   }
 
-  static func consume(_ challenge: Challenge.Consumed) -> D1Statement {
-    D1Statement(
-      "INSERT INTO used_challenges (nonce, expires_at) VALUES (?1, ?2)",
+  static func consume(_ challenge: Challenge.Consumed) -> SQLStatement {
+    SQLStatement(
+      rawSQL: "INSERT INTO used_challenges (nonce, expires_at) VALUES (?1, ?2)",
       [.text(challenge.nonce), .integer(challenge.expiresAt)])
   }
 
   /// The last statement changes one row only if the session may be created.
-  private static func authorize(_ attestation: SessionAttestation, _ installation: [D1Value]) -> [D1Statement] {
+  private static func authorize(_ attestation: SessionAttestation, _ installation: [SQLValue]) -> [SQLStatement] {
     let active = """
       EXISTS (SELECT 1 FROM installations i JOIN notification_accounts a ON a.id = i.account_id
         WHERE i.id = ?1 AND i.account_id = ?2 AND i.revoked_at IS NULL AND a.state = 'active')
@@ -221,8 +224,8 @@ struct Installations {
     switch attestation {
     case .none:
       return [
-        D1Statement(
-          """
+        SQLStatement(
+          rawSQL: """
           UPDATE installations SET last_used_at = last_used_at
           WHERE id = ?1 AND account_id = ?2 AND attestation_state = 'pending' AND \(active)
             AND NOT EXISTS (SELECT 1 FROM installation_attestations WHERE installation_id = ?1)
@@ -231,8 +234,8 @@ struct Installations {
     case .deviceCheck(let token):
       return [
         consume(token),
-        D1Statement(
-          """
+        SQLStatement(
+          rawSQL: """
           UPDATE installations SET attestation_state = 'device_check'
           WHERE id = ?1 AND account_id = ?2 AND attestation_state IN ('pending', 'device_check') AND \(active)
             AND NOT EXISTS (SELECT 1 FROM installation_attestations WHERE installation_id = ?1)
@@ -240,16 +243,16 @@ struct Installations {
       ]
     case .enrolledWithDeviceCheck:
       return [
-        D1Statement(
-          """
+        SQLStatement(
+          rawSQL: """
           UPDATE installations SET last_used_at = last_used_at
           WHERE id = ?1 AND account_id = ?2 AND attestation_state = 'device_check' AND \(active)
           """, installation)
       ]
     case .assertion(let keyID, let previousCounter, let counter):
       return [
-        D1Statement(
-          """
+        SQLStatement(
+          rawSQL: """
           UPDATE installation_attestations SET counter = ?5
           WHERE installation_id = ?1 AND key_id = ?3 AND counter = ?4 AND counter < ?5 AND \(active)
           """, installation + [.text(keyID), .integer(previousCounter), .integer(counter)])
@@ -262,17 +265,17 @@ struct Installations {
         .text(new.environment),
         .text(new.receiptCiphertext),
       ]
-      let store: D1Statement
+      let store: SQLStatement
       if let previousKeyID {
-        store = D1Statement(
-          """
+        store = SQLStatement(
+          rawSQL: """
           UPDATE installation_attestations
           SET key_id = ?3, public_key = ?4, counter = 0, app_id = ?5, environment = ?6, receipt_ciphertext = ?7
           WHERE installation_id = ?1 AND key_id = ?8 AND \(active)
           """, values + [.text(previousKeyID)])
       } else {
-        store = D1Statement(
-          """
+        store = SQLStatement(
+          rawSQL: """
           INSERT INTO installation_attestations
             (installation_id, key_id, public_key, counter, app_id, environment, receipt_ciphertext)
           SELECT ?1, ?3, ?4, 0, ?5, ?6, ?7 WHERE \(active)
@@ -282,8 +285,8 @@ struct Installations {
       }
       return [
         store,
-        D1Statement(
-          """
+        SQLStatement(
+          rawSQL: """
           UPDATE installations SET attestation_state = 'verified'
           WHERE id = ?1 AND account_id = ?2 AND changes() = 1
           """, installation),
@@ -292,7 +295,7 @@ struct Installations {
   }
 }
 
-extension D1Row {
+extension SQLRow {
   func required(_ column: String) throws -> String {
     guard let value = try text(column) else { throw WorkersError.unexpectedValue(column) }
     return value

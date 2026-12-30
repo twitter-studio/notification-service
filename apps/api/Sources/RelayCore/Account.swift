@@ -7,8 +7,8 @@ enum Account {
     let session = try await Session.require(request, env)
     let results = try await env.d1(.main).batch([
       Device.statement(for: session),
-      D1Statement(
-        """
+      SQLStatement(
+        rawSQL: """
         SELECT id, expires_at FROM relay_credentials
         WHERE account_id = ?1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?2) LIMIT 1
         """, [.text(session.accountID), .integer(JavaScript.now())]),
@@ -70,16 +70,16 @@ enum Account {
     // Marking the account first keeps a revoked installation from removing anything.
     let statements = [
       Installations.consume(challenge),
-      D1Statement(
-        """
+      SQLStatement(
+        rawSQL: """
         UPDATE notification_accounts SET state = 'deleted', deleted_at = ?3
         WHERE id = ?1 AND state = 'active' AND EXISTS (
           SELECT 1 FROM installations WHERE id = ?2 AND account_id = ?1 AND revoked_at IS NULL)
         RETURNING id
         """, [.text(session.accountID), .text(session.installationID), .integer(now)]),
     ] + deleteChildren.map { sql in
-      D1Statement(
-        "\(sql) AND EXISTS (SELECT 1 FROM notification_accounts WHERE id = ?1 AND state = 'deleted')",
+      SQLStatement(
+        rawSQL: "\(sql) AND EXISTS (SELECT 1 FROM notification_accounts WHERE id = ?1 AND state = 'deleted')",
         [.text(session.accountID)])
     }
     return try await !database.batch(statements)[1].rows.isEmpty

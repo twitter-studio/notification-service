@@ -6,9 +6,9 @@ struct Device {
   let isVerified: Bool
 
   /// The device of the session's installation, if that is active.
-  static func statement(for session: Session) -> D1Statement {
-    D1Statement(
-      """
+  static func statement(for session: Session) -> SQLStatement {
+    SQLStatement(
+      rawSQL: """
       SELECT id, state, verified_at FROM devices
       WHERE installation_id = ?2 AND installation_id IN (\(activeInstallations))
       """, [.text(session.accountID), .text(session.installationID)])
@@ -182,8 +182,8 @@ extension Devices {
   ) async throws -> String? {
     let results = try await database.batch([
       Installations.consume(challenge),
-      D1Statement(
-        """
+      SQLStatement(
+        rawSQL: """
         INSERT INTO devices
           (id, installation_id, apns_token_ciphertext, token_fingerprint, apns_environment, topic, state, verified_at,
             updated_at)
@@ -225,15 +225,16 @@ extension Devices {
       isPaused
       ? "UPDATE devices SET state = 'disabled_by_user', updated_at = ?3 WHERE \(owned) RETURNING id"
       : "UPDATE devices SET state = 'active', updated_at = ?3 WHERE \(owned) AND state = 'disabled_by_user' RETURNING id"
-    return try await !database.run(sql, [.text(id), .text(session.accountID), .integer(now)]).rows.isEmpty
+    let statement = SQLStatement(rawSQL: sql, [.text(id), .text(session.accountID), .integer(now)])
+    return try await !database.run(statement).rows.isEmpty
   }
 
   /// Whether the device still has this token and has not verified it.
   private static func awaitsVerification(
     _ id: String, _ sealed: SealedDeviceToken, _ binding: DeviceBinding, _ session: Session, _ database: D1Database
   ) async throws -> Bool {
-    let result = try await database.run(
-      """
+    let result = try await database.run(SQLStatement(
+      rawSQL: """
       SELECT 1 AS awaiting FROM devices
       WHERE id = ?2 AND installation_id IN (\(Device.activeInstallations))
         AND token_fingerprint = ?3 AND apns_environment = ?4 AND topic = ?5 AND verified_at IS NULL
@@ -244,7 +245,7 @@ extension Devices {
         .text(sealed.fingerprint),
         .text(binding.environment),
         .text(binding.topic),
-      ])
+      ]))
     return !result.rows.isEmpty
   }
 
@@ -254,8 +255,8 @@ extension Devices {
     _ hash: BearerToken.Hash, _ id: String, _ sealed: SealedDeviceToken, _ binding: DeviceBinding, _ session: Session,
     now: Int64, _ database: D1Database
   ) async throws -> Bool {
-    let result = try await database.run(
-      """
+    let result = try await database.run(SQLStatement(
+      rawSQL: """
       INSERT INTO device_verifications
         (device_id, code_hash, token_fingerprint, apns_environment, topic, expires_at, created_at)
       SELECT devices.id, ?3, ?6, ?7, ?8, ?4, ?5 FROM devices
@@ -280,7 +281,7 @@ extension Devices {
         .text(sealed.fingerprint),
         .text(binding.environment),
         .text(binding.topic),
-      ])
+      ]))
     return !result.rows.isEmpty
   }
 
@@ -297,21 +298,23 @@ extension Devices {
         AND device_verifications.topic = devices.topic
         AND devices.installation_id IN (\(Device.activeInstallations))
       """
-    let bindings: [D1Value] = [.text(session.accountID), .text(id), .text(hash.text), .integer(JavaScript.now())]
+    let bindings: [SQLValue] = [.text(session.accountID), .text(id), .text(hash.text), .integer(JavaScript.now())]
     let results = try await database.batch([
       // Both writes have the same condition, so other rows stay verified if this one cannot be.
-      D1Statement(
-        """
+      SQLStatement(
+        rawSQL: """
         UPDATE devices SET verified_at = NULL, updated_at = ?4
         WHERE id != ?2 AND verified_at IS NOT NULL
           AND (token_fingerprint, apns_environment, topic) =
             (SELECT token_fingerprint, apns_environment, topic FROM devices WHERE id = ?2)
           AND EXISTS (\(target))
         """, bindings),
-      D1Statement("UPDATE devices SET verified_at = ?4, updated_at = ?4 WHERE id IN (\(target)) RETURNING id", bindings),
+      SQLStatement(
+        rawSQL: "UPDATE devices SET verified_at = ?4, updated_at = ?4 WHERE id IN (\(target)) RETURNING id", bindings),
       // Codes are single-use, even if they expired or the token changed.
-      D1Statement(
-        "DELETE FROM device_verifications WHERE device_id = ?1 AND code_hash = ?2", [.text(id), .text(hash.text)]),
+      SQLStatement(
+        rawSQL: "DELETE FROM device_verifications WHERE device_id = ?1 AND code_hash = ?2",
+        [.text(id), .text(hash.text)]),
     ])
     return !results[1].rows.isEmpty
   }

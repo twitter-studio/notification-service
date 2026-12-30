@@ -9,6 +9,7 @@ export type Handlers = {
 type Instantiate = (options: { module: WebAssembly.Module; wasi: unknown }) => Promise<unknown>;
 
 declare global {
+  var __swiftRuntime: { version: number };
   var __swiftWorker: Handlers;
 }
 
@@ -51,6 +52,10 @@ export async function startSwift(
     seed = seed.subarray(length);
     return 0;
   };
+  // The version of `worker.js` in swift-cloudflare-workers that this file replaces. Swift does not start
+  // with another one. Compare the two files before you change it. Unlike `worker.js`, this file does not
+  // end the isolate after a trap.
+  globalThis.__swiftRuntime = { version: 1 };
   await instantiate({ module, wasi: host });
   seed = undefined;
   return globalThis.__swiftWorker;

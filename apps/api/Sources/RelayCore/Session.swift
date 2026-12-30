@@ -24,7 +24,7 @@ struct Session {
       WHERE s.token_hash = ?1 AND s.revoked_at IS NULL AND s.expires_at > ?2
         AND i.revoked_at IS NULL AND i.account_id = s.account_id AND n.state = 'active'
       """
-    var bindings: [D1Value] = [.text(hash.text), .integer(JavaScript.now())]
+    var bindings: [SQLValue] = [.text(hash.text), .integer(JavaScript.now())]
     if !policy.isInviteOnly {
       sql += """
          AND (i.attestation_state = 'device_check' OR (i.attestation_state = 'verified' AND EXISTS (
@@ -33,7 +33,8 @@ struct Session {
         """
       bindings += [.text(policy.appID), .text(policy.environment)]
     }
-    guard let row = try await env.d1(.main).run(sql + " LIMIT 1", bindings).rows.first else { return nil }
+    let statement = SQLStatement(rawSQL: sql + " LIMIT 1", bindings)
+    guard let row = try await env.d1(.main).run(statement).rows.first else { return nil }
     return Session(
       id: try row.required("id"), accountID: try row.required("account_id"),
       installationID: try row.required("installation_id"))
